@@ -19,6 +19,7 @@ export function pagesCopy(languageCode) {
     copyCode: t(locale, 'pages.copy_code'),
     search: t(locale, 'pages.search_button'),
     sort: t(locale, 'pages.sort_button'),
+    backup: tr(locale, 'نسخ احتياطي'),
     back: t(locale, 'ux.common.back'),
     searchResults: (query) => t(locale, 'pages.search_results', { query }),
     searchNone: (query) => t(locale, 'pages.search_none', { query }),
@@ -232,6 +233,7 @@ export function buildPagesKeyboard({
       { text: copy.sort, callback_data: 'r:psort' },
     ]);
   }
+  rows.push([{ text: copy.backup, callback_data: 'r:pbackup', style: 'primary' }]);
   rows.push([{ text: copy.back, callback_data: 'r:back' }]);
   return { inline_keyboard: rows };
 }

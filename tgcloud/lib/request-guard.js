@@ -13,6 +13,17 @@ import { resolveUserLanguage, t } from 'lib/i18n';
 
 const IDEMPOTENCY_TTL_SECONDS = 15 * 60;
 const RATE_WINDOW_SECONDS = 10;
+const MINIAPP_ENDPOINT_GLOBAL_LIMIT = 120;
+// Keep 20 global slots available to page writes when other actions reach their cap.
+const MINIAPP_ENDPOINT_WRITE_RESERVE = 20;
+const MINIAPP_ENDPOINT_OTHER_LIMIT =
+  MINIAPP_ENDPOINT_GLOBAL_LIMIT - MINIAPP_ENDPOINT_WRITE_RESERVE;
+const MINIAPP_PRIORITY_WRITE_ACTIONS = new Set([
+  'create',
+  'save',
+  'delete',
+  'publish',
+]);
 
 function nowSeconds() {
   return Math.floor(Date.now() / 1000);
@@ -53,7 +64,12 @@ export async function releaseUpdate(updateId) {
     .run();
 }
 
-async function allowSlidingWindow(key, limit, windowSeconds = RATE_WINDOW_SECONDS) {
+async function allowSlidingWindow(
+  key,
+  limit,
+  windowSeconds = RATE_WINDOW_SECONDS,
+  classification = null,
+) {
   const safeLimit = Math.max(1, Number(limit) || 1);
   const windowMs = Math.max(1, Number(windowSeconds) * 1000);
   const now = nowMilliseconds();
@@ -71,7 +87,9 @@ async function allowSlidingWindow(key, limit, windowSeconds = RATE_WINDOW_SECOND
     if (!row) {
       const inserted = await db.insert(requestWindows).values({
         key,
-        timestamps: [now],
+        timestamps: classification
+          ? [{ timestamp: now, kind: classification.kind }]
+          : [now],
         version: 1,
         expiresAt,
       }).onConflictDoNothing({
@@ -83,14 +101,36 @@ async function allowSlidingWindow(key, limit, windowSeconds = RATE_WINDOW_SECOND
       continue;
     }
 
-    const active = (Array.isArray(row.timestamps) ? row.timestamps : [])
-      .map((value) => Number(value))
-      .filter((value) => Number.isFinite(value) && value > cutoff)
-      .sort((a, b) => a - b);
+    const stored = Array.isArray(row.timestamps) ? row.timestamps : [];
+    const active = stored
+      .map((value) => {
+        if (!classification) return Number(value);
+        if (value && typeof value === 'object') {
+          return {
+            timestamp: Number(value.timestamp),
+            kind: value.kind === 'priority' ? 'priority' : 'other',
+          };
+        }
+        // Legacy entries count against the non-priority budget during rollout.
+        return { timestamp: Number(value), kind: 'other' };
+      })
+      .filter((value) => {
+        const timestamp = classification ? value.timestamp : value;
+        return Number.isFinite(timestamp) && timestamp > cutoff;
+      })
+      .sort((a, b) => (
+        (classification ? a.timestamp : a) - (classification ? b.timestamp : b)
+      ));
 
-    if (active.length >= safeLimit) {
+    const otherCount = classification?.kind === 'other'
+      ? active.filter((value) => value.kind === 'other').length
+      : 0;
+    const classLimitReached = classification?.kind === 'other'
+      && otherCount >= Number(classification.otherLimit);
+
+    if (active.length >= safeLimit || classLimitReached) {
       if (
-        active.length !== (Array.isArray(row.timestamps) ? row.timestamps.length : 0)
+        active.length !== stored.length
         || Number(row.expiresAt || 0) !== expiresAt
       ) {
         await db.update(requestWindows).set({
@@ -107,7 +147,9 @@ async function allowSlidingWindow(key, limit, windowSeconds = RATE_WINDOW_SECOND
 
     const version = Number(row.version || 0);
     const updated = await db.update(requestWindows).set({
-      timestamps: [...active, now],
+      timestamps: classification
+        ? [...active, { timestamp: now, kind: classification.kind }]
+        : [...active, now],
       version: version + 1,
       expiresAt,
     }).where(and(
@@ -217,10 +259,16 @@ export async function allowMiniAppEndpointRequest(ownerId, action = 'request') {
   const userId = Number(ownerId);
   if (!Number.isSafeInteger(userId) || userId <= 0) return false;
 
+  const name = String(action || 'request');
+  const isPriorityWrite = MINIAPP_PRIORITY_WRITE_ACTIONS.has(name);
   const globalAllowed = await allowSlidingWindow(
     'miniapp_endpoint:global',
-    120,
-    10,
+    MINIAPP_ENDPOINT_GLOBAL_LIMIT,
+    RATE_WINDOW_SECONDS,
+    {
+      kind: isPriorityWrite ? 'priority' : 'other',
+      otherLimit: MINIAPP_ENDPOINT_OTHER_LIMIT,
+    },
   );
   if (!globalAllowed) {
     await recordOperation('rate_limit', true);
@@ -229,7 +277,6 @@ export async function allowMiniAppEndpointRequest(ownerId, action = 'request') {
 
   if (isDeveloper(userId)) return true;
 
-  const name = String(action || 'request');
   const mutation = new Set([
     'create',
     'save',

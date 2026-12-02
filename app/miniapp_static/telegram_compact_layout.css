@@ -895,3 +895,136 @@ html:root .editor-screen.has-unsaved-changes .editor-topbar .top-actions{
     flex:0 0 40px!important;
   }
 }
+
+html:root.miniapp-redesign-preview .miniapp-redesign-badge{
+  width:fit-content;
+  max-width:100%;
+  margin:8px auto 0;
+  padding:6px 12px;
+  border:1px solid color-mix(in srgb,var(--accent) 42%,transparent);
+  border-radius:999px;
+  background:color-mix(in srgb,var(--accent) 12%,var(--panel));
+  color:var(--accent);
+  font-size:12px;
+  font-weight:700;
+  text-align:center;
+}
+
+html:root.miniapp-redesign-preview .editor-topbar{
+  gap:12px!important;
+  margin:8px 10px 6px!important;
+  padding:12px!important;
+  border:1px solid color-mix(in srgb,var(--accent) 18%,var(--border))!important;
+  border-radius:20px!important;
+  background:color-mix(in srgb,var(--panel) 94%,var(--accent))!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.16)!important;
+}
+
+html:root.miniapp-redesign-preview .save-state-row{
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  gap:10px!important;
+}
+
+html:root.miniapp-redesign-preview .save-state-row .save-state{
+  min-width:0;
+  flex:1 1 auto;
+}
+
+html:root.miniapp-redesign-preview .save-page-btn,
+html:root.miniapp-redesign-preview .save-page-btn.hidden{
+  display:inline-flex!important;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:center;
+  min-width:86px!important;
+  min-height:40px!important;
+  padding:8px 14px!important;
+  border:0!important;
+  border-radius:12px!important;
+  background:var(--accent)!important;
+  color:#fff!important;
+  font-weight:700;
+  box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 28%,transparent);
+}
+
+html:root.miniapp-redesign-preview .save-page-btn[disabled]{
+  opacity:.58;
+  box-shadow:none;
+}
+
+html:root.miniapp-redesign-preview .anchor-settings-card{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+  padding:12px 14px;
+  border:1px solid color-mix(in srgb,var(--accent) 28%,var(--border));
+  border-radius:16px;
+  background:color-mix(in srgb,var(--accent) 7%,var(--panel));
+}
+
+html:root.miniapp-redesign-preview .anchor-settings-card.is-unlinked{
+  border-color:color-mix(in srgb,var(--danger,#d9534f) 42%,var(--border));
+}
+
+html:root.miniapp-redesign-preview .anchor-settings-copy{
+  display:grid;
+  gap:5px;
+  min-width:0;
+}
+
+html:root.miniapp-redesign-preview .anchor-settings-copy strong{
+  overflow-wrap:anywhere;
+  color:var(--text);
+  font-size:15px;
+}
+
+html:root.miniapp-redesign-preview .anchor-settings-copy small{
+  overflow-wrap:anywhere;
+  color:var(--muted);
+  font-size:12px;
+}
+
+html:root.miniapp-redesign-preview .anchor-settings-button{
+  flex:0 0 auto;
+  min-height:36px;
+  padding:7px 11px;
+  border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);
+  border-radius:11px;
+  background:var(--panel);
+  color:var(--accent);
+  font-size:12px;
+  font-weight:700;
+}
+
+html:root.miniapp-redesign-preview .anchor-settings-dialog{
+  direction:inherit;
+  text-align:start;
+}
+
+html:root.miniapp-redesign-preview .anchor-settings-dialog .inline-link-dialog-title,
+html:root.miniapp-redesign-preview .anchor-settings-dialog .inline-link-dialog-field>label{
+  text-align:start;
+}
+
+html:root.miniapp-redesign-preview .anchor-settings-dialog .inline-link-dialog-actions{
+  direction:inherit;
+  justify-content:space-between;
+}
+
+@media(max-width:430px){
+  html:root.miniapp-redesign-preview .editor-topbar{
+    margin:6px 7px 4px!important;
+    padding:10px!important;
+  }
+  html:root.miniapp-redesign-preview .anchor-settings-card{
+    align-items:flex-start;
+    flex-direction:column;
+  }
+  html:root.miniapp-redesign-preview .anchor-settings-button{
+    align-self:flex-end;
+  }
+}

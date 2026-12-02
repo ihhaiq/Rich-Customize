@@ -41,10 +41,15 @@ test('verified paid cohorts are checked against Serverless billing source and ac
  assert.match(source,/g\.activated_at/);
  assert.match(source,/p\.started_at/);
  assert.match(panel,/المتاحون تقديرياً/);
- assert.match(panel,/Golden Ticket/);
  // The management UI moved to the donation bot; keep the operational stats here.
  assert.match(panel,/@richDonateBot/);
  assert.match(panel,/تم نقل إدارة الاشتراكات والإهداء/);
+});
+
+test('developer stats distinguish Golden Ticket subscriptions from Golden gifts',()=>{
+ const panel=readFileSync(new URL('../../tgcloud/lib/developer.js',import.meta.url),'utf8');
+ assert.match(panel,/\['Golden Ticket', Number\(audience\?\.tiers\?\.golden/);
+ assert.match(panel,/\['هدايا Golden Ticket', Number\(audience\?\.tiers\?\.gift/);
 });
 
 test('donation console subscriber response is a paginated rich account table',()=>{

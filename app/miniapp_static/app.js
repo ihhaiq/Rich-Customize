@@ -31,6 +31,8 @@ let current = null;
 let selectedBlockId = null;
 let insertIndex = null;
 let dirty = false;
+let redesignPreview = false;
+const REDESIGN_PREVIEW_START_PARAM = "miniapp_redesign_v1";
 let saveChain = Promise.resolve();
 let history = [];
 let future = [];
@@ -115,6 +117,7 @@ const BLOCKS = [
   {type:"footer",icon:"footer",label:mt("block.footer"),desc:mt("block.footer_desc"),keys:"footer تذييل"},
   {type:"preformatted",icon:"code",label:mt("block.preformatted"),desc:mt("block.code_desc"),keys:"code preformatted كود"},
   {type:"blockquote",icon:"quote",label:mt("block.blockquote"),desc:mt("block.quote_desc"),keys:"quote blockquote اقتباس"},
+  {type:"expandable_blockquote",icon:"quote",label:mt("block.expandable_blockquote"),desc:mt("block.expandable_blockquote_desc"),keys:"expandable blockquote expandable quote اقتباس قابل للطي"},
   {type:"pullquote",icon:"pullquote",label:mt("block.pullquote"),desc:mt("block.pullquote_desc"),keys:"pullquote quote اقتباس بارز"},
   {type:"divider",icon:"divider",label:mt("block.divider"),desc:mt("block.divider_desc"),keys:"divider line فاصل"},
   {type:"anchor",icon:"anchor",label:mt("block.anchor"),desc:mt("block.anchor_desc"),keys:"anchor مرساة"},
@@ -135,7 +138,7 @@ const BLOCKS = [
 ];
 
 const CATEGORIES = {
-  text:["paragraph","heading","footer","preformatted","blockquote","pullquote","divider","anchor","buttons"],
+  text:["paragraph","heading","footer","preformatted","blockquote","expandable_blockquote","pullquote","divider","anchor","buttons"],
   list:["list","details"],
   table:["table"],
   math:["mathematical_expression"],
@@ -629,9 +632,9 @@ function updateSaveState(text,{saving=false,saved=false}={}){
   saveState.textContent=text;
   saveState.classList.toggle("is-saving",Boolean(saving));
   saveState.classList.remove("is-saved");
-  savePageBtn.classList.toggle("hidden",!dirty);
+  savePageBtn.classList.toggle("hidden",!dirty&&!redesignPreview);
   $("editorView")?.classList.toggle("has-unsaved-changes",dirty);
-  savePageBtn.disabled=Boolean(saving);
+  savePageBtn.disabled=Boolean(saving||(!dirty&&redesignPreview));
   savePageBtn.setAttribute("aria-label",saving?mt("save.saving"):mt("common.save"));
   if(saved&&editorMotionAllowed()){
     void saveState.offsetWidth;
@@ -733,6 +736,7 @@ function defaultBlock(type){
   else if(type==="footer")Object.assign(d,{text:"",html:"<footer></footer>"});
   else if(type==="preformatted")Object.assign(d,{text:"",html:"<pre></pre>"});
   else if(type==="blockquote"||type==="pullquote")Object.assign(d,{quote_text:"",quote_html:""});
+  else if(type==="expandable_blockquote")Object.assign(d,{children:[defaultBlock("paragraph")],credit_text:"",credit_html:null});
   else if(type==="divider")Object.assign(d,{html:"<hr>"});
   else if(type==="anchor")Object.assign(d,{text:"anchor",html:'<a name="anchor"></a>'});
   else if(type==="list"){const item=mt("list.item");Object.assign(d,{kind:"bullet",items:[{text:item}],text:item,html:`<ul><li>${escapeHtml(item)}</li></ul>`})}
@@ -759,14 +763,209 @@ function applyText(block,value){
 }
 function blockText(block){const d=block.data||{};return d.text??d.quote_text??""}
 
+function shouldEnableMiniAppRedesign(startParam,isTrustedDeveloper){
+  return startParam===REDESIGN_PREVIEW_START_PARAM&&isTrustedDeveloper===true;
+}
+function uniqueMiniAppAnchorName(blocks,excludeId=null){
+  const used=new Set((Array.isArray(blocks)?blocks:[])
+    .filter(block=>block?.type==="anchor"&&String(block.id)!==String(excludeId))
+    .map(block=>String(block.data?.text||block.data?.name||"").trim())
+    .filter(Boolean));
+  let name="";
+  for(let attempt=0;attempt<20&&(!name||used.has(name));attempt++)name="anchor_"+uid();
+  if(!name||used.has(name)){
+    const base=`anchor_${Date.now().toString(36)}`;
+    name=base;
+    for(let suffix=1;used.has(name);suffix++)name=`${base}_${suffix}`;
+  }
+  return name;
+}
+function miniAppAnchorData(displayName,targetBlockId,blocks=[],excludeId=null){
+  const label=String(displayName||"").split(/\s+/).filter(Boolean).join(" ").trim().slice(0,64);
+  const target=String(targetBlockId||"").trim();
+  if(!label||!target)return null;
+  const existing=Array.isArray(blocks)?blocks.find(block=>String(block?.id)===String(excludeId)&&block?.type==="anchor"):null;
+  let name=String(existing?.data?.text||existing?.data?.name||"").trim();
+  const duplicate=name&&Array.isArray(blocks)&&blocks.some(block=>
+    block?.type==="anchor"&&String(block.id)!==String(excludeId)
+    &&String(block.data?.text||block.data?.name||"").trim()===name);
+  if(!name||duplicate)name=uniqueMiniAppAnchorName(blocks,excludeId);
+  return {
+    text:name,
+    display_name:label,
+    target_block_id:target,
+    html:`<a name="${escapeHtml(name)}"></a>`,
+  };
+}
+function alignMiniAppAnchorTargets(blocks){
+  if(!Array.isArray(blocks))return [];
+  const targetIds=new Set(blocks.filter(block=>block?.type!=="anchor").map(block=>String(block?.id)));
+  const grouped=new Map();
+  const linkedIds=new Set();
+  for(const block of blocks){
+    const targetId=String(block?.data?.target_block_id||"");
+    if(block?.type!=="anchor"||!targetId||!targetIds.has(targetId))continue;
+    if(!grouped.has(targetId))grouped.set(targetId,[]);
+    grouped.get(targetId).push(block);
+    linkedIds.add(String(block.id));
+  }
+  const ordered=[];
+  for(const block of blocks){
+    if(linkedIds.has(String(block?.id)))continue;
+    const id=String(block?.id);
+    if(grouped.has(id))ordered.push(...grouped.get(id));
+    ordered.push(block);
+  }
+  blocks.splice(0,blocks.length,...ordered);
+  blocks.forEach((block,index)=>{block.position=index});
+  return blocks;
+}
+function hasMiniAppAnchorDeleteConflict(blockIds,blocks){
+  const deleting=new Set((Array.isArray(blockIds)?blockIds:[]).map(String));
+  return (Array.isArray(blocks)?blocks:[]).some(block=>
+    block?.type==="anchor"
+    &&deleting.has(String(block.data?.target_block_id||""))
+    &&!deleting.has(String(block.id)));
+}
+function blockAnchorTargetDeletion(blockIds){
+  if(!redesignPreview||!hasMiniAppAnchorDeleteConflict(blockIds,current?.blocks))return false;
+  toast(mt("anchor.target_in_use"),4300,true);
+  return true;
+}
+window.RichMiniAppAnchorDeleteBlocked=blockAnchorTargetDeletion;
+function renderAnchorSettingsBlock(block){
+  const card=document.createElement("section");
+  card.className="anchor-settings-card";
+  const copy=document.createElement("div");
+  copy.className="anchor-settings-copy";
+  const title=document.createElement("strong");
+  title.textContent=String(block.data?.display_name||block.data?.text||mt("anchor.untitled"));
+  const targetId=String(block.data?.target_block_id||"");
+  const target=current?.blocks?.find(item=>item?.type!=="anchor"&&String(item?.id)===targetId);
+  const description=document.createElement("small");
+  if(target){
+    const index=current.blocks.indexOf(target);
+    const text=stripHtml(blockText(target)||target.data?.summary_text||"").replace(/\s+/g," ").slice(0,32);
+    description.textContent=`${mt("anchor.target_label")}: ${index+1}. ${info(target.type).label}${text?` · ${text}`:""}`;
+  }else{
+    description.textContent=mt("anchor.target_missing");
+    card.classList.add("is-unlinked");
+  }
+  copy.append(title,description);
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="anchor-settings-button";
+  button.textContent=mt("anchor.settings");
+  button.disabled=Boolean(current?.legacy_read_only);
+  button.addEventListener("click",event=>{
+    event.stopPropagation();
+    openAnchorSettings(block);
+  });
+  card.append(copy,button);
+  return card;
+}
+function openAnchorSettings(anchor=null){
+  if(!redesignPreview||!current||!canEditCurrent())return;
+  const page=current;
+  const targets=page.blocks.filter(block=>block?.type!=="anchor");
+  if(!targets.length){toast(mt("anchor.no_targets"),3500,true);return}
+  const existing=anchor?page.blocks.find(block=>block?.type==="anchor"&&String(block.id)===String(anchor.id)):null;
+  if(anchor&&!existing){toast(mt("anchor.target_missing"),3500,true);return}
+
+  const backdrop=document.createElement("div");
+  backdrop.className="inline-link-dialog-backdrop anchor-settings-backdrop";
+  const form=document.createElement("form");
+  form.className="inline-link-dialog anchor-settings-dialog";
+  form.dir=document.documentElement.dir||"auto";
+  form.setAttribute("role","dialog");
+  form.setAttribute("aria-modal","true");
+  const fieldId=`anchorSettings_${uid()}`;
+  const title=document.createElement("strong");
+  title.className="inline-link-dialog-title";
+  title.textContent=mt("anchor.settings");
+
+  const labelField=document.createElement("div");
+  labelField.className="inline-link-dialog-field";
+  const label=document.createElement("label");
+  label.htmlFor=`${fieldId}_display`;
+  label.textContent=mt("anchor.display_name");
+  const nameInput=document.createElement("input");
+  nameInput.id=`${fieldId}_display`;
+  nameInput.className="inline-link-dialog-input";
+  nameInput.type="text";
+  nameInput.maxLength=64;
+  nameInput.required=true;
+  nameInput.autocomplete="off";
+  nameInput.value=String(existing?.data?.display_name||"");
+  labelField.append(label,nameInput);
+
+  const targetField=document.createElement("div");
+  targetField.className="inline-link-dialog-field";
+  const targetLabel=document.createElement("label");
+  targetLabel.htmlFor=`${fieldId}_target`;
+  targetLabel.textContent=mt("anchor.target_label");
+  const targetSelect=document.createElement("select");
+  targetSelect.id=`${fieldId}_target`;
+  targetSelect.className="inline-link-dialog-input";
+  targetSelect.required=true;
+  targets.forEach((target,index)=>{
+    const option=document.createElement("option");
+    option.value=String(target.id);
+    const text=stripHtml(blockText(target)||target.data?.summary_text||"").replace(/\s+/g," ").slice(0,32);
+    option.textContent=`${index+1}. ${info(target.type).label}${text?` · ${text}`:""}`;
+    targetSelect.appendChild(option);
+  });
+  if(existing?.data?.target_block_id)targetSelect.value=String(existing.data.target_block_id);
+  targetField.append(targetLabel,targetSelect);
+
+  const actions=document.createElement("div");
+  actions.className="inline-link-dialog-actions";
+  const cancel=document.createElement("button");
+  cancel.type="button";
+  cancel.textContent=mt("common.cancel");
+  const save=document.createElement("button");
+  save.type="submit";
+  save.className="inline-link-dialog-save";
+  save.textContent=mt("common.save");
+  actions.append(cancel,save);
+  form.append(title,labelField,targetField,actions);
+  backdrop.appendChild(form);
+  document.body.appendChild(backdrop);
+  const close=()=>backdrop.remove();
+  cancel.addEventListener("click",close);
+  backdrop.addEventListener("click",event=>{if(event.target===backdrop)close()});
+  form.addEventListener("submit",event=>{
+    event.preventDefault();
+    if(current!==page){close();toast(mt("pages.open_too_fast"),3500,true);return}
+    const targetId=String(targetSelect.value||"");
+    const target=page.blocks.find(block=>block?.type!=="anchor"&&String(block.id)===targetId);
+    const liveAnchor=existing&&page.blocks.find(block=>block?.type==="anchor"&&String(block.id)===String(existing.id));
+    if(!target||(existing&&!liveAnchor)){close();toast(mt("anchor.target_missing"),3500,true);return}
+    const data=miniAppAnchorData(nameInput.value,target.id,page.blocks,liveAnchor?.id||null);
+    if(!data){toast(mt("anchor.display_name"),3500,true);nameInput.focus();return}
+    const savedAnchor=liveAnchor||{id:uid(),type:"anchor",position:page.blocks.length,data:{}};
+    savedAnchor.data={...(savedAnchor.data&&typeof savedAnchor.data==="object"?savedAnchor.data:{}),...data};
+    if(!liveAnchor)page.blocks.push(savedAnchor);
+    alignMiniAppAnchorTargets(page.blocks);
+    renderBlocks();
+    markDirty();
+    pushHistory();
+    selectBlock(savedAnchor.id);
+    hideMenus();
+    close();
+  });
+  nameInput.focus();
+}
+
 function addBlock(type,at=insertIndex,initialText=""){
   if(!current||!canEditCurrent())return;
+  if(type==="anchor"&&redesignPreview){openAnchorSettings();return}
   const block=defaultBlock(type);if(initialText&&["paragraph","heading","footer","preformatted","blockquote","pullquote","mathematical_expression"].includes(type))applyText(block,initialText);
   const index=Number.isInteger(at)?Math.max(0,Math.min(at,current.blocks.length)):current.blocks.length;
   current.blocks.splice(index,0,block);normalizePositions();selectedBlockId=block.id;insertIndex=index+1;slashInput.value="";hideMenus();renderBlocks();animateBlockEntry(block.id);markDirty();pushHistory();
   requestAnimationFrame(()=>{const target=blocksEl.querySelector(`[data-id="${block.id}"] textarea,[data-id="${block.id}"] input,[data-id="${block.id}"] [contenteditable="true"]`);target?.scrollIntoView({block:"center",behavior:"smooth"})});
 }
-function deleteBlock(id){if(!canEditCurrent())return;const i=current.blocks.findIndex(b=>b.id===id);if(i<0)return;const previous=captureBlockLayout();animateBlockExit(id);current.blocks.splice(i,1);normalizePositions();selectedBlockId=null;renderBlocks();animateBlockLayout(previous);hideMenus();markDirty();pushHistory()}
+function deleteBlock(id){if(!canEditCurrent()||blockAnchorTargetDeletion([id]))return;const i=current.blocks.findIndex(b=>b.id===id);if(i<0)return;const previous=captureBlockLayout();animateBlockExit(id);current.blocks.splice(i,1);normalizePositions();selectedBlockId=null;renderBlocks();animateBlockLayout(previous);hideMenus();markDirty();pushHistory()}
 function moveBlock(id,delta){if(!canEditCurrent())return;const i=current.blocks.findIndex(b=>b.id===id),j=i+delta;if(i<0||j<0||j>=current.blocks.length)return;const previous=captureBlockLayout();[current.blocks[i],current.blocks[j]]=[current.blocks[j],current.blocks[i]];normalizePositions();renderBlocks();animateBlockLayout(previous);markDirty();pushHistory()}
 function selectBlock(id){selectedBlockId=id;const i=current.blocks.findIndex(b=>b.id===id);insertIndex=i<0?null:i+1;blocksEl.querySelectorAll(".block").forEach(el=>el.classList.toggle("selected",el.dataset.id===id))}
 
@@ -779,6 +978,12 @@ function textEditor(block){
 function detailsEditor(block){
   const box=document.createElement("div");box.className="details-box";const input=document.createElement("input");input.className="inline-input details-summary";input.value=stripHtml(block.data?.summary_html)||mt("details.title");input.placeholder=mt("details.title_placeholder");
   input.addEventListener("focus",()=>selectBlock(block.id));input.addEventListener("input",()=>{const value=input.value;block.data.summary_text=value;block.data.summary_html=escapeHtml(value||mt("details.title"));markDirty()});
+  const meta=document.createElement("div");meta.className="details-meta";meta.textContent=mt("details.inside_count",{count:(block.data?.children||[]).length});box.append(input,meta);return box
+}
+
+function expandableBlockquoteEditor(block){
+  const box=document.createElement("div");box.className="details-box";const input=document.createElement("input");input.className="inline-input";input.value=block.data?.credit_text||"";input.placeholder=mt("editor.add_author");
+  input.addEventListener("focus",()=>selectBlock(block.id));input.addEventListener("input",()=>{block.data.credit_text=input.value;block.data.credit_html=escapeHtml(input.value)||null;block.data.credit_rich_text=null;markDirty()});
   const meta=document.createElement("div");meta.className="details-meta";meta.textContent=mt("details.inside_count",{count:(block.data?.children||[]).length});box.append(input,meta);return box
 }
 
@@ -996,6 +1201,7 @@ function mediaEditor(block){
 }
 
 function renderBlocks(){
+  if(redesignPreview&&Array.isArray(current?.blocks))alignMiniAppAnchorTargets(current.blocks);
   // Never let late-loaded modules overwrite the global render function.
   // They register a renderer instead, keeping all call sites deterministic.
   const richRenderer=window.RichLiveRenderer?.render;
@@ -1010,8 +1216,10 @@ function renderBlocks(){
   (current?.blocks||[]).forEach((block,index)=>{
     const article=document.createElement("article");article.className=`block${selectedBlockId===block.id?" selected":""}`;article.dataset.id=block.id;
     const row=document.createElement("div");row.className="block-row";const main=document.createElement("div");main.className="block-main";let editor;
-    if(["paragraph","text","heading","footer","preformatted","blockquote","pullquote","anchor","mathematical_expression"].includes(block.type))editor=textEditor(block);
+    if(block.type==="anchor"&&redesignPreview)editor=renderAnchorSettingsBlock(block);
+    else if(["paragraph","text","heading","footer","preformatted","blockquote","pullquote","anchor","mathematical_expression"].includes(block.type))editor=textEditor(block);
     else if(block.type==="details")editor=detailsEditor(block);
+    else if(block.type==="expandable_blockquote")editor=expandableBlockquoteEditor(block);
     else if(block.type==="list")editor=listEditor(block);
     else if(block.type==="table")editor=tableEditor(block);
     else if(block.type==="divider"){editor=document.createElement("div");editor.className="divider-line"}
@@ -1080,6 +1288,11 @@ function openBlockMenu(block){
     blockActions.appendChild(menuButton("border",block.data.is_bordered===false?mt("table.show_borders"):mt("table.hide_borders"),"",()=>{block.data.is_bordered=block.data.is_bordered===false;rebuildTableHtml(block);renderBlocks();markDirty();hideMenus()}));
     blockActions.appendChild(menuButton("stripe",block.data.is_striped?mt("table.unstriped"):mt("table.striped"),"",()=>{block.data.is_striped=block.data.is_striped?null:true;rebuildTableHtml(block);renderBlocks();markDirty();hideMenus()}));
     blockActions.appendChild(menuButton("compact",block.data.is_compact?mt("table.uncompact"):mt("table.compact"),"",()=>{block.data.is_compact=block.data.is_compact?null:true;rebuildTableHtml(block);renderBlocks();markDirty();hideMenus()}));blockActions.appendChild(separator());
+  }
+  if(block.type==="anchor"&&redesignPreview){
+    const target=current.blocks.find(item=>item?.type!=="anchor"&&String(item.id)===String(block.data?.target_block_id||""));
+    blockActions.appendChild(menuButton("link",mt("anchor.settings"),target?`${mt("anchor.target_label")}: ${info(target.type).label}`:mt("anchor.target_missing"),()=>{hideMenus();openAnchorSettings(block)}));
+    blockActions.appendChild(separator());
   }
   const index=current.blocks.findIndex(x=>x.id===block.id);blockActions.appendChild(menuButton("up",mt("action.move_up"),"",()=>{moveBlock(block.id,-1);hideMenus()}));blockActions.lastChild.disabled=index===0;
   blockActions.appendChild(menuButton("down",mt("action.move_down"),"",()=>{moveBlock(block.id,1);hideMenus()}));blockActions.lastChild.disabled=index===current.blocks.length-1;
@@ -1574,10 +1787,14 @@ async function boot(){
   try{
     const meData=await api("/miniapp/api/me");
     currentUserId=Number(meData?.user?.id||0);
+    const trustedDeveloper=meData?.is_developer===true;
+    redesignPreview=shouldEnableMiniAppRedesign(tg?.initDataUnsafe?.start_param,trustedDeveloper);
+    document.documentElement.classList.toggle("miniapp-redesign-preview",redesignPreview);
     activeTableColumnLimit=Math.min(TABLE_MAX_COLUMNS,Math.max(1,Number(meData?.limits?.table_columns)||8));
     window.RichMiniAppAccess={
       userId:currentUserId,
-      isDeveloper:Boolean(meData?.is_developer),
+      isDeveloper:trustedDeveloper,
+      redesignPreview,
       plan:typeof meData?.plan==="string"?meData.plan:null,
       limits:meData?.limits&&typeof meData.limits==="object"?{
         text:meData.limits.text??null,
@@ -1593,6 +1810,13 @@ async function boot(){
       customEmojiPacks:Array.isArray(meData?.custom_emoji_packs)?meData.custom_emoji_packs.map(name=>String(name||"")).filter(Boolean):[],
       customEmojiPackCount:Math.max(0,Number(meData?.custom_emoji_pack_count||0)),
     };
+    if(redesignPreview){
+      const badge=document.createElement("div");
+      badge.className="miniapp-redesign-badge";
+      badge.textContent=mt("preview.developer_badge");
+      document.querySelector(".editor-head")?.prepend(badge);
+    }
+    updateSaveState(saveState.textContent);
     window.dispatchEvent(new CustomEvent("rich-miniapp-access",{detail:window.RichMiniAppAccess}));
   }catch(error){
     updateSaveState(mt("save.unauthorized"));

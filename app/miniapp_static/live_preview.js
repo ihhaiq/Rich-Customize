@@ -269,6 +269,9 @@ window.RichTableCellEditor = Object.freeze({create:createRichTableCellEditor});
 // Render the message as one continuous Telegram-like document. Administrative
 // controls appear only on the selected block.
 function renderRichBlocks() {
+  if (window.RichMiniAppAccess?.redesignPreview === true && Array.isArray(current?.blocks)) {
+    alignMiniAppAnchorTargets(current.blocks);
+  }
   // The live renderer overrides app.js renderBlocks; keep per-table pan
   // positions here, otherwise a cell tool would jump to the first column.
   const scrollPositions=new Map();
@@ -287,8 +290,10 @@ function renderRichBlocks() {
     main.className = "block-main";
 
     let editor;
-    if (["paragraph","text","heading","footer","preformatted","blockquote","pullquote","anchor","mathematical_expression"].includes(block.type)) editor = textEditor(block);
+    if (block.type === "anchor" && window.RichMiniAppAccess?.redesignPreview === true && typeof renderAnchorSettingsBlock === "function") editor = renderAnchorSettingsBlock(block);
+    else if (["paragraph","text","heading","footer","preformatted","blockquote","pullquote","anchor","mathematical_expression"].includes(block.type)) editor = textEditor(block);
     else if (block.type === "details") editor = detailsEditor(block);
+    else if (block.type === "expandable_blockquote") editor = expandableBlockquoteEditor(block);
     else if (block.type === "list") editor = listEditor(block);
     else if (block.type === "table") editor = tableEditor(block);
     else if (block.type === "divider") { editor = document.createElement("div"); editor.className = "divider-line"; }

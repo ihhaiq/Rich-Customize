@@ -1,4 +1,3 @@
-import { tutorialCopy } from 'lib/i18n';
 import { isRtlLocale, resolveLanguage, t } from 'lib/i18n';
 import { buildHelpDetailsBlock } from 'lib/legal';
 
@@ -67,7 +66,6 @@ export function buildWelcomeKeyboard(languageCode) {
   const locale = resolveLanguage(languageCode);
   return {
     inline_keyboard: [
-      [{ text: tutorialCopy(locale).entry, callback_data: 'tut:open' }],
       [
         { text: t(locale, 'editor.new_button'), callback_data: 'r:starteditor', style: 'primary' },
         { text: t(locale, 'welcome.add_group_button'), url: ADD_GROUP_URL },

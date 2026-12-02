@@ -56,8 +56,8 @@
     }
   }
 
-  function addNestedBlock(detailsBlock, type, at = null, initialText = "", options = null) {
-    const children = orderedChildren(detailsBlock);
+  function addNestedBlock(parentBlock, type, at = null, initialText = "", options = null, rootBlock = parentBlock) {
+    const children = orderedChildren(parentBlock);
     const child = defaultBlock(type);
     if (initialText && TEXT_TYPES.has(type)) applyText(child, initialText);
     applyNestedOptions(child, options);
@@ -65,32 +65,32 @@
       ? Math.max(0, Math.min(at, children.length))
       : children.length;
     children.splice(index, 0, child);
-    syncChildPositions(detailsBlock);
+    syncChildPositions(parentBlock);
     markDirty();
     pushHistory();
     renderBlocks();
-    focusNestedChild(detailsBlock.id, child.id);
+    focusNestedChild(rootBlock.id, child.id);
     return child;
   }
 
-  function replaceNestedBlock(detailsBlock, childId, type, options = null) {
-    const children = orderedChildren(detailsBlock);
+  function replaceNestedBlock(parentBlock, childId, type, options = null, rootBlock = parentBlock) {
+    const children = orderedChildren(parentBlock);
     const index = children.findIndex(child => String(child?.id) === String(childId));
     if (index < 0) return null;
     const replacement = defaultBlock(type);
     applyNestedOptions(replacement, options);
     replacement.position = index;
     children.splice(index, 1, replacement);
-    syncChildPositions(detailsBlock);
+    syncChildPositions(parentBlock);
     markDirty();
     pushHistory();
     renderBlocks();
-    focusNestedChild(detailsBlock.id, replacement.id);
+    focusNestedChild(rootBlock.id, replacement.id);
     return replacement;
   }
 
-  function removeNestedBlock(detailsBlock, childId) {
-    const children = orderedChildren(detailsBlock);
+  function removeNestedBlock(parentBlock, childId, rootBlock = parentBlock) {
+    const children = orderedChildren(parentBlock);
     const index = children.findIndex(child => String(child?.id) === String(childId));
     if (index < 0) return;
     children.splice(index, 1);
@@ -99,23 +99,23 @@
       paragraph.position = 0;
       children.push(paragraph);
     }
-    syncChildPositions(detailsBlock);
+    syncChildPositions(parentBlock);
     markDirty();
     pushHistory();
     renderBlocks();
   }
 
-  function moveNestedBlock(detailsBlock, childId, delta) {
-    const children = orderedChildren(detailsBlock);
+  function moveNestedBlock(parentBlock, childId, delta, rootBlock = parentBlock) {
+    const children = orderedChildren(parentBlock);
     const index = children.findIndex(child => String(child?.id) === String(childId));
     const next = index + delta;
     if (index < 0 || next < 0 || next >= children.length) return;
     [children[index], children[next]] = [children[next], children[index]];
-    syncChildPositions(detailsBlock);
+    syncChildPositions(parentBlock);
     markDirty();
     pushHistory();
     renderBlocks();
-    focusNestedChild(detailsBlock.id, childId);
+    focusNestedChild(rootBlock.id, childId);
   }
 
   function menuBounds() {
@@ -172,7 +172,7 @@
     return null;
   }
 
-  function makeNestedCommandMenu(detailsBlock, anchor, replaceChildId = null, query = "", initialItem = null) {
+  function makeNestedCommandMenu(parentBlock, anchor, replaceChildId = null, query = "", initialItem = null, rootBlock = parentBlock) {
     const menu = document.createElement("aside");
     menu.className = "popup-menu details-command-menu";
     menu.setAttribute("aria-label", mt("details.add_inner"));
@@ -184,8 +184,8 @@
 
     function choose(type, options = null) {
       menu.remove();
-      if (replaceChildId) replaceNestedBlock(detailsBlock, replaceChildId, type, options);
-      else addNestedBlock(detailsBlock, type, null, "", options);
+      if (replaceChildId) replaceNestedBlock(parentBlock, replaceChildId, type, options, rootBlock);
+      else addNestedBlock(parentBlock, type, null, "", options, rootBlock);
     }
 
     function showVariants(item) {
@@ -244,7 +244,7 @@
     return menu;
   }
 
-  function textChildEditor(detailsBlock, child) {
+  function textChildEditor(parentBlock, child, rootBlock = parentBlock) {
     const d = child.data || (child.data = {});
     const editor = document.createElement("div");
     editor.contentEditable = "true";
@@ -315,10 +315,10 @@
     const refreshCommandMenu = value => {
       closeCommandMenu();
       if (child.type !== "paragraph" || !value.startsWith("/")) return;
-      commandMenu = makeNestedCommandMenu(detailsBlock, editor, child.id, value.slice(1));
+      commandMenu = makeNestedCommandMenu(parentBlock, editor, child.id, value.slice(1), null, rootBlock);
     };
 
-    editor.addEventListener("focus", () => selectBlock(detailsBlock.id));
+    editor.addEventListener("focus", () => selectBlock(rootBlock.id));
     editor.addEventListener("input", () => {
       const value = syncText();
       markDirty();
@@ -337,16 +337,16 @@
           event.preventDefault();
           closeCommandMenu();
           const variants = nestedVariantOptions(first.type);
-          if (variants) commandMenu = makeNestedCommandMenu(detailsBlock, editor, child.id, value.slice(1), first);
-          else replaceNestedBlock(detailsBlock, child.id, first.type);
+          if (variants) commandMenu = makeNestedCommandMenu(parentBlock, editor, child.id, value.slice(1), first, rootBlock);
+          else replaceNestedBlock(parentBlock, child.id, first.type, null, rootBlock);
         }
         return;
       }
       if (child.type === "paragraph") {
         event.preventDefault();
-        const children = orderedChildren(detailsBlock);
+        const children = orderedChildren(parentBlock);
         const index = children.findIndex(item => String(item?.id) === String(child.id));
-        addNestedBlock(detailsBlock, "paragraph", index + 1);
+        addNestedBlock(parentBlock, "paragraph", index + 1, "", null, rootBlock);
       }
     });
     editor.addEventListener("blur", () => setTimeout(closeCommandMenu, 160));
@@ -392,7 +392,7 @@
     return editor;
   }
 
-  function listChildEditor(detailsBlock, child) {
+  function listChildEditor(detailsBlock, child, rootBlock = detailsBlock) {
     const d = child.data || (child.data = {});
     const kind = d.kind || "bullet";
     const list = document.createElement(kind === "numbered" ? "ol" : "ul");
@@ -442,7 +442,7 @@
       input.className = "rich-inline-editor details-child-list-item";
       input.innerHTML = window.RichInlineTextTools?.sanitizeInlineHtml?.(item?.html)
         || escapeHtml(value);
-      input.addEventListener("focus", () => selectBlock(detailsBlock.id));
+      input.addEventListener("focus", () => selectBlock(rootBlock.id));
       input.addEventListener("input", sync);
       input.addEventListener("keydown", event => {
         if (event.key !== "Enter" || event.shiftKey) return;
@@ -468,7 +468,7 @@
     return list;
   }
 
-  function tableChildEditor(detailsBlock, child) {
+  function tableChildEditor(detailsBlock, child, rootBlock = detailsBlock) {
     const d = child.data || (child.data = {});
     const wrap = document.createElement("div");
     wrap.className = "telegram-table details-inner-table";
@@ -488,7 +488,7 @@
         if (cell.rowspan) td.rowSpan = Number(cell.rowspan);
         if (cell.align) td.style.textAlign = cell.align;
         const editor = window.RichTableCellEditor?.create?.(cell, `${ri + 1}:${ci + 1}`, {
-          onFocus:() => selectBlock(detailsBlock.id),
+          onFocus:() => selectBlock(rootBlock.id),
           onInput:({text,html}) => {
             const currentCell = rows[ri]?.[ci];
             const next = typeof currentCell === "object" && currentCell !== null
@@ -508,7 +508,7 @@
           const input = document.createElement("input");
           input.value = cell.text || "";
           input.placeholder = `${ri + 1}:${ci + 1}`;
-          input.addEventListener("focus", () => selectBlock(detailsBlock.id));
+          input.addEventListener("focus", () => selectBlock(rootBlock.id));
           input.addEventListener("input", () => {
             rows[ri][ci] = typeof raw === "object" ? {...raw, text:input.value} : input.value;
             rebuildTableHtml(child);
@@ -524,7 +524,7 @@
     return wrap;
   }
 
-  function nestedDetailsEditor(parentDetails, child, depth) {
+  function nestedDetailsEditor(parentDetails, child, depth, rootBlock = parentDetails) {
     const d = child.data || (child.data = {});
     if (!Array.isArray(d.children)) d.children = [];
     if (!d.children.length) {
@@ -534,74 +534,126 @@
     }
     const section = document.createElement("div");
     section.className = "details-nested-editable";
-    section.appendChild(summaryEditor(child, parentDetails.id));
+    section.appendChild(summaryEditor(child, rootBlock.id));
     if (depth < 2) {
-      d.children.forEach(grandchild => section.appendChild(buildNestedChild(parentDetails, grandchild, depth + 1)));
+      d.children.forEach(grandchild => section.appendChild(buildNestedChild(child, grandchild, depth + 1, rootBlock)));
     }
     return section;
   }
 
-  function mediaChildEditor(detailsBlock, child) {
+  function mediaChildEditor(detailsBlock, child, rootBlock = detailsBlock) {
     const wrap = document.createElement("div");
     wrap.className = "details-inner-media";
     const editor = mediaEditor(child);
-    editor.addEventListener("click", () => setTimeout(() => selectBlock(detailsBlock.id), 0), true);
+    editor.addEventListener("click", () => setTimeout(() => selectBlock(rootBlock.id), 0), true);
     wrap.appendChild(editor);
     return wrap;
   }
 
-  function buildNestedChild(detailsBlock, child, depth = 0) {
+  function buildNestedChild(parentBlock, child, depth = 0, rootBlock = parentBlock) {
     const wrapper = document.createElement("div");
     wrapper.className = "details-child-editor";
     wrapper.dataset.childId = child.id;
-    wrapper.dataset.parentDetailsId = detailsBlock.id;
+    wrapper.dataset.parentDetailsId = parentBlock.id;
     wrapper.dataset.childType = child.type;
 
     let editor;
-    if (TEXT_TYPES.has(child.type)) editor = textChildEditor(detailsBlock, child);
-    else if (child.type === "list") editor = listChildEditor(detailsBlock, child);
-    else if (child.type === "table") editor = tableChildEditor(detailsBlock, child);
+    if (TEXT_TYPES.has(child.type)) editor = textChildEditor(parentBlock, child, rootBlock);
+    else if (child.type === "list") editor = listChildEditor(parentBlock, child, rootBlock);
+    else if (child.type === "table") editor = tableChildEditor(parentBlock, child, rootBlock);
     else if (child.type === "divider") {
       editor = document.createElement("div");
       editor.className = "divider-line";
-    } else if (child.type === "details") editor = nestedDetailsEditor(detailsBlock, child, depth);
-    else editor = mediaChildEditor(detailsBlock, child);
+    } else if (child.type === "details") editor = nestedDetailsEditor(parentBlock, child, depth, rootBlock);
+    else if (child.type === "expandable_blockquote") editor = expandableBlockquoteEditor(child, rootBlock, depth + 1);
+    else editor = mediaChildEditor(parentBlock, child, rootBlock);
 
     wrapper.appendChild(editor);
 
     const actions = document.createElement("div");
     actions.className = "details-child-actions";
-    const children = orderedChildren(detailsBlock);
+    const children = orderedChildren(parentBlock);
     const index = children.findIndex(item => String(item?.id) === String(child.id));
     const up = document.createElement("button");
     up.type = "button";
     MiniAppIcons.mount(up,"up");
     up.disabled = index <= 0;
     up.setAttribute("aria-label", mt("action.move_up"));
-    up.addEventListener("click", event => {event.stopPropagation(); moveNestedBlock(detailsBlock, child.id, -1);});
+    up.addEventListener("click", event => {event.stopPropagation(); moveNestedBlock(parentBlock, child.id, -1, rootBlock);});
     const down = document.createElement("button");
     down.type = "button";
     MiniAppIcons.mount(down,"down");
     down.disabled = index >= children.length - 1;
     down.setAttribute("aria-label", mt("action.move_down"));
-    down.addEventListener("click", event => {event.stopPropagation(); moveNestedBlock(detailsBlock, child.id, 1);});
+    down.addEventListener("click", event => {event.stopPropagation(); moveNestedBlock(parentBlock, child.id, 1, rootBlock);});
     const remove = document.createElement("button");
     remove.type = "button";
     MiniAppIcons.mount(remove,"delete");
     remove.className = "danger";
     remove.setAttribute("aria-label", mt("details.delete_inner"));
-    remove.addEventListener("click", event => {event.stopPropagation(); removeNestedBlock(detailsBlock, child.id);});
+    remove.addEventListener("click", event => {event.stopPropagation(); removeNestedBlock(parentBlock, child.id, rootBlock);});
     actions.append(up, down, remove);
     wrapper.appendChild(actions);
 
     wrapper.addEventListener("focusin", () => {
       wrapper.classList.add("is-active");
-      selectBlock(detailsBlock.id);
+      selectBlock(rootBlock.id);
     });
     wrapper.addEventListener("focusout", event => {
       if (!wrapper.contains(event.relatedTarget)) wrapper.classList.remove("is-active");
     });
     return wrapper;
+  }
+
+  function renderExpandableBlockquoteEditor(block, rootBlock = block, depth = 0) {
+    const d = block.data || (block.data = {});
+    const wrap = document.createElement("div");
+    wrap.className = "live-quote-wrap expandable-quote-editor";
+    const quote = document.createElement("blockquote");
+    quote.className = "live-quote";
+    const childrenHost = document.createElement("div");
+    childrenHost.className = "details-children-host";
+    orderedChildren(block).forEach(child => {
+      childrenHost.appendChild(buildNestedChild(block, child, depth + 1, rootBlock));
+    });
+    quote.appendChild(childrenHost);
+
+    const credit = document.createElement("div");
+    credit.className = "live-editor live-credit";
+    credit.contentEditable = "true";
+    credit.spellcheck = true;
+    credit.dataset.placeholder = mt("editor.add_author");
+    const storedCredit = d.credit_rich_text != null
+      ? window.RichInlineTextTools?.richTextToHtml?.(d.credit_rich_text)
+      : d.credit_html || escapeHtml(d.credit_text || "");
+    credit.innerHTML = window.RichInlineTextTools?.sanitizeInlineHtml?.(storedCredit)
+      || escapeHtml(d.credit_text || "");
+    credit.addEventListener("focus", () => selectBlock(rootBlock.id));
+    credit.addEventListener("input", () => {
+      window.RichCustomEmojiCode?.convertEditor?.(credit);
+      const value = window.RichInlineTextTools?.serializeEditor?.(credit)
+        || {text:credit.innerText.replace(/\r/g, ""),html:credit.innerHTML};
+      d.credit_text = value.text;
+      d.credit_html = value.html || null;
+      d.credit_rich_text = null;
+      markDirty();
+    });
+    wrap.append(quote, credit);
+
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "details-add-block-btn";
+    add.innerHTML = '<span class="details-add-icon"></span><span class="details-add-label"></span>';
+    MiniAppIcons.mount(add.querySelector(".details-add-icon"), "add");
+    add.querySelector(".details-add-label").textContent = mt("details.add_inner");
+    add.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      selectBlock(rootBlock.id);
+      makeNestedCommandMenu(block, add, null, "", null, rootBlock);
+    });
+    wrap.appendChild(add);
+    return wrap;
   }
 
   detailsEditor = function(block) {
@@ -632,7 +684,7 @@
     body.className = "details-body details-live-body details-edit-body";
     const childrenHost = document.createElement("div");
     childrenHost.className = "details-children-host";
-    orderedChildren(block).forEach(child => childrenHost.appendChild(buildNestedChild(block, child)));
+    orderedChildren(block).forEach(child => childrenHost.appendChild(buildNestedChild(block, child, 0, block)));
 
     const addRow = document.createElement("div");
     addRow.className = "details-add-row";
@@ -675,6 +727,10 @@
     shell.append(header, body);
     setOpen(d.is_open, false);
     return shell;
+  };
+
+  expandableBlockquoteEditor = function(block, rootBlock = block, depth = 0) {
+    return renderExpandableBlockquoteEditor(block, rootBlock, depth);
   };
 
   window.RichDetailsNestedEditor = {

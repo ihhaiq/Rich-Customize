@@ -580,7 +580,10 @@ export function buildBlockEditorKeyboard(block, blocks, languageCode) {
         callback_data: 'r:f:' + id + ':credit',
       },
     ]);
-  } else if (QUOTE_TYPES.includes(String(block.type))) {
+  } else if (
+    QUOTE_TYPES.includes(String(block.type))
+    || block.type === 'expandable_blockquote'
+  ) {
     rows.push([{
       text: t(resolveLanguage(languageCode), 'quote.edit_author_button'),
       callback_data: 'r:f:' + id + ':credit',

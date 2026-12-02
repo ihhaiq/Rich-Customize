@@ -1,4 +1,3 @@
-import { handleTutorialMessage, pauseTutorialForCommand } from 'lib/editor-core';
 // Telegram Serverless message handler.
 // The platform passes update.message directly as the first argument.
 
@@ -48,7 +47,9 @@ import { handleDefaultTopicCommand } from 'lib/forum-topics';
 import { guardLegacyEditorMessage } from 'lib/editor-guard';
 import { handlePremiumEmojiMessage } from 'lib/editor-premium-emoji';
 import { handleEditorCoreMessage, isForwardedRichMessage } from 'lib/editor-core';
-import { handleEditorPageMessage } from 'lib/editor-pages';
+import { handleEditorPageMessage, parseBackupTransferCode } from 'lib/editor-pages';
+import { renderPagesScreen } from 'lib/pages';
+import { createEditorSession } from 'lib/editor-session';
 import { handleEditorButtonMessage } from 'lib/editor-buttons';
 import { loadEditorSession } from 'lib/editor-session';
 import { handleScheduledTimeMessage, showScheduledPosts } from 'lib/scheduled-publish';
@@ -277,7 +278,6 @@ export default async function (message, ctx = {}) {
     if (await handleDefaultTopicCommand(message)) return;
     const command = commandName(message?.text);
     const languageCode = await resolveUserLanguage(message?.from);
-    if (command.startsWith('/')) await pauseTutorialForCommand(message);
     if (message?.from && !message.from.language_code) {
       message.from.language_code = languageCode;
     }
@@ -327,6 +327,33 @@ export default async function (message, ctx = {}) {
     }
 
     if (
+      matchesCommand(command, 'start')
+      && message?.chat?.type === 'private'
+      && (marketingSource?.startsWith('pages_') || marketingSource?.startsWith('tp_'))
+    ) {
+      await createEditorSession(message.from?.id, message.chat.id, message.message_id);
+      const transferCode = marketingSource.replace(/^(?:pages_|tp_)/, '');
+      await handleEditorPageMessage({
+        ...message,
+        text: transferCode,
+      });
+      return;
+    }
+
+    if (
+      matchesCommand(command, 'start')
+      && message?.chat?.type === 'private'
+      && marketingSource === 'pages'
+    ) {
+      await createEditorSession(message.from?.id, message.chat.id, message.message_id);
+      await renderPagesScreen(message.from.id, languageCode, 0, {
+        fallbackChatId: message.chat.id,
+        fallbackMessageId: null,
+      });
+      return;
+    }
+
+    if (
       (matchesCommand(command, 'start') || matchesCommand(command, 'editor'))
       && isGroupEditorChat(message?.chat)
     ) {
@@ -356,6 +383,25 @@ export default async function (message, ctx = {}) {
       return;
     }
 
+    if (message?.chat?.type==='private' && (
+      matchesCommand(command,'takepages')
+      || matchesCommand(command,'tp')
+      || parseBackupTransferCode(message?.text)
+    )){
+      await createEditorSession(message.from?.id, message.chat.id, message.message_id);
+      await handleEditorPageMessage(message);
+      return;
+    }
+
+    if (message?.chat?.type==='private' && matchesCommand(command,'pages')){
+      await createEditorSession(message.from?.id, message.chat.id, message.message_id);
+      await renderPagesScreen(message.from.id, languageCode, 0, {
+        fallbackChatId: message.chat.id,
+        fallbackMessageId: null,
+      });
+      return;
+    }
+
     if (message?.chat?.type==='private' && matchesCommand(command,'scheduled')){
       await showScheduledPosts(message);return;
     }
@@ -371,8 +417,6 @@ export default async function (message, ctx = {}) {
         return;
       }
       if (String(message?.chat?.type || '') !== 'private') return;
-
-      if (await handleTutorialMessage(message)) return;
 
       if (
         isForwardedRichMessage(message)

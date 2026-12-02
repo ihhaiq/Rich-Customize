@@ -52,7 +52,9 @@ test('saved-page search matches titles while keeping page identifiers out of row
 
 test('saving stays explicit and the visible save control appears for dirty work', () => {
   assert.match(html, /id="savePageBtn" class="save-page-btn hidden"/);
-  assert.match(app, /savePageBtn\.classList\.toggle\("hidden",!dirty\)/);
+  assert.match(app, /savePageBtn\.classList\.toggle\("hidden",!dirty&&!redesignPreview\)/);
+  assert.match(app, /savePageBtn\.disabled=Boolean\(saving\|\|\(!dirty&&redesignPreview\)\)/);
+  assert.match(read('telegram_compact_layout.css'), /save-page-btn\.hidden\{[\s\S]*display:inline-flex!important/);
   assert.match(app, /savePageBtn\.onclick=async\(\)=>\{[\s\S]*await flushSave\(\)/);
   assert.doesNotMatch(app, /if\(dirty&&hasSavablePageContent\(\)\)\{[\s\S]*queueSave\(\)/);
   assert.doesNotMatch(read('page_menu.js'), /page\.save_now/);
@@ -109,7 +111,7 @@ test('locale direction stays separate from editor content direction', () => {
   assert.match(styles,/html:root \.menu-item,\s*html:root \.sheet-item\{\s*text-align:start;/);
   assert.match(app,/editorView"\)\?\.classList\.toggle\("has-unsaved-changes",dirty\)/);
   assert.match(styles,/editor-screen\.has-unsaved-changes \.editor-topbar\{\s*display:flex!important/);
-  assert.match(html,/telegram_compact_layout\.css\?v=0\.3\.30/);
+  assert.match(html,/telegram_compact_layout\.css\?v=0\.3\.31/);
 });
 
 test('mobile editor toolbar keeps every control visible in two rows', () => {

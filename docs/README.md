@@ -26,6 +26,3 @@
 ## Historical evidence
 [Archive](archive/README.md) preserves superseded plans, Python-era tests and the unused billing scaffold.
 Compatibility pointers moved under `md_files/`; README files remain in their original locations. Archived instructions are not current deployment guidance.
-
-## Tutorial plan
-[Interactive tutorial specification](../md_files/tutorial.md) records the approved UI, single-message preview, starter examples, lessons and acceptance checks. The module-consolidation release was confirmed deployed on 2026-10-14; later UX changes remain subject to separate Telegram deployment and live acceptance (section 20).

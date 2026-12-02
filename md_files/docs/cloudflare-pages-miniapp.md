@@ -174,6 +174,18 @@ As of 2026-11-06, Serverless no longer enqueues or sends `PAGE_SYNC` page docume
 
 The old server-side discard rollback was removed after autosave was removed. The trash/close flow now discards only unsaved local WebView changes; an explicit Save is never silently undone.
 
+## Performance telemetry
+
+The Mini App records client-observed durations for boot, network page opens,
+saves and publishes. Cloudflare aggregates these samples by minute in D1 for
+14 days; they are end-to-end client timings, not Serverless handler latency,
+concurrency, or a complete count of endpoint requests. The developer-only
+`GET /miniapp/api/performance` defaults to the latest 60 minute buckets and
+accepts `window_minutes` from 1 through 20,160 (14 days), for example
+`?window_minutes=1440`. Invalid windows are rejected before querying D1.
+Telemetry delivery remains best-effort and must not change the result of a
+successful save or publish.
+
 ## Security and reliability
 
 Current safeguards include:

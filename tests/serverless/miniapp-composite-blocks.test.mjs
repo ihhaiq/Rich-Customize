@@ -109,8 +109,15 @@ test('nested list and heading selections expose all formatting variants', () => 
   assert.match(source, /kind:"checklist"/);
   assert.match(source, /headingLevel:index \+ 1/);
   assert.match(source, /Array\.from\(\{length:6\}/);
-  assert.match(source, /makeNestedCommandMenu\(detailsBlock, editor, child\.id, value\.slice\(1\), first\)/);
+  assert.match(source, /makeNestedCommandMenu\(parentBlock, editor, child\.id, value\.slice\(1\), first, rootBlock\)/);
   assert.match(source, /details\.back/);
+});
+
+test('nested format menus retain their Details root when replacing a selected child', () => {
+  const source = read('details_nested_editor.js');
+  assert.match(source, /function makeNestedCommandMenu\(parentBlock, anchor, replaceChildId = null, query = "", initialItem = null, rootBlock = parentBlock\)/);
+  assert.match(source, /makeNestedCommandMenu\(parentBlock, editor, child\.id, value\.slice\(1\), first, rootBlock\)/);
+  assert.match(source, /replaceNestedBlock\(parentBlock, replaceChildId, type, options, rootBlock\)/);
 });
 
 test('collage and slideshow media uploads append to existing media across selections', async () => {

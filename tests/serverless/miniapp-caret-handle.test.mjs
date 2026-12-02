@@ -17,9 +17,17 @@ test('all-block button opens the full catalog and slash search supports complete
   assert.match(features, /openSlashMenu\(""/);
 
   const catalog = app.slice(app.indexOf('const BLOCKS = ['), app.indexOf('\n];', app.indexOf('const BLOCKS = [')));
-  assert.equal((catalog.match(/\{type:/g) || []).length, 22);
+  assert.equal((catalog.match(/\{type:/g) || []).length, 23);
+  assert.match(catalog, /type:"expandable_blockquote"/);
   assert.match(catalog, /type:"map"/);
   assert.match(catalog, /type:"mathematical_expression"/);
+});
+
+test('all-block button exposes the style hook used by the toolbar', () => {
+  const html = read('editor.html');
+  const styles = read('telegram_compact_layout.css');
+  assert.match(html, /id="allBlocksBtn"[^>]*class="all-blocks-btn"/);
+  assert.match(styles, /\.all-blocks-btn/);
 });
 
 test('one custom draggable caret replaces the native caret while active on touch and desktop', () => {

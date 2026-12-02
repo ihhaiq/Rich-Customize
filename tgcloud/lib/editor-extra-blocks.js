@@ -457,6 +457,7 @@ function promptForAdd(type, languageCode, listKind = 'bullet') {
     list: listInputPrompt(listKind, locale),
     table: tr(locale, 'Send table rows, one per line, separating columns with |.'),
     blockquote: t(locale, 'details.send_quote'),
+    expandable_blockquote: tr(locale, 'Send text or supported media.'),
     pullquote: t(locale, 'details.send_pullquote'),
     collage: t(locale, 'details.send_collage'),
     slideshow: t(locale, 'details.send_slideshow'),
@@ -479,6 +480,7 @@ function promptForEdit(type, languageCode, listKind = 'bullet') {
     list: listInputPrompt(listKind, locale),
     table: tr(locale, 'Send table rows; separate columns with |.'),
     blockquote: tr(locale, 'Send new quote text or new media/file.'),
+    expandable_blockquote: tr(locale, 'Send text or supported media.'),
     pullquote: tr(locale, 'Send new pull quote text or new media/file.'),
     collage: tr(locale, 'Send new photos/videos or an album for the collage.'),
     slideshow: tr(locale, 'Send new photos/videos or an album for the slideshow.'),
@@ -1008,6 +1010,10 @@ function buildChildFromMessage(message, type, options = {}) {
     const children = mediaChildren(message);
     return children.length ? makeBlock(type, { children, caption_html: null, credit_html: null }) : null;
   }
+  if (type === 'expandable_blockquote') {
+    const children = messageToBlocks(message);
+    return children.length ? makeBlock(type, { children }) : null;
+  }
   return null;
 }
 
@@ -1106,7 +1112,9 @@ async function handleAddCallback(query, session, data, languageCode) {
   }
   await setEditorState(userId, 'adding_block', {
     pendingAddType: type,
-    addStep: QUOTE_TYPES.includes(type) ? 'quote_text' : 'content',
+    addStep: type === 'expandable_blockquote'
+      ? 'expandable_quote_content'
+      : QUOTE_TYPES.includes(type) ? 'quote_text' : 'content',
     addPayload: payload,
   });
   await sendPrompt(userId, chatId, promptForAdd(type, languageCode));
@@ -1141,12 +1149,7 @@ async function mergeSlideshowActiveGroup(userId, upload) {
   const current = clone(upload || {});
   const groupId = String(current.active_group || '');
   if (!groupId) return { upload: current, ready: true };
-  const deadline = Date.now() + 2500;
-  let batch = await readAlbumBatch(userId, groupId);
-  while (!batch.quiet && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    batch = await readAlbumBatch(userId, groupId);
-  }
+  const batch = await readAlbumBatch(userId, groupId);
   if (!batch.quiet) return { upload: current, ready: false };
   const grouped = mediaChildrenFromBlocks(batch.blocks);
   const remaining = Math.max(0, (isDeveloper(userId) ? Infinity : SLIDESHOW_LIMIT) - current.children.length);
@@ -2038,6 +2041,7 @@ async function handleFieldCallback(query, session, data, languageCode) {
     || (field === 'credit' && (
       MEDIA_CAPTION_TYPES.includes(String(block.type))
       || QUOTE_TYPES.includes(String(block.type))
+      || block.type === 'expandable_blockquote'
     ))
   );
   if (!allowed) return false;
@@ -3097,6 +3101,49 @@ async function handleAddMessage(message, session, languageCode) {
 
   if (type === 'details') return handleDetailsAddMessage(message, session, languageCode);
 
+  if (type === 'expandable_blockquote') {
+    if (step === 'expandable_quote_content') {
+      const children = messageToBlocks(message);
+      if (!children.length) {
+        await sendPrompt(userId, message.chat.id, promptForAdd(type, languageCode));
+        return true;
+      }
+      await clearInputMessages(session, message);
+      await updateEditorSession(userId, {
+        addStep: 'expandable_quote_credit',
+        addPayload: { children },
+      });
+      await sendPrompt(
+        userId,
+        message.chat.id,
+        tr(localeOf(languageCode), 'Send the author as text.'),
+        fieldActionKeyboard('skip', languageCode),
+      );
+      return true;
+    }
+    if (step === 'expandable_quote_credit') {
+      if (!message?.text) {
+        await sendPrompt(
+          userId,
+          message.chat.id,
+          tr(localeOf(languageCode), 'Send the author as text.'),
+          fieldActionKeyboard('skip', languageCode),
+        );
+        return true;
+      }
+      const credit = message.text.trim().toLowerCase() === '/skip'
+        ? null
+        : messageRichText(message);
+      await finishAdd(userId, session, message, makeBlock(type, {
+        children: payload.children || [],
+        credit_text: credit ? plainRichText(credit) : null,
+        credit_html: credit ? messageHtmlText(message) : null,
+        credit_rich_text: credit,
+      }), languageCode);
+      return true;
+    }
+  }
+
   if (type === 'mathematical_expression' && message?.rich_message) {
     const ready = readyRichBlock(message, type);
     if (!ready) {
@@ -3580,6 +3627,12 @@ async function handleNestedEditMessage(message, session, languageCode) {
     } else if (QUOTE_TYPES.includes(type)) {
       const replacement = quoteReplacementFromMessage(message, child.data || {});
       if (replacement) candidate = makeBlock(type, replacement);
+    } else if (type === 'expandable_blockquote') {
+      const children = messageToBlocks(message);
+      if (children.length) candidate = makeBlock(type, {
+        ...stripNative(child.data || {}),
+        children,
+      });
     } else if (type === 'collage' || type === 'slideshow') {
       const children = mediaChildren(message);
       if (children.length) candidate = makeBlock(type, { ...stripNative(child.data), children });
@@ -3661,6 +3714,16 @@ async function handleEditMessage(message, session, languageCode) {
       ...button,
       ...(!button.style && current[index]?.style ? { style: current[index].style } : {}),
     }));
+    return replaceTopBlock(message.from.id, session, message, block, replacement, languageCode);
+  }
+  if (type === 'expandable_blockquote') {
+    const incoming = messageToBlocks(message);
+    if (!incoming.length) {
+      await api.sendMessage({ chat_id: message.chat.id, text: promptForEdit(type, languageCode) });
+      return true;
+    }
+    const replacement = stripNative(block.data || {});
+    replacement.children = incoming;
     return replaceTopBlock(message.from.id, session, message, block, replacement, languageCode);
   }
 

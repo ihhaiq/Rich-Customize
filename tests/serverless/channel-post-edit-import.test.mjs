@@ -338,10 +338,12 @@ test('Mini App renders imported text blocks as editable text instead of empty me
   assert.match(miniAppSource,/function info\(type\)\{const kind=type==="text"\?"paragraph":type;/);
   assert.match(miniAppSource,/if\(\["paragraph","text","heading"/);
   assert.match(livePreviewSource,/if \(\["paragraph","text","heading"/);
-  assert.match(editorHtml,/app\.js\?v=0\.3\.108/);
-  assert.match(editorHtml,/live_preview\.js\?v=0\.3\.102/);
+  assert.match(editorHtml,/app\.js\?v=0\.3\.113/);
+  assert.match(editorHtml,/live_preview\.js\?v=0\.3\.103/);
   assert.match(editorHtml,/media_upload\.js\?v=0\.3\.58/);
-  assert.match(editorHtml,/details_nested_editor\.js\?v=0\.3\.44/);
+  assert.match(editorHtml,/details_nested_editor\.js\?v=0\.3\.45/);
+  assert.match(editorHtml,/miniapp_i18n\.js\?v=0\.3\.81/);
+  assert.match(editorHtml,/miniapp_i18n_coverage\.js\?v=0\.3\.51/);
 });
 
 test('Mini App opens channel handoffs as untitled unsaved drafts after loading saved pages',()=>{
@@ -352,7 +354,46 @@ test('Mini App opens channel handoffs as untitled unsaved drafts after loading s
   assert.match(miniAppSource,/await api\(`\/miniapp\/api\/drafts\/\$\{encodeURIComponent\(draftToken\)\}`\)/);
   assert.match(miniAppSource,/const pageData=await api\("\/miniapp\/api\/pages"\)/);
   assert.match(editorHtml,/miniapp_serverless_api\.js\?v=0\.3\.85/);
-  assert.match(editorHtml,/app\.js\?v=0\.3\.108/);
+  assert.match(editorHtml,/app\.js\?v=0\.3\.113/);
+});
+
+test('Mini App imports and rebuilds expandable quotations containing arbitrary blocks', async () => {
+  const h = await fixture();
+  await h.core.handleEditorCoreMessage(forwardedMessage({
+    rich_message: { blocks: [{
+      type: 'expandable_block_quotation',
+      blocks: [{ type: 'paragraph', text: { type: 'bold', text: 'Expanded content' } }],
+      credit: { type: 'italic', text: 'Author' },
+    }] },
+  }), { confirmReplace: true });
+
+  const session = await h.session.loadEditorSession(userId, { touch: false });
+  const quote = session.pendingUserState.importDraft.blocks[0];
+  assert.equal(quote.type, 'expandable_blockquote');
+  assert.equal(quote.data.children.length, 1);
+  assert.equal(quote.data.credit_rich_text.type, 'italic');
+  assert.match(quote.data.children[0].data.html, /Expanded content/);
+
+  const rendered = h.renderer.buildSingleBlockRichMessage(quote).blocks[0];
+  assert.equal(rendered.type, 'expandable_blockquote');
+  assert.equal(rendered.blocks[0].type, 'paragraph');
+  assert.equal(rendered.credit.type, 'italic');
+  assert.equal(rendered.credit.text, 'Author');
+  assert.match(miniAppSource,/type:"expandable_blockquote"/);
+  assert.match(nestedEditorSource,/function renderExpandableBlockquoteEditor/);
+  assert.match(nestedEditorSource,/makeNestedCommandMenu\(block, add/);
+});
+
+test('empty imported expandable quotations get an editable child instead of failing at render time', async () => {
+  const h = await fixture();
+  const quote = h.blocks.makeBlock('expandable_blockquote', {
+    native_data: { type: 'expandable_blockquote', blocks: [] },
+  }, 0, 'native');
+
+  h.blocks.normalizeBlock(quote, 0);
+  assert.equal(quote.source, 'generated');
+  assert.equal(quote.data.children.length, 1);
+  assert.doesNotThrow(() => h.renderer.buildSingleBlockRichMessage(quote));
 });
 
 test('Mini App imported quotes preserve Telegram formatting and paragraph breaks',async()=>{
@@ -388,8 +429,8 @@ test('Mini App imported quotes preserve Telegram formatting and paragraph breaks
 test('Mini App reports imported-draft rendering failures to the client error relay',()=>{
   assert.match(miniAppSource,/source:"miniapp\.imported_draft\.render"/);
   assert.match(miniAppSource,/window\.RichMiniAppErrors\?\.report\?\.\(error/);
-  assert.match(editorHtml,/inline_text_tools\.js\?v=0\.3\.75/);
-  assert.match(editorHtml,/app\.js\?v=0\.3\.108/);
+  assert.match(editorHtml,/inline_text_tools\.js\?v=0\.3\.76/);
+  assert.match(editorHtml,/app\.js\?v=0\.3\.113/);
 });
 
 test('Mini App quote preview hydrates media nested in native and editable quotes',()=>{

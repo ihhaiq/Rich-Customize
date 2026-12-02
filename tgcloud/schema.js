@@ -150,6 +150,24 @@ export const pageSnapshots = table('page_snapshots', {
   pageCount: integer('page_count').notNull().default(0),
 });
 
+export const pageBackupTransfers = table('page_backup_transfers', {
+  code: text('code').primaryKey(),
+  sourceId: integer('source_id').notNull(),
+  destinationId: integer('destination_id'),
+  status: text('status').notNull().default('pending'),
+  sourceSnapshot: json('source_snapshot').notNull().default([]),
+  destinationSnapshot: json('destination_snapshot').notNull().default([]),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  confirmedAt: integer('confirmed_at'),
+  recoveryExpiresAt: integer('recovery_expires_at'),
+}, (t) => ({
+  sourceIdx: index('idx_page_backup_transfers_source').on(t.sourceId, t.status),
+  destinationIdx: index('idx_page_backup_transfers_destination').on(t.destinationId, t.status),
+  expiresIdx: index('idx_page_backup_transfers_expires').on(t.expiresAt),
+  recoveryIdx: index('idx_page_backup_transfers_recovery').on(t.recoveryExpiresAt),
+}));
+
 export const maintenanceLocks = table('maintenance_locks', {
   name: text('name').primaryKey(),
   expiresAt: integer('expires_at').notNull(),

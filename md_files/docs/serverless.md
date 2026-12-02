@@ -18,6 +18,21 @@ Primary reference: https://core.telegram.org/bots/serverless
 - Since 2026-10-06, Telegram Serverless supports hosting a configured Mini App static build at `https://app<app_id>.tgcloud.ai/` and Mini App `endpoints/` called with `Telegram.WebApp.Serverless.call`. Endpoints receive verified `ctx.initData`; see the [official Serverless guide](https://core.telegram.org/bots/serverless) and the [Mini App migration plan](./miniapp-serverless-migration.md).
 - If SQLite or a required table is unavailable, database-backed work fails closed. Unsaved editor drafts remain local and are not authoritative saved pages.
 
+## Serverless SQL DB limits reported by the owner
+
+Measurements supplied on 2026-12-02:
+
+- Total stored database payload: 496.0625 MiB was accepted; another 64 KiB
+  failed.
+- Single BLOB insert: 62 MiB passed; 63 MiB hit the query-memory limit.
+- Rows inserted in one statement: 10,000 passed; 10,001 was rejected.
+- Rows scanned by one query: 50,000 passed; 50,001 was rejected.
+
+These are observed platform/database boundaries, not safe operating targets
+or request-rate/concurrency guarantees. Keep headroom and validate with the
+actual workload; the results do not define a supported requests-per-second
+rate.
+
 ## Current persistent tables
 
 - `rich_pages` — saved pages, preserving legacy IDs and payload fields.
@@ -48,6 +63,19 @@ Backup import keeps legacy pages even above 12. The limit is a new-page creation
 
 The old backup format `rich-customize-json-backup-v1` remains supported so Railway exports can be moved into Serverless without rewriting page IDs. `managed_chats.json` is imported into the live publish tables, and new exports regenerate that legacy-format file from the live Serverless rows. `rich_media.json` remains compatibility metadata only because the page blocks themselves retain the Telegram media `file_id` values used for rendering.
 
+The developer tools menu includes Telegram Bot API settings backed by
+`setMySettings`. Each action changes only its selected setting; an empty
+inline-query placeholder restores Telegram's default. Callback-query mode is
+kept at `default` because current developer actions require message-bearing
+callbacks. This is source/test coverage, not confirmation that the settings
+were accepted by Telegram in production.
+
+The editor and Mini App support `expandable_blockquote` rich blocks, including
+nested supported blocks, optional author credit, import, editing, preview and
+rendering. Both `expandable_blockquote` and Telegram's alternate
+`expandable_block_quotation` input spelling are normalized to the canonical
+output type. Live deployment and Telegram acceptance remain unverified.
+
 
 ## Mini App B2B bridge
 
@@ -72,6 +100,21 @@ Serverless bridge commands are accepted only from `@Richminiappsbot` in private 
 The bridge supports page list/read/create/save/delete, destination discovery, publishing and native user-picker preparation. Page/destination reads use JSON documents where appropriate. SAVE and DELETE require revision tokens. PUBLISH and USER_PICKER are never stale-retried because they create external side effects.
 
 Bridge errors, transport failures, rate-limit alerts and unauthorized access attempts are sent through the existing error-log subsystem when its developer-configured channel is enabled.
+
+### Request-rate guards
+
+- Direct Mini App endpoint requests share a code-level limit of 120 per 10
+  seconds. Non-priority actions are capped at 100 in that window, leaving up
+  to 20 slots for `create`, `save`, `delete` and `publish`; the combined total
+  still cannot exceed 120.
+- Per-user limits are tracked per action: 6 mutations or 15 reads per 10
+  seconds, with `custom_emoji_pack_read` allowed 60. Developers bypass these
+  per-user limits, not the global endpoint limit.
+- RCB1 bridge traffic uses a separate global limit of 120 per sender bot per
+  10 seconds, with per-owner/per-action limits. These are application guards,
+  not Telegram Serverless SQL or Telegram API capacity guarantees. Exceeding
+  a guard returns a rate-limit error; a durable general operation queue is not
+  implemented.
 
 ## Legacy published callback compatibility
 

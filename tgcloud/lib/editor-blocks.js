@@ -24,6 +24,7 @@ export const FINAL_RICH_BLOCK_TYPES = Object.freeze([
   'anchor',
   'list',
   'blockquote',
+  'expandable_blockquote',
   'pullquote',
   'collage',
   'slideshow',
@@ -55,6 +56,7 @@ export const QUOTE_TYPES = Object.freeze(['blockquote', 'pullquote']);
 export const DETAILS_CHILD_TYPES = Object.freeze([
   'paragraph', 'heading', 'preformatted', 'footer', 'divider',
   'mathematical_expression', 'anchor', 'list', 'blockquote', 'pullquote',
+  'expandable_blockquote',
   'table', 'collage', 'slideshow', 'map', 'animation', 'audio',
   'document', 'photo', 'video', 'voice',
 ]);
@@ -69,10 +71,35 @@ export const MAX_SAVED_PAGES = 12;
 export const BLOCK_SCROLL_SIZE = 8;
 
 const CODE_LANGUAGE_RE = /^[A-Za-z0-9_+.#-]{1,32}$/;
+const EXPANDABLE_BLOCKQUOTE_LABELS = Object.freeze({
+  ar: 'اقتباس قابل للطي',
+  en: 'Expandable quote',
+  es: 'Cita expandible',
+  de: 'Aufklappbares Zitat',
+  it: 'Citazione espandibile',
+  pt: 'Citação expansível',
+  nl: 'Uitklapbaar citaat',
+  pl: 'Rozwijany cytat',
+  uk: 'Розгортана цитата',
+  ru: 'Разворачиваемая цитата',
+  tr: 'Genişletilebilir alıntı',
+  ur: 'قابلِ توسیع اقتباس',
+  hi: 'विस्तार योग्य उद्धरण',
+  id: 'Kutipan yang dapat diperluas',
+  ja: '展開できる引用',
+  ko: '펼칠 수 있는 인용',
+  vi: 'Trích dẫn có thể mở rộng',
+  th: 'คำอ้างอิงแบบขยายได้',
+  'zh-hans': '可展开引用',
+  'zh-hant': '可展開引用',
+});
 
 export function blockLabel(blockType, languageCode) {
   const locale = resolveLanguage(languageCode);
   const kind = String(blockType || 'content');
+  if (kind === 'expandable_blockquote') {
+    return EXPANDABLE_BLOCKQUOTE_LABELS[locale] || EXPANDABLE_BLOCKQUOTE_LABELS.en;
+  }
   try {
     return t(locale, 'block.' + kind);
   } catch {
@@ -151,12 +178,16 @@ export function normalizeBlock(block, position = null) {
   if (source === 'native') data.native = true;
 
   let children = data.children;
-  if (block.type === 'details' && !Array.isArray(children)) {
+  if (['details', 'expandable_blockquote'].includes(block.type) && !Array.isArray(children)) {
     children = [];
     data.children = children;
   }
   if (Array.isArray(children)) normalizeBlocks(children);
-  if (block.type === 'details' && Array.isArray(children) && !children.length) {
+  if (
+    ['details', 'expandable_blockquote'].includes(block.type)
+    && Array.isArray(children)
+    && !children.length
+  ) {
     children.push(emptyDetailsChild());
     if (source === 'native') {
       block.source = 'generated';
@@ -864,6 +895,14 @@ function trimBlockText(block, budget) {
     let remaining = trimVisibleField(
       data,
       ['summary_rich_text', 'summary_text', 'summary_html'],
+      budget,
+    );
+    return trimBlocksText(data.children, remaining);
+  }
+  if (type === 'expandable_blockquote') {
+    let remaining = trimVisibleField(
+      data,
+      ['credit_rich_text', 'credit_text', 'credit_html'],
       budget,
     );
     return trimBlocksText(data.children, remaining);

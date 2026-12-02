@@ -43,7 +43,7 @@ const BROADCAST_ACTIVE_NAMESPACE = 'developer_broadcast:v1:active';
 const BROADCAST_MEMBERSHIP_CHANNEL = '@RichCustomize';
 const BROADCAST_CONTROL_CHAT_ID = -1003993506865;
 const BROADCAST_CONTROL_RELAY_BOT = 'Richminiappsbot';
-const PANEL_HOME_TEXT = 'اختر القسم المطلوب. الاشتراكات وإهداء Golden في @richDonateBot.';
+const PANEL_HOME_TEXT = 'اختر القسم المطلوب. الاشتراكات وإهداء Golden Ticket في @richDonateBot.';
 
 const PANEL_HOME_ACTIONS = [
   { text: '📊 الإحصائيات', callback_data: 'dev:stats', style: 'primary' },
@@ -51,6 +51,22 @@ const PANEL_HOME_ACTIONS = [
   { text: '💾 النسخ الاحتياطي', callback_data: 'dev:backup:menu', style: 'primary' },
   { text: '🛠 الأدوات', callback_data: 'dev:tools:menu', style: 'primary' },
 ];
+
+const BOT_SETTING_TOGGLES = Object.freeze([
+  { field: 'supports_inline_queries', label: 'الاستعلامات المضمنة' },
+  { field: 'needs_inline_query_location', label: 'طلب الموقع مع الاستعلام' },
+  { field: 'can_join_groups', label: 'السماح بإضافة البوت للمجموعات' },
+  { field: 'can_read_all_group_messages', label: 'قراءة رسائل المجموعات (إيقاف الخصوصية)' },
+  { field: 'can_connect_to_business', label: 'الاتصال بحسابات الأعمال' },
+  { field: 'can_manage_bots', label: 'السماح بإدارة بوتات أخرى' },
+  { field: 'supports_guest_queries', label: 'استقبال استعلامات الضيوف' },
+  { field: 'supports_join_request_queries', label: 'معالجة طلبات الانضمام' },
+  { field: 'has_topics_enabled', label: 'مواضيع المحادثة الخاصة' },
+  { field: 'allows_users_to_create_topics', label: 'السماح بإنشاء المواضيع' },
+  { field: 'has_topic_sidebar', label: 'عرض شريط المواضيع' },
+]);
+
+const INLINE_FEEDBACK_DENOMINATORS = Object.freeze([0, 1, 10, 100, 1000]);
 
 const PANEL_HOME_BUTTON = {
   text: '🏠 القائمة الرئيسية',
@@ -283,8 +299,215 @@ async function showToolsMenu(query, chatId) {
     { text: 'تحديث قناة المعاينة', callback_data: 'dev:showcase:refresh', style: 'success' },
     { text: 'مزامنة اللغات', callback_data: 'dev:languages:sync', style: 'success' },
     { text: 'قناة سجل الأخطاء', callback_data: 'dev:errorlog', style: 'primary' },
+    { text: '⚙️ إعدادات Telegram', callback_data: 'dev:botsettings', style: 'primary' },
     PANEL_HOME_BUTTON,
   ], query.message?.message_id || null);
+}
+
+function botSettingsButtons(bot) {
+  const buttons = BOT_SETTING_TOGGLES
+    .filter(({ field }) => typeof bot?.[field] === 'boolean')
+    .map(({ field, label }) => ({
+      text: (bot[field] ? '✅ ' : '❌ ') + label,
+      callback_data: 'dev:botsettings:toggle:' + field,
+      style: bot[field] ? 'success' : 'primary',
+    }));
+  buttons.push(
+    { text: '✏️ نص البحث المضمن', callback_data: 'dev:botsettings:placeholder', style: 'primary' },
+    { text: '♻️ إعادة نص البحث الافتراضي', callback_data: 'dev:botsettings:placeholder:reset' },
+    { text: '📊 عينة نتائج البحث', callback_data: 'dev:botsettings:feedback', style: 'primary' },
+    { text: '↩️ فرض وضع الأزرار الافتراضي', callback_data: 'dev:botsettings:callback:default' },
+    { text: '🤝 تفعيل تواصل البوتات (مطلوب للربط)', callback_data: 'dev:botsettings:bots:on', style: 'success' },
+    PANEL_HOME_BUTTON,
+  );
+  return buttons;
+}
+
+async function renderBotSettings(chatId, messageId, bot) {
+  const placeholder = bot.inline_query_placeholder || 'الافتراضي';
+  const text = '⚙️ إعدادات Telegram Bot API\n\n'
+    + 'التغييرات تطبق مباشرة على البوت. الأزرار الخضراء/الحمراء تعرض القيم التي يرجعها getMe.\n'
+    + 'نمط callback الحالي وعينة النتائج لا يعرضهما Telegram عبر getMe؛ اختر قيمة صريحة عند ضبطهما.\n'
+    + 'نمط callback inline غير متاح هنا لأن معالجات البوت تعتمد على حقل message.\n\n'
+    + 'نص البحث المضمن: ' + placeholder;
+  await sendPanel(chatId, text, botSettingsButtons(bot), messageId);
+}
+
+async function showBotSettings(query, chatId) {
+  let bot;
+  try {
+    bot = await api.getMe();
+  } catch (error) {
+    console.warn('Could not read Telegram bot settings', error);
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: withSupportContact('تعذر قراءة إعدادات البوت من Telegram.', 200),
+      show_alert: true,
+    });
+    return;
+  }
+  await api.answerCallbackQuery({ callback_query_id: query.id });
+  await renderBotSettings(chatId, query.message?.message_id || null, bot);
+}
+
+async function applyBotSettings(query, chatId, values, successText) {
+  let bot;
+  try {
+    bot = await api.getMe();
+  } catch (error) {
+    console.warn('Could not read Telegram bot settings before update', error);
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: withSupportContact('تعذر قراءة إعدادات البوت من Telegram.', 200),
+      show_alert: true,
+    });
+    return;
+  }
+  try {
+    const result = await api.setMySettings(values);
+    if (result !== true) throw new Error('Telegram did not confirm the bot settings update.');
+  } catch (error) {
+    console.warn('Could not update Telegram bot settings', error);
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: withSupportContact(String(error?.description || error?.message || error), 200),
+      show_alert: true,
+    });
+    return;
+  }
+  for (const [field, value] of Object.entries(values)) {
+    if (Object.hasOwn(bot, field)) bot[field] = value;
+  }
+  await api.answerCallbackQuery({ callback_query_id: query.id, text: successText });
+  await renderBotSettings(chatId, query.message?.message_id || null, bot);
+}
+
+async function handleBotSettingsCallback(query, chatId, data) {
+  if (data === 'dev:botsettings') {
+    await showBotSettings(query, chatId);
+    return true;
+  }
+
+  if (data.startsWith('dev:botsettings:toggle:')) {
+    const field = data.slice('dev:botsettings:toggle:'.length);
+    const setting = BOT_SETTING_TOGGLES.find((item) => item.field === field);
+    if (!setting) {
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: 'إعداد غير معروف؛ لم يتغير شيء.',
+        show_alert: true,
+      });
+      return true;
+    }
+    let bot;
+    try {
+      bot = await api.getMe();
+    } catch (error) {
+      console.warn('Could not read Telegram bot setting before toggle', error);
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: withSupportContact('تعذر قراءة إعدادات البوت من Telegram.', 200),
+        show_alert: true,
+      });
+      return true;
+    }
+    if (typeof bot?.[field] !== 'boolean') {
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: 'Telegram لم يرجع الحالة الحالية لهذا الإعداد؛ لم يتغير شيء.',
+        show_alert: true,
+      });
+      return true;
+    }
+    const value = !bot[field];
+    await applyBotSettings(query, chatId, { [field]: value }, 'تم تحديث الإعداد.');
+    return true;
+  }
+
+  if (data === 'dev:botsettings:placeholder') {
+    await setState(query.from.id, 'waiting_bot_inline_placeholder', {
+      summary: {
+        panelChatId: chatId,
+        panelMessageId: query.message?.message_id || null,
+      },
+    });
+    await api.answerCallbackQuery({ callback_query_id: query.id, text: 'أرسل نصًا من 1 إلى 64 حرفًا.' });
+    await sendPanel(
+      chatId,
+      'أرسل النص الذي يظهر بعد اسم البوت في البحث المضمن. لإرجاع النص الافتراضي استخدم زر إعادة الضبط.',
+      [{ text: '❌ إلغاء', callback_data: 'dev:botsettings:placeholder:cancel', style: 'danger' }],
+      query.message?.message_id || null,
+      false,
+    );
+    return true;
+  }
+  if (data === 'dev:botsettings:placeholder:cancel') {
+    await clearState(query.from.id);
+    await showBotSettings(query, chatId);
+    return true;
+  }
+  if (data === 'dev:botsettings:placeholder:reset') {
+    await applyBotSettings(
+      query,
+      chatId,
+      { inline_query_placeholder: '' },
+      'تمت إعادة نص البحث إلى الافتراضي.',
+    );
+    return true;
+  }
+  if (data === 'dev:botsettings:feedback') {
+    await api.answerCallbackQuery({ callback_query_id: query.id });
+    await sendPanel(chatId, 'اختر نسبة نتائج البحث المختارة التي يستقبلها البوت. 0 يوقف هذه التحديثات.', [
+      ...INLINE_FEEDBACK_DENOMINATORS.map((denominator) => ({
+        text: denominator === 0 ? 'إيقاف' : '1 من ' + denominator,
+        callback_data: 'dev:botsettings:feedback:' + denominator,
+      })),
+      { text: '↩️ رجوع', callback_data: 'dev:botsettings' },
+    ], query.message?.message_id || null);
+    return true;
+  }
+  if (data.startsWith('dev:botsettings:feedback:')) {
+    const denominator = Number(data.slice('dev:botsettings:feedback:'.length));
+    if (!INLINE_FEEDBACK_DENOMINATORS.includes(denominator)) {
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: 'قيمة عينة النتائج غير مدعومة؛ لم يتغير شيء.',
+        show_alert: true,
+      });
+      return true;
+    }
+    await applyBotSettings(
+      query,
+      chatId,
+      { inline_feedback_share_denominator: denominator },
+      'تم تحديث عينة نتائج البحث.',
+    );
+    return true;
+  }
+  if (data === 'dev:botsettings:callback:default') {
+    await applyBotSettings(
+      query,
+      chatId,
+      { callback_query_mode: 'default' },
+      'تم فرض وضع الأزرار الافتراضي.',
+    );
+    return true;
+  }
+  if (data === 'dev:botsettings:bots:on') {
+    await applyBotSettings(
+      query,
+      chatId,
+      { can_communicate_with_bots: true },
+      'تم تفعيل تواصل البوتات.',
+    );
+    return true;
+  }
+  await api.answerCallbackQuery({
+    callback_query_id: query.id,
+    text: 'إجراء إعدادات غير معروف؛ لم يتغير شيء.',
+    show_alert: true,
+  });
+  return true;
 }
 
 async function editImportConfirmation(chatId, messageId, text) {
@@ -430,7 +653,7 @@ async function activeBroadcast() {
   return job ? { active, job } : null;
 }
 
-async function broadcastAudienceSummary() {
+async function broadcastAudienceSummary(startedAt = now()) {
   const rows = await db.all(sql.raw(
     `WITH audience AS (
        SELECT user_id FROM usage_users WHERE user_id > 0
@@ -446,19 +669,30 @@ async function broadcastAudienceSummary() {
            AND usage_users.private_seen_at IS NOT NULL
        ) THEN 1 ELSE 0 END), 0) AS private_users,
        COALESCE((SELECT COUNT(*) FROM developer_broadcast_chats chats
-         WHERE NOT EXISTS (
+         WHERE chats.discovered_at <= ${Number(startedAt)}
+           AND NOT EXISTS (
            SELECT 1 FROM developer_broadcast_exclusions exclusions
            WHERE exclusions.destination_id = chats.chat_id
+             AND exclusions.excluded_at >= chats.discovered_at
          )), 0) AS total_chats,
        COALESCE((SELECT MIN(chats.chat_id) FROM developer_broadcast_chats chats
-         WHERE NOT EXISTS (
+         WHERE chats.discovered_at <= ${Number(startedAt)}
+           AND NOT EXISTS (
            SELECT 1 FROM developer_broadcast_exclusions exclusions
            WHERE exclusions.destination_id = chats.chat_id
+             AND exclusions.excluded_at >= chats.discovered_at
          )), 0) AS min_chat_id
      FROM audience
      WHERE NOT EXISTS (
        SELECT 1 FROM developer_broadcast_exclusions exclusions
+       LEFT JOIN usage_users excluded_users
+         ON excluded_users.user_id = audience.user_id
        WHERE exclusions.destination_id = audience.user_id
+         AND (
+           exclusions.reason_code = 'BOT_ACCOUNT'
+           OR COALESCE(excluded_users.private_seen_at, 0) <= exclusions.excluded_at
+           OR COALESCE(excluded_users.private_seen_at, 0) > ${Number(startedAt)}
+         )
      )`,
   ));
   const row = rows?.[0] || {};
@@ -524,7 +758,7 @@ function broadcastReport(job) {
     + 'تعذر التحقق من عضويتهم (تجاوز هذه الحملة؛ يُعاد فحصهم لاحقاً): '
       + Number(job.membershipCheckFailed || 0).toLocaleString() + '\n'
     + 'قبلها Telegram: ' + Number(job.sent || 0).toLocaleString() + '\n'
-    + 'تعذر الإرسال (مستبعدون من الحملات القادمة): '
+    + 'تعذر الإرسال (يُعاد إدراج من عاد للخاص أو أُعيدت صلاحية وجهته): '
       + Number(job.failed || 0).toLocaleString() + '\n'
     + 'تأجيلات 429 وإعادة تلقائية: '
       + Number(job.rateLimited || 0).toLocaleString() + '\n'
@@ -707,7 +941,8 @@ function broadcastOutcomeRetryAction(record) {
     return 'لا في هذه الحملة؛ يُعاد فحص العضوية في حملة لاحقة';
   }
   if (record[1] === 'failed') {
-    return 'لا؛ مستبعد من الإذاعات القادمة';
+    if (record[3] === 'BOT_TO_BOT_DISABLED') return 'لا؛ حساب البوت مستثنى من الإذاعة';
+    return 'مستبعد لاحقاً؛ يُعاد إدراجه بعد تفاعل خاص جديد أو استعادة صلاحية المحادثة';
   }
   if (record[1] === 'uncertain') {
     return 'لا في هذه الحملة؛ قد تُعاد لاحقاً مع احتمال التكرار';
@@ -1011,6 +1246,7 @@ export async function runDeveloperBroadcastTick(minute = Math.floor(Date.now() /
            AND NOT EXISTS (
              SELECT 1 FROM developer_broadcast_exclusions exclusions
              WHERE exclusions.destination_id = chats.chat_id
+               AND exclusions.excluded_at >= chats.discovered_at
            )
          ORDER BY chats.chat_id DESC LIMIT ${BROADCAST_BATCH_SIZE}`,
       ));
@@ -1041,7 +1277,14 @@ export async function runDeveloperBroadcastTick(minute = Math.floor(Date.now() /
            AND audience.user_id <= ${maxUserId}
            AND NOT EXISTS (
              SELECT 1 FROM developer_broadcast_exclusions exclusions
+             LEFT JOIN usage_users excluded_users
+               ON excluded_users.user_id = audience.user_id
              WHERE exclusions.destination_id = audience.user_id
+               AND (
+                 exclusions.reason_code = 'BOT_ACCOUNT'
+                 OR COALESCE(excluded_users.private_seen_at, 0) <= exclusions.excluded_at
+                 OR COALESCE(excluded_users.private_seen_at, 0) > ${Number(job.startedAt)}
+               )
            )
          ORDER BY audience.user_id ASC LIMIT ${userLimit}`,
       ));
@@ -1274,6 +1517,7 @@ async function sendPendingNotice(chatId, panelChatId, panelMessageId, text, stat
       waiting_error_log_channel: 'dev:errorlog:cancel',
       waiting_broadcast_message: 'dev:broadcast:cancel-input',
       waiting_import: 'dev:import:cancel',
+      waiting_bot_inline_placeholder: 'dev:botsettings:placeholder:cancel',
     }[state];
     await sendPanel(
       panelChatId,
@@ -1305,6 +1549,53 @@ export async function handleDeveloperPendingMessage(message) {
   const waitingPanelMessageId = waitingPanelChatId
     ? Number(state.summary?.panelMessageId || 0) || null
     : null;
+
+  if (state.state === 'waiting_bot_inline_placeholder') {
+    const placeholder = String(message.text || '').trim();
+    const length = [...placeholder].length;
+    if (Number(chatId) !== Number(userId) || length < 1 || length > 64) {
+      await sendPendingNotice(
+        chatId,
+        waitingPanelChatId,
+        waitingPanelMessageId,
+        'أرسل نصًا من 1 إلى 64 حرفًا في محادثتك الخاصة، أو ألغِ العملية.',
+        state.state,
+      );
+      return true;
+    }
+    try {
+      const result = await api.setMySettings({ inline_query_placeholder: placeholder });
+      if (result !== true) throw new Error('Telegram did not confirm the inline query placeholder update.');
+    } catch (error) {
+      console.warn('Could not update Telegram inline query placeholder', error);
+      await sendPendingNotice(
+        chatId,
+        waitingPanelChatId,
+        waitingPanelMessageId,
+        withSupportContact('تعذر تحديث نص البحث: ' + String(error?.description || error?.message || error), 300),
+        state.state,
+      );
+      return true;
+    }
+    await clearState(userId);
+    try {
+      const bot = await api.getMe();
+      await renderBotSettings(
+        waitingPanelChatId || chatId,
+        waitingPanelMessageId,
+        bot,
+      );
+    } catch (error) {
+      console.warn('Updated inline query placeholder but could not refresh bot settings', error);
+      await sendPanel(
+        waitingPanelChatId || chatId,
+        '✅ تم تحديث نص البحث، لكن تعذر تحديث بقية الحالات من Telegram. افتح الإعدادات من جديد للتحقق.',
+        [{ text: '⚙️ إعدادات Telegram', callback_data: 'dev:botsettings', style: 'primary' }],
+        waitingPanelMessageId,
+      );
+    }
+    return true;
+  }
 
   if (state.state === 'waiting_error_log_channel') {
     const target = String(message.text || '').trim();
@@ -1709,8 +2000,8 @@ async function showStats(query, chatId) {
     statTable('📦 الاستحقاقات الفعالة', [
       ['مجاني', Number(audience?.tiers?.free || 0).toLocaleString()],
       ['Plus', Number(audience?.tiers?.plus || 0).toLocaleString()],
-      ['Golden', Number(audience?.tiers?.golden || 0).toLocaleString()],
-      ['هدايا Golden', Number(audience?.tiers?.gift || 0).toLocaleString()],
+      ['Golden Ticket', Number(audience?.tiers?.golden || 0).toLocaleString()],
+      ['هدايا Golden Ticket', Number(audience?.tiers?.gift || 0).toLocaleString()],
       ['المطورون', Number(audience?.tiers?.developer || 0).toLocaleString()],
     ]),
     statTable('⚙️ التشغيل والأداء', [
@@ -2031,7 +2322,7 @@ async function beginBroadcast(query, chatId) {
     }
 
     const startedAt = now();
-    const audience = await broadcastAudienceSummary();
+    const audience = await broadcastAudienceSummary(startedAt);
     if (!audience.total || (!audience.maxUserId && !audience.minChatId)) {
       await clearState(query.from.id);
       await api.answerCallbackQuery({
@@ -2302,6 +2593,10 @@ export async function handleDeveloperCallback(query) {
       show_alert: true,
     });
     return true;
+  }
+
+  if (data.startsWith('dev:botsettings')) {
+    return handleBotSettingsCallback(query, chatId, data);
   }
 
   if (data.startsWith('dev:golden:') || data.startsWith('dev:stats:subscribers:')) {

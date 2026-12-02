@@ -1,7 +1,7 @@
 import { assertUniquePageTitle, acquireOwnerPageLock, releaseOwnerPageLock } from 'lib/page-names';
 import { api, db } from 'sdk';
 import { and, eq, lt } from 'sdk/db';
-import { maintenanceLocks, richPages } from 'schema';
+import { maintenanceLocks, pageBackupTransfers, richPages } from 'schema';
 import { isDeveloper } from 'lib/developer-access';
 import {
   MAX_SAVED_PAGES,
@@ -121,6 +121,209 @@ function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
 }
 
+const TRANSFER_CODE_RE = /^([0-9]{1,4})_([a-f0-9]{6})$/;
+
+function makeTransferPrefix(sourceId) {
+  return String(Number(sourceId)).slice(0, 4);
+}
+
+function makeTransferCode(sourceId) {
+  const bytes = globalThis.crypto?.randomUUID?.().replaceAll('-', '').slice(0, 6)
+    || Math.random().toString(16).slice(2).padEnd(6, '0').slice(0, 6);
+  return makeTransferPrefix(sourceId) + '_' + String(bytes).toLowerCase();
+}
+
+function normalizeTransferCode(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+export function parseBackupTransferCode(value) {
+  let transferInput = String(value || '').trim();
+  const transferCommandMatch = /^\/(?:tp|takepages)(?:@[^\s]+)?\s*(.*)$/i.exec(transferInput);
+  if (transferCommandMatch) transferInput = transferCommandMatch[1].trim();
+  const transferCode = normalizeTransferCode(transferInput);
+  return TRANSFER_CODE_RE.test(transferCode) ? transferCode : '';
+}
+
+async function sweepTransferRecords(now = nowSeconds()) {
+  await db.delete(pageBackupTransfers).where(lt(pageBackupTransfers.recoveryExpiresAt, now)).run();
+  await db.delete(pageBackupTransfers).where(lt(pageBackupTransfers.expiresAt, now)).run();
+}
+
+async function getTransfer(code) {
+  return db.select().from(pageBackupTransfers)
+    .where(eq(pageBackupTransfers.code, normalizeTransferCode(code))).get();
+}
+
+async function createBackupTransfer(sourceId, chatId, code) {
+  const stamp = nowSeconds();
+  const transferCode = makeTransferCode(sourceId);
+  await sweepTransferRecords(stamp);
+  await db.insert(pageBackupTransfers).values({
+    code: transferCode,
+    sourceId: Number(sourceId),
+    destinationId: null,
+    status: 'pending',
+    sourceSnapshot: [],
+    destinationSnapshot: [],
+    createdAt: stamp,
+    expiresAt: stamp + 86400,
+  }).run();
+  return transferCode;
+}
+
+async function previewBackupTransfer(userId, chatId, code, languageCode) {
+  const transferCode = normalizeTransferCode(code);
+  if (!TRANSFER_CODE_RE.test(transferCode)) return false;
+  const stamp = nowSeconds();
+  await sweepTransferRecords(stamp);
+  const transfer = await getTransfer(transferCode);
+  if (!transfer || transfer.status !== 'pending'
+    || Number(transfer.sourceId) === Number(userId)
+    || Number(transfer.expiresAt) <= stamp) {
+    await api.sendMessage({ chat_id: chatId, text: resolveLanguage(languageCode) === 'ar'
+      ? 'كود النسخ الاحتياطي غير صالح أو انتهت صلاحيته.'
+      : 'This backup code is invalid or has expired.' });
+    return true;
+  }
+  const sourcePages = await db.select().from(richPages)
+    .where(eq(richPages.ownerId, Number(transfer.sourceId))).all();
+  if (!sourcePages.length) {
+    await api.sendMessage({ chat_id: chatId, text: resolveLanguage(languageCode) === 'ar'
+      ? 'الحساب الأصلي لم يعد يحتوي صفحات للنقل.'
+      : 'The source account no longer has pages to transfer.' });
+    return true;
+  }
+  await db.update(pageBackupTransfers).set({
+    destinationId: Number(userId),
+    status: 'awaiting_confirmation',
+  }).where(eq(pageBackupTransfers.code, transferCode)).run();
+  const count = sourcePages.length;
+  await api.sendMessage({
+    chat_id: chatId,
+    text: resolveLanguage(languageCode) === 'ar'
+      ? 'سيتم نقل ' + count + ' صفحة إلى حسابك.'
+        + '\nسيتم حذف صفحات حسابك الحالي واستبدالها بصفحات الحساب الأصلي.'
+        + '\nستبقى إمكانية استعادة حسابين لمدة 5 ساعات بعد التأكيد.'
+      : 'About to transfer ' + count + ' page(s) to this account.'
+        + '\nYour current pages will be replaced with the source pages.'
+        + '\nBoth accounts remain recoverable for 5 hours after confirmation.',
+    reply_markup: {
+      inline_keyboard: [[
+        { text: resolveLanguage(languageCode) === 'ar' ? 'تأكيد النقل' : 'Confirm transfer', callback_data: 'r:ptransferconfirm:' + transferCode, style: 'danger' },
+        { text: resolveLanguage(languageCode) === 'ar' ? 'إلغاء' : 'Cancel', callback_data: 'r:ptransfercancel:' + transferCode },
+      ]],
+    },
+  });
+  return true;
+}
+
+async function completeBackupTransfer(userId, chatId, code, languageCode) {
+  const transferCode = normalizeTransferCode(code);
+  const transfer = await getTransfer(transferCode);
+  if (!transfer || transfer.status !== 'awaiting_confirmation'
+    || Number(transfer.destinationId) !== Number(userId)) return false;
+  const stamp = nowSeconds();
+  if (Number(transfer.expiresAt) <= stamp) return false;
+
+  const sourceLock = await acquireOwnerPageLock(transfer.sourceId);
+  if (!sourceLock) return false;
+  const destinationLock = await acquireOwnerPageLock(userId);
+  if (!destinationLock) {
+    await releaseOwnerPageLock(sourceLock);
+    return false;
+  }
+  try {
+    const sourcePages = await db.select().from(richPages)
+      .where(eq(richPages.ownerId, Number(transfer.sourceId))).all();
+    const destinationPages = await db.select().from(richPages)
+      .where(eq(richPages.ownerId, Number(userId))).all();
+    if (!sourcePages.length) throw new Error('TRANSFER_SOURCE_EMPTY');
+
+    const entitlement = await getEditorEntitlement(userId);
+    const pageLimit = safePlanLimit(entitlement, 'pages');
+    if (pageLimit != null && sourcePages.length > pageLimit) throw new Error('TRANSFER_DESTINATION_LIMIT');
+
+    const sourceSnapshot = clone(sourcePages.map(page => ({ ...page, ownerId: Number(transfer.sourceId) })));
+    const destinationSnapshot = clone(destinationPages.map(page => ({ ...page, ownerId: Number(userId) })));
+
+    await db.delete(richPages).where(eq(richPages.ownerId, Number(userId))).run();
+    await db.delete(richPages).where(eq(richPages.ownerId, Number(transfer.sourceId))).run();
+    for (const page of sourceSnapshot) {
+      await db.insert(richPages).values({ ...clone(page), ownerId: Number(userId), revision: Math.max(1, Number(page.revision || 1)) }).run();
+    }
+
+    await db.update(pageBackupTransfers).set({
+      status: 'completed',
+      sourceSnapshot,
+      destinationSnapshot,
+      confirmedAt: stamp,
+      recoveryExpiresAt: stamp + 18000,
+    }).where(eq(pageBackupTransfers.code, transferCode)).run();
+
+    const recovery = stamp + 18000;
+    const locale = resolveLanguage(languageCode);
+    await api.sendMessage({
+      chat_id: Number(transfer.sourceId),
+      text: locale === 'ar'
+        ? 'تم نقل صفحاتك إلى حساب آخر. لديك 5 ساعات لاستعادة الصفحات للحسابين قبل الانتقال النهائي.'
+        : 'Your pages were transferred to another account. You have 5 hours to restore both accounts.',
+      reply_markup: { inline_keyboard: [[
+        { text: locale === 'ar' ? 'استعادة حسابين' : 'Restore both accounts', callback_data: 'r:ptransferrestore:' + transferCode, style: 'success' },
+      ]] },
+    });
+    await api.sendMessage({
+      chat_id: chatId,
+      text: locale === 'ar'
+        ? 'اكتمل النقل. استبدلت صفحات حسابك الأصلي بصفحات الحساب السابق.'
+          + '\nلديك 5 ساعات لاستعادة حسابين قبل التخلص النهائي.'
+        : 'Transfer complete. Your old pages were replaced by the source account pages.'
+          + '\nBoth accounts can be restored within 5 hours.',
+      reply_markup: { inline_keyboard: [[
+        { text: locale === 'ar' ? 'استعادة حسابين' : 'Restore both accounts', callback_data: 'r:ptransferrestore:' + transferCode, style: 'success' },
+      ]] },
+    });
+    return true;
+  } catch (error) {
+    if (error?.message === 'TRANSFER_DESTINATION_LIMIT') throw error;
+    throw error;
+  } finally {
+    await releaseOwnerPageLock(destinationLock);
+    await releaseOwnerPageLock(sourceLock);
+  }
+}
+
+async function restoreBackupTransfer(userId, code) {
+  const transfer = await getTransfer(code);
+  if (!transfer || transfer.status !== 'completed'
+    || ![Number(transfer.sourceId), Number(transfer.destinationId)].includes(Number(userId))) return false;
+  const stamp = nowSeconds();
+  if (!Number(transfer.recoveryExpiresAt) || Number(transfer.recoveryExpiresAt) <= stamp) return false;
+
+  const sourceLock = await acquireOwnerPageLock(transfer.sourceId);
+  if (!sourceLock) return false;
+  const destinationLock = await acquireOwnerPageLock(transfer.destinationId);
+  if (!destinationLock) {
+    await releaseOwnerPageLock(sourceLock);
+    return false;
+  }
+  try {
+    await db.delete(richPages).where(eq(richPages.ownerId, Number(transfer.sourceId))).run();
+    await db.delete(richPages).where(eq(richPages.ownerId, Number(transfer.destinationId))).run();
+    for (const page of transfer.sourceSnapshot || []) {
+      await db.insert(richPages).values({ ...clone(page), ownerId: Number(transfer.sourceId) }).run();
+    }
+    for (const page of transfer.destinationSnapshot || []) {
+      await db.insert(richPages).values({ ...clone(page), ownerId: Number(transfer.destinationId) }).run();
+    }
+    await db.update(pageBackupTransfers).set({ status: 'restored' }).where(eq(pageBackupTransfers.code, code)).run();
+    return true;
+  } finally {
+    await releaseOwnerPageLock(destinationLock);
+    await releaseOwnerPageLock(sourceLock);
+  }
+}
+
 function draftSnapshot(session) {
   return {
     blocks: clone(session?.blocks || []),
@@ -169,7 +372,7 @@ async function allocatePageId() {
   throw new Error('could not allocate a unique page id');
 }
 
-export async function persistPage(userId, title, session, existingId = null, { reservedId = null, expectedRevision = null } = {}) {
+export async function persistPage(userId, title, session, existingId = null, { expectedRevision = null } = {}) {
   // Saved pages can be edited only when their stored content fits the current verified plan.
   async function assertQuota(previousBlocks = null) {
     const entitlement = await getEditorEntitlement(userId);
@@ -189,17 +392,6 @@ export async function persistPage(userId, title, session, existingId = null, { r
   }
   try {
   const cleanedTitle = String(title || '').trim().slice(0, 64) || 'Untitled page';
-  // A tutorial reserves its creation ID before writing. A retry may only reuse
-  // that exact snapshot; never turn an uncertain create into a second page.
-  if (reservedId) {
-    if (!/^tut_[a-zA-Z0-9_-]{8,40}$/.test(reservedId)) throw new Error('INVALID_RESERVED_PAGE_ID');
-    const prior = await getPage(reservedId);
-    if (prior) {
-      if (Number(prior.ownerId) === Number(userId) && prior.title === cleanedTitle && isSavedPageUnchanged(prior, session)) return reservedId;
-      throw new Error('PAGE_CONFLICT');
-    }
-  }
-
   await assertUniquePageTitle(userId, cleanedTitle, existingId);
   let stamp = nowSeconds();
   if (existingId) {
@@ -249,7 +441,7 @@ export async function persistPage(userId, title, session, existingId = null, { r
       error.pageLimit = true;
       throw error;
     }
-    const id = reservedId || await allocatePageId();
+    const id = await allocatePageId();
     await db.insert(richPages).values({
       pageId: id,
       ownerId: Number(userId),
@@ -407,6 +599,101 @@ export async function handleEditorPageCallback(query) {
     await api.answerCallbackQuery({
       callback_query_id: query.id,
       ...(rendered ? {} : { text: emptyPagesText(code), show_alert: true }),
+    });
+    return true;
+  }
+
+  if (data === 'r:pbackup') {
+    if (groupChat) {
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: c.invalid, show_alert: true });
+      return true;
+    }
+    const transferCode = await createBackupTransfer(query.from.id, query.message?.chat?.id, code);
+    const publicCode = '/tp' + transferCode;
+    const locale = resolveLanguage(code);
+    await editCallbackMessage(query, {
+      rich_message: {
+        is_rtl: locale === 'ar',
+        blocks: [{
+          type: 'paragraph',
+          text: locale === 'ar'
+            ? 'نسخ احتياطي للصفحات المحفوظة\n\nاضغط زر النسخ الاحتياطي لنسخ الأمر، ثم أرسله للحساب الذي تريد نقل الصفحات إليه.'
+            : 'Saved pages backup\n\nPress the backup button to copy the command, then send it to the account that should receive the pages.',
+        }, {
+          type: 'divider',
+        }, {
+          type: 'buttons',
+          buttons: [{
+            text: 'نسخ احتياطي',
+            copy_text: { text: publicCode },
+            style: 'primary',
+          }, {
+            text: 'معلومات',
+            callback_data: 'r:pbackupinfo',
+          }],
+          align: 'right',
+        }],
+      },
+      reply_markup: { inline_keyboard: [[{ text: c.back || (locale === 'ar' ? 'رجوع' : 'Back'), callback_data: 'r:pages:0' }]] },
+    });
+    await api.answerCallbackQuery({ callback_query_id: query.id });
+    return true;
+  }
+
+  if (data === 'r:pbackupinfo') {
+    const locale = resolveLanguage(code);
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: locale === 'ar'
+        ? 'نسخ احتياطي ينقل صفحاتك لحساب آخر. انسخ الأمر وأرسله للحساب المستلم. يتطلب تأكيداً، ويحفظ حسابين للاستعادة لمدة خمس ساعات.'
+        : 'Backup transfer moves your pages to another account. Copy the command and send it to the receiving account. It requires confirmation and keeps both accounts recoverable for five hours.',
+      show_alert: true,
+    });
+    return true;
+  }
+
+  if (data.startsWith('r:ptransferconfirm:')) {
+    const transferCode = data.slice('r:ptransferconfirm:'.length);
+    try {
+      const completed = await completeBackupTransfer(query.from.id, query.message?.chat?.id, transferCode, code);
+      if (!completed) {
+        await api.answerCallbackQuery({ callback_query_id: query.id, text: c.invalid, show_alert: true });
+        return true;
+      }
+      await api.answerCallbackQuery({ callback_query_id: query.id, text: resolveLanguage(code) === 'ar' ? 'تم النقل.' : 'Transfer complete.' });
+    } catch (error) {
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: error?.message === 'TRANSFER_DESTINATION_LIMIT'
+          ? (resolveLanguage(code) === 'ar' ? 'عدد الصفحات يتجاوز حد حسابك الحالي.' : 'The source page count exceeds your account limit.')
+          : c.invalid,
+        show_alert: true,
+      });
+    }
+    return true;
+  }
+
+  if (data.startsWith('r:ptransfercancel:')) {
+    const transferCode = data.slice('r:ptransfercancel:'.length);
+    const transfer = await getTransfer(transferCode);
+    if (transfer && transfer.status === 'awaiting_confirmation'
+      && Number(transfer.destinationId) === Number(query.from.id)) {
+      await db.update(pageBackupTransfers).set({ status: 'canceled' })
+        .where(eq(pageBackupTransfers.code, transferCode)).run();
+    }
+    await api.answerCallbackQuery({ callback_query_id: query.id, text: resolveLanguage(code) === 'ar' ? 'تم الإلغاء.' : 'Canceled.' });
+    return true;
+  }
+
+  if (data.startsWith('r:ptransferrestore:')) {
+    const transferCode = data.slice('r:ptransferrestore:'.length);
+    const restored = await restoreBackupTransfer(query.from.id, transferCode);
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: restored
+        ? (resolveLanguage(code) === 'ar' ? 'استعيدت الصفحات للحسابين.' : 'Both accounts were restored.')
+        : (resolveLanguage(code) === 'ar' ? 'لم تعد نافذة الاستعادة متاحة.' : 'The recovery window is no longer available.'),
+      show_alert: !restored,
     });
     return true;
   }
@@ -902,10 +1189,15 @@ export async function handleEditorPageMessage(message) {
   }
   const userId = message?.from?.id;
   if (!userId) return false;
-  const session = await loadEditorSession(userId);
-  if (!session) return false;
   const code = languageCode(message);
 
+  const transferCode = parseBackupTransferCode(message.text);
+  if (transferCode) {
+    return previewBackupTransfer(userId, message.chat.id, transferCode, code);
+  }
+
+  const session = await loadEditorSession(userId);
+  if (!session) return false;
   if (session.state === 'saving_page_name') {
     return receiveSaveName(message, session, code);
   }

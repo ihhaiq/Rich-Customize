@@ -165,6 +165,7 @@
 
   function deleteSelected() {
     if (!current?.blocks || !state.selected.size) return;
+    if (window.RichMiniAppAnchorDeleteBlocked?.([...state.selected])) return;
     const previous=window.RichBlockMotion?.capture?.();
     current.blocks = current.blocks.filter(block => !state.selected.has(String(block.id)));
     state.selected.clear();

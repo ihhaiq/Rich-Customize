@@ -3,6 +3,7 @@ import { miniAppUser } from '../../_lib/telegram-auth.js';
 import { isDeveloper } from '../../../tgcloud/lib/developer-access.js';
 
 let schemaReadyPromise = null;
+const MAX_WINDOW_MINUTES = 14 * 24 * 60;
 
 async function ensureSchema(db) {
   if (!db || typeof db.prepare !== 'function') throw new HttpError(500, 'Cloudflare D1 binding "DB" is not configured');
@@ -84,6 +85,16 @@ export async function onRequestGet(context) {
   try {
     const user = await miniAppUser(context);
     if (!isDeveloper(user.id)) throw new HttpError(403, 'developer_only');
+    const rawWindow = new URL(context.request.url).searchParams.get('window_minutes');
+    const windowMinutes = rawWindow === null ? 60 : Number(rawWindow);
+    if (
+      !Number.isSafeInteger(windowMinutes)
+      || windowMinutes < 1
+      || windowMinutes > MAX_WINDOW_MINUTES
+    ) {
+      throw new HttpError(400, 'invalid_window_minutes');
+    }
+
     const db = context.env?.DB;
     await ensureSchema(db);
     const currentMinute = Math.floor(Date.now() / 60000);
@@ -91,7 +102,7 @@ export async function onRequestGet(context) {
       'SELECT metric, SUM(samples) AS samples, SUM(total_ms) AS total_ms, MAX(max_ms) AS max_ms '
       + 'FROM miniapp_performance_minutes WHERE minute >= ? '
       + 'GROUP BY metric ORDER BY metric ASC'
-    ).bind(currentMinute - 60).all();
+    ).bind(currentMinute - windowMinutes + 1).all();
     const metrics = (rows?.results || []).map((row) => {
       const samples = Math.max(0, Number(row.samples || 0));
       const total = Math.max(0, Number(row.total_ms || 0));
@@ -102,7 +113,7 @@ export async function onRequestGet(context) {
         max_ms:Math.max(0, Number(row.max_ms || 0)),
       };
     });
-    return json({ok:true,window_minutes:60,metrics});
+    return json({ok:true,window_minutes:windowMinutes,metrics});
   } catch (error) {
     return handleError(error);
   }

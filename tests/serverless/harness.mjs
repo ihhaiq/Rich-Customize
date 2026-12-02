@@ -20,7 +20,7 @@ export async function harness({
     records[name] = [];
     tables[name] = new Proxy({ _name: name }, { get: (target, prop) => prop === '_name' ? target._name : { table: name, key: prop } });
   }
-  const keys = { goldenBroadcasts:'month', goldenAnnouncements:'key', goldenCampaigns:'month', goldenClaims:'key', legacyStates:'namespace', miniappBridgeRequests:'requestId', editorSessions: 'userId', editorAlbumItems: 'key', maintenanceLocks: 'name', processedUpdates: 'updateId', requestWindows: 'key', richPages: 'pageId', usageUsers: 'userId', userAliases: 'username', userAliasSyncs: 'userId', editorSubscriptions: 'userId', editorEntitlementEvents:'eventId', editorGiftEntitlements:'requestId', richDonateBridge:'key', managedBotOrders:'orderId', managedBotPayments:'chargeId', managedBotLicenses:'licenseId', brandingEntitlements:'userId', brandingPreferences:'userId', forumTopicDefaults:'chatId', subscriptionReminderScans:'id', subscriptionReminderDeliveries:'key', developerBroadcastChats:'chatId', developerBroadcastExclusions:'destinationId' };
+  const keys = { goldenBroadcasts:'month', goldenAnnouncements:'key', goldenCampaigns:'month', goldenClaims:'key', legacyStates:'namespace', miniappBridgeRequests:'requestId', editorSessions: 'userId', editorAlbumItems: 'key', maintenanceLocks: 'name', processedUpdates: 'updateId', requestWindows: 'key', richPages: 'pageId', pageBackupTransfers:'code', pageSnapshots:'snapshotId', usageUsers: 'userId', userAliases: 'username', userAliasSyncs: 'userId', editorSubscriptions: 'userId', editorEntitlementEvents:'eventId', editorGiftEntitlements:'requestId', richDonateBridge:'key', managedBotOrders:'orderId', managedBotPayments:'chargeId', managedBotLicenses:'licenseId', brandingEntitlements:'userId', brandingPreferences:'userId', forumTopicDefaults:'chatId', subscriptionReminderScans:'id', subscriptionReminderDeliveries:'key', developerBroadcastChats:'chatId', developerBroadcastExclusions:'destinationId', marketingCampaignAttribution:'userId' };
   const clone = (v) => v == null ? v : JSON.parse(JSON.stringify(v));
   class BotApiError extends Error {
     constructor(code, description) {
@@ -116,6 +116,10 @@ export async function harness({
       }
     }
     if (method === 'getMe' && apiState.me) return clone(apiState.me);
+    if (method === 'setMySettings') {
+      apiState.me = { ...apiState.me, ...clone(args) };
+      return true;
+    }
     if (method === 'sendRichMessage' && apiState.richSendErrors?.[String(args.chat_id)]) {
       const errors = apiState.richSendErrors[String(args.chat_id)];
       if (Array.isArray(errors)) {
@@ -172,7 +176,33 @@ export async function harness({
     return () => false;
   };
   sql.raw = query => ({ query: String(query) });
-  const mocks = { ...moduleMocks, sdk: { api, BotApiError, db, InputFile: class InputFile { constructor(data,filename,options={}) { this.data=data;this.filename=filename;this.options=options; } } }, 'sdk/db': { eq, inArray: (column, values) => row => values.includes(row[column.key]), lt, lte: (column,value) => row => row[column.key]<=value, asc: column => column, desc: column => column, gt: (column, value) => row => row[column.key] > value, gte: (column, value) => row => row[column.key] >= value, sql, and: (...parts) => row => parts.every(p => p(row)) }, schema: tables };
+  const sdkOverrides = moduleMocks.sdk || {};
+  const mocks = {
+    ...moduleMocks,
+    sdk: {
+      ...sdkOverrides,
+      api: sdkOverrides.api || api,
+      BotApiError: sdkOverrides.BotApiError || BotApiError,
+      db: sdkOverrides.db || db,
+      InputFile: sdkOverrides.InputFile || class InputFile {
+        constructor(data,filename,options={}) { this.data=data;this.filename=filename;this.options=options; }
+      },
+    },
+    'sdk/db': {
+      eq,
+      inArray: (column, values) => row => values.includes(row[column.key]),
+      lt,
+      lte: (column,value) => row => row[column.key]<=value,
+      asc: column => column,
+      desc: column => column,
+      gt: (column, value) => row => row[column.key] > value,
+      gte: (column, value) => row => row[column.key] >= value,
+      isNull: column => row => row[column.key] === null || row[column.key] === undefined,
+      sql,
+      and: (...parts) => row => parts.every(p => p(row)),
+    },
+    schema: tables,
+  };
   const modules = new Map();
   const load = (name) => {
     if (modules.has(name)) return modules.get(name);

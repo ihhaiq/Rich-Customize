@@ -47,6 +47,34 @@ test('pull-quote author can be skipped using its inline button', async () => {
   assert.equal(session.blocks[0].data.credit_html, null);
 });
 
+test('expandable quotations can be added with nested rich blocks and an author credit', async () => {
+  const h = await harness({ extraModules: { extra: 'lib/editor-extra-blocks' } });
+  await h.session.createEditorSession(userId, userId, 50);
+
+  await h.extra.handleExtraBlockCallback(
+    query('add-expandable-quote', 'r:add:expandable_blockquote'),
+    await h.session.loadEditorSession(userId),
+  );
+  await h.extra.handleExtraBlockMessage({
+    from: { id: userId, language_code: 'en' },
+    chat: { id: userId, type: 'private' },
+    message_id: 61,
+    rich_message: { blocks: [{ type: 'paragraph', text: 'Quoted content' }] },
+  }, await h.session.loadEditorSession(userId));
+  await h.extra.handleExtraBlockMessage({
+    from: { id: userId, language_code: 'en' },
+    chat: { id: userId, type: 'private' },
+    message_id: 62,
+    text: 'Author',
+  }, await h.session.loadEditorSession(userId));
+
+  const session = await h.session.loadEditorSession(userId);
+  assert.equal(session.state, 'managing');
+  assert.equal(session.blocks[0].type, 'expandable_blockquote');
+  assert.equal(session.blocks[0].data.children[0].type, 'text');
+  assert.equal(session.blocks[0].data.credit_text, 'Author');
+});
+
 test('pull-quote inside Details can skip its author', async () => {
   const h = await harness({ extraModules: { extra: 'lib/editor-extra-blocks' } });
   await h.session.createEditorSession(userId, userId, 50);
@@ -291,10 +319,26 @@ test('a Telegram slideshow album updates one prompt and saves every image once',
   );
 
   const done = promptEdits.at(-1).args.reply_markup.inline_keyboard[0][0].callback_data;
-  await h.extra.handleExtraBlockCallback(
-    query('finish-slideshow', done, promptId),
-    await h.session.loadEditorSession(userId),
-  );
+  const originalDateNow = Date.now;
+  let testNow = originalDateNow() - 60_000;
+  Date.now = () => testNow;
+  try {
+    await h.extra.handleExtraBlockCallback(
+      query('finish-slideshow-wait', done, promptId),
+      await h.session.loadEditorSession(userId),
+    );
+    assert.equal(
+      h.calls.filter((call) => call.method === 'answerCallbackQuery').at(-1).args.text,
+      'The album is still receiving items. Try again in a moment.',
+    );
+    testNow = originalDateNow() + 1100;
+    await h.extra.handleExtraBlockCallback(
+      query('finish-slideshow', done, promptId),
+      await h.session.loadEditorSession(userId),
+    );
+  } finally {
+    Date.now = originalDateNow;
+  }
   const session = await h.session.loadEditorSession(userId, { touch: false });
   const slideshow = session.blocks.find((block) => block.type === 'slideshow');
   assert.deepEqual(

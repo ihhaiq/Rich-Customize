@@ -203,7 +203,31 @@
     return String(template).replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? `{${name}}`));
   }
 
+  const expandableQuoteCopy = {
+    es:["Cita expandible","Cita con bloques internos expandible"],
+    de:["Aufklappbares Zitat","Aufklappbares Zitat mit inneren Blöcken"],
+    it:["Citazione espandibile","Citazione espandibile con blocchi interni"],
+    pt:["Citação expansível","Citação expansível com blocos internos"],
+    nl:["Uitklapbaar citaat","Uitklapbaar citaat met interne blokken"],
+    pl:["Rozwijany cytat","Rozwijany cytat z blokami wewnętrznymi"],
+    uk:["Розгортана цитата","Розгортана цитата з внутрішніми блоками"],
+    tr:["Genişletilebilir alıntı","İç blokları olan genişletilebilir alıntı"],
+    ur:["قابلِ توسیع اقتباس","اندرونی بلاکس والا قابلِ توسیع اقتباس"],
+    hi:["विस्तार योग्य उद्धरण","अंदरूनी ब्लॉक वाला विस्तार योग्य उद्धरण"],
+    id:["Kutipan yang dapat diperluas","Kutipan dengan blok internal yang dapat diperluas"],
+    ja:["展開できる引用","内部ブロックを含む展開可能な引用"],
+    ko:["펼칠 수 있는 인용","내부 블록이 있는 펼칠 수 있는 인용"],
+    vi:["Trích dẫn có thể mở rộng","Trích dẫn có thể mở rộng với các khối bên trong"],
+    th:["คำอ้างอิงแบบขยายได้","คำอ้างอิงแบบขยายได้ที่มีบล็อกภายใน"],
+    "zh-hans":["可展开引用","包含内部区块的可展开引用"],
+    "zh-hant":["可展開引用","包含內部區塊的可展開引用"],
+  };
+
   function t(key, vars = {}) {
+    if (key === "block.expandable_blockquote" || key === "block.expandable_blockquote_desc") {
+      const copy = expandableQuoteCopy[i18n.language];
+      if (copy) return copy[key.endsWith("_desc") ? 1 : 0];
+    }
     if (EXPLICIT_KEYS.has(key)) return originalT(key, vars);
     return format(fallbackTemplate(key), vars);
   }

@@ -28,6 +28,16 @@ test('Mini App parses HTML and Markdown custom-emoji codes into safe preview HTM
   assert.equal(parsed.replacements.length, 2);
 });
 
+test('inline text tools retain their core API when feature helpers are added', () => {
+  const api = /window\.RichInlineTextTools = Object\.freeze\(\{([\s\S]*?)\}\);/.exec(
+    fs.readFileSync(new URL('inline_text_tools.js', root), 'utf8'),
+  );
+  assert.ok(api, 'the inline text tools public API is exposed');
+  for (const method of ['sanitizeInlineHtml', 'richTextToHtml', 'serializeEditor']) {
+    assert.match(api[1], new RegExp('\\b' + method + '\\b'));
+  }
+});
+
 test('Mini App leaves malformed codes literal and escapes surrounding HTML', () => {
   const context = {window:{}};
   vm.runInNewContext(helperSource, context);
@@ -225,7 +235,6 @@ test('Mini App intercepts code paste as plain text and converts before editor sy
   assert.match(nestedEditor, /RichCustomEmojiCode\?\.convertEditor\?\.\(editor\)/);
   assert.match(nestedEditor, /details-child-list-item/);
   assert.match(nestedEditor, /RichCustomEmojiCode\?\.convertEditor\?\.\(editor\)/);
-  assert.match(inlineTools, /window\.RichInlineTextTools = Object\.freeze\(\{sanitizeInlineHtml,richTextToHtml,serializeEditor\}\)/);
   assert.match(bridge, /CUSTOM_EMOJI_STATE_CONFLICT/);
   assert.doesNotMatch(picker, /catch \(error\) \{\s*if \(typeof toast === "function"\) toast\(mt\("emoji\.pack_load_failed"\)\)/);
 });

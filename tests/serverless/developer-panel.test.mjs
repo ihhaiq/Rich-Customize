@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { harness } from './harness.mjs';
 
 const developerId = 8997225441;
@@ -81,6 +82,67 @@ async function startBroadcast(h, label = 'Broadcast test message') {
     active,
   };
 }
+
+test('developer Telegram settings update only the selected Bot API setting and validate custom placeholders', async () => {
+  const h = await developerHarness();
+  Object.assign(h.apiState.me, {
+    supports_inline_queries: false,
+    can_join_groups: true,
+    inline_query_placeholder: 'Search',
+  });
+  const query = data => ({
+    id: 'bot-settings-' + data,
+    from: { id: developerId },
+    data,
+    message: { chat: { id: developerId, type: 'private' }, message_id: 50 },
+  });
+
+  await h.developer.handleDeveloperCallback(query('dev:botsettings'));
+  const opened = [...h.calls].reverse().find(call => call.method === 'editMessageText');
+  assert.ok(opened.args.reply_markup.inline_keyboard.flat()
+    .some(button => button.callback_data === 'dev:botsettings:toggle:supports_inline_queries'
+      && button.text.startsWith('❌ ')));
+  assert.match(opened.args.rich_message.blocks[1].text, /callback inline/i);
+  assert.ok(opened.args.reply_markup.inline_keyboard.flat()
+    .every(button => !button.callback_data.endsWith(':inline')));
+
+  await h.developer.handleDeveloperCallback(query('dev:botsettings:toggle:supports_inline_queries'));
+  const toggle = [...h.calls].reverse().find(call => call.method === 'setMySettings');
+  assert.deepEqual(toggle.args, { supports_inline_queries: true });
+  assert.equal(h.apiState.me.supports_inline_queries, true);
+
+  await h.developer.handleDeveloperCallback(query('dev:botsettings:placeholder'));
+  await h.developer.handleDeveloperPendingMessage({
+    from: { id: developerId },
+    chat: { id: developerId, type: 'private' },
+    message_id: 60,
+    text: 'x'.repeat(65),
+  });
+  assert.equal(h.calls.filter(call => call.method === 'setMySettings').length, 1);
+  assert.equal(h.records.developerStates.find(row => row.userId === developerId)?.state,
+    'waiting_bot_inline_placeholder');
+
+  await h.developer.handleDeveloperPendingMessage({
+    from: { id: developerId },
+    chat: { id: developerId, type: 'private' },
+    message_id: 61,
+    text: 'Find examples',
+  });
+  const placeholder = [...h.calls].reverse().find(call => call.method === 'setMySettings');
+  assert.deepEqual(placeholder.args, { inline_query_placeholder: 'Find examples' });
+  assert.equal(h.records.developerStates.some(row => row.userId === developerId), false);
+
+  await h.developer.handleDeveloperCallback(query('dev:botsettings:placeholder:reset'));
+  await h.developer.handleDeveloperCallback(query('dev:botsettings:feedback:100'));
+  await h.developer.handleDeveloperCallback(query('dev:botsettings:callback:default'));
+  await h.developer.handleDeveloperCallback(query('dev:botsettings:bots:on'));
+  assert.deepEqual(h.calls.filter(call => call.method === 'setMySettings').slice(-4).map(call => call.args), [
+    { inline_query_placeholder: '' },
+    { inline_feedback_share_denominator: 100 },
+    { callback_query_mode: 'default' },
+    { can_communicate_with_bots: true },
+  ]);
+});
 
 test('developer panel command in a group does not open or expose admin actions', async () => {
   const h = await developerHarness();
@@ -459,6 +521,54 @@ test('developer broadcasts skip official-channel subscribers before private deli
     && /مستثنون لأنهم مشتركوا @RichCustomize: [١1]/.test(call.args.text || '')));
 });
 
+test('a user who restarts the bot after a terminal rejection is eligible for later broadcasts', async () => {
+  const userId = 101;
+  const excludedAt = Math.floor(Date.now() / 1000) - 60;
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(`
+    CREATE TABLE usage_users (user_id INTEGER, private_seen_at INTEGER);
+    CREATE TABLE editor_subscriptions (user_id INTEGER);
+    CREATE TABLE golden_claims (user_id INTEGER);
+    CREATE TABLE rich_pages (owner_id INTEGER);
+    CREATE TABLE editor_sessions (user_id INTEGER);
+    CREATE TABLE developer_broadcast_chats (chat_id INTEGER, discovered_at INTEGER);
+    CREATE TABLE developer_broadcast_exclusions (
+      destination_id INTEGER,
+      reason_code TEXT,
+      excluded_at INTEGER
+    );
+  `);
+  sqlite.prepare('INSERT INTO usage_users (user_id, private_seen_at) VALUES (?, ?)')
+    .run(userId, excludedAt + 1);
+  sqlite.prepare(
+    `INSERT INTO developer_broadcast_exclusions
+      (destination_id, reason_code, excluded_at) VALUES (?, ?, ?)`,
+  ).run(userId, 'BOT_BLOCKED', excludedAt);
+  const queries = [];
+  const h = await developerHarness({
+    queryHandler: statement => {
+      queries.push(statement.query);
+      if (
+        statement.query.includes('MAX(audience.user_id)')
+        || statement.query.includes('ORDER BY audience.user_id ASC')
+      ) {
+        return sqlite.prepare(statement.query).all();
+      }
+      return [];
+    },
+  });
+
+  const { jobNamespace } = await startBroadcast(h, 'Reactivation test');
+  await h.developer.runDeveloperBroadcastTick(Math.floor(Date.now() / 60000) + 1);
+  const job = h.records.legacyStates.find(row => row.namespace === jobNamespace).payload;
+
+  assert.equal(job.total, 1);
+  assert.equal(job.sent, 1);
+  assert.ok(h.calls.some(call => call.method === 'copyMessage' && call.args.chat_id === userId));
+  assert.ok(queries.some(query => query.includes('excluded_users.private_seen_at')));
+  sqlite.close();
+});
+
 test('bot accounts are stored as permanent broadcast exclusions', async () => {
   const h = await developerHarness();
   await h.developer.excludeDeveloperBroadcastBot(7654321);
@@ -474,9 +584,18 @@ test('bot accounts are stored as permanent broadcast exclusions', async () => {
 
 test('new administrator chats enter the future broadcast registry and are removed after demotion', async () => {
   const h = await harness({ extraModules: { publish: 'lib/publish' } });
+  const chatId = -1009002002;
+  const excludedAt = Math.floor(Date.now() / 1000) - 60;
+  h.records.developerBroadcastExclusions.push({
+    destinationId: chatId,
+    destinationType: 'chat',
+    reasonCode: 'MISSING_SEND_PERMISSION',
+    reasonDetail: '',
+    excludedAt,
+  });
   const update = {
     from: { id: 7001, language_code: 'en' },
-    chat: { id: -1009002002, type: 'supergroup', title: 'Announcements' },
+    chat: { id: chatId, type: 'supergroup', title: 'Announcements' },
     new_chat_member: { status: 'administrator' },
   };
 
@@ -490,6 +609,7 @@ test('new administrator chats enter the future broadcast registry and are remove
     type: 'supergroup',
     title: 'Announcements',
   }]);
+  assert.ok(h.records.developerBroadcastChats[0].discoveredAt > excludedAt);
 
   await h.publish.handleMyChatMember({
     ...update,
@@ -557,7 +677,7 @@ test('developer broadcast status reports live progress privately with a refresh 
     .map(row => row.map(button => button.callback_data)), [
     ['dev:database:check', 'dev:showcase:refresh'],
     ['dev:languages:sync', 'dev:errorlog'],
-    ['dev:home'],
+    ['dev:botsettings', 'dev:home'],
   ]);
 
   const returnHomeStart = h.calls.length;
@@ -645,11 +765,11 @@ test('developer broadcasts send a private completion report with failed user IDs
     && call.args.document.filename.includes('_results_'));
   assert.ok(report);
   assert.equal(report.args.chat_id, developerId);
-  assert.match(report.args.caption, /تعذر الإرسال \(مستبعدون من الحملات القادمة\):\s*٢/);
+  assert.match(report.args.caption, /تعذر الإرسال \(يُعاد إدراج من عاد للخاص أو أُعيدت صلاحية وجهته\):\s*٢/);
   const content = new TextDecoder().decode(new Uint8Array(Object.values(report.args.document.data)));
   assert.match(content, /إعادة المحاولة \/ الإجراء/);
-  assert.match(content, /101\tمستخدم\tتعذر الإرسال\tالمستخدم حظر البوت\t403\t\tلا؛ مستبعد من الإذاعات القادمة/);
-  assert.match(content, /202\tمستخدم\tتعذر الإرسال\tالمحادثة غير موجودة أو غير متاحة للبوت\t400\t\tلا؛ مستبعد من الإذاعات القادمة/);
+  assert.match(content, /101\tمستخدم\tتعذر الإرسال\tالمستخدم حظر البوت\t403\t\tمستبعد لاحقاً؛ يُعاد إدراجه بعد تفاعل خاص جديد أو استعادة صلاحية المحادثة/);
+  assert.match(content, /202\tمستخدم\tتعذر الإرسال\tالمحادثة غير موجودة أو غير متاحة للبوت\t400\t\tمستبعد لاحقاً؛ يُعاد إدراجه بعد تفاعل خاص جديد أو استعادة صلاحية المحادثة/);
   assert.deepEqual(
     h.records.developerBroadcastExclusions.map(row => row.destinationId).sort((a, b) => a - b),
     [101, 202],
@@ -688,7 +808,7 @@ test('broadcast classifies Bot-to-Bot-disabled destinations as excluded bots', a
   );
   const report = h.calls.find(call => call.method === 'sendDocument');
   const content = new TextDecoder().decode(new Uint8Array(Object.values(report.args.document.data)));
-  assert.match(content, /303\tبوت\tتعذر الإرسال\tTelegram عطّل المراسلة بين البوتات\t400\t\tلا؛ مستبعد من الإذاعات القادمة/);
+  assert.match(content, /303\tبوت\tتعذر الإرسال\tTelegram عطّل المراسلة بين البوتات\t400\t\tلا؛ حساب البوت مستثنى من الإذاعة/);
 });
 
 test('broadcast sends to users without a channel participant record but skips confirmed subscribers', async () => {
