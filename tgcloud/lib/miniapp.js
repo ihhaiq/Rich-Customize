@@ -3,7 +3,6 @@ import { developerAccessConfigured, isDeveloper } from 'lib/developer-access';
 import { withSupportContact } from 'lib/i18n';
 
 export const MINI_APP_SHORT_NAME = 'editor';
-export const MINI_APP_REDESIGN_START_PARAM = 'miniapp_redesign_v1';
 
 function commandName(text) {
   if (typeof text !== 'string') return '';
@@ -43,24 +42,16 @@ export async function handleMiniAppShortcut(message) {
     return true;
   }
 
-  const commandParts = String(message.text || '').trim().split(/\s+/);
-  const previewRequested = commandParts.length === 2
-    && commandParts[1].toLowerCase() === 'preview';
   await api.sendMessage({
     chat_id: message.chat.id,
-    text: previewRequested
-      ? '🧪 Developer-only Mini App preview\n\n'
-        + 'Sharing this link does not grant preview access.'
-      : '🧪 Rich Customize Mini App — Beta 0.3\n\n'
-        + 'Rich Message Editor\n'
-        + 'Short name: ' + MINI_APP_SHORT_NAME,
+    text:
+      'Rich Customize Mini App\n\n'
+      + 'Rich Message Editor\n'
+      + 'Short name: ' + MINI_APP_SHORT_NAME,
     reply_markup: {
       inline_keyboard: [[{
-        text: previewRequested ? '🧪 Open developer preview' : '▶️ Start editor',
-        url: directMiniAppLink(
-          me.username,
-          previewRequested ? MINI_APP_REDESIGN_START_PARAM : null,
-        ),
+        text: '▶️ Start editor',
+        url: directMiniAppLink(me.username),
       }]],
     },
   });

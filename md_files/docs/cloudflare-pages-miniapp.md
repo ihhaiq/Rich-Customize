@@ -35,6 +35,29 @@ Telegram Cloud-hosted Mini App
 
 Persistent page edits happen only after an explicit Save. Unsaved editor changes remain local in the WebView.
 
+### Mini App editor redesign
+
+The redesign is the default UI for all users after their authenticated
+Serverless `/me` request succeeds; it is not gated by a developer ID or a
+`startapp` parameter. The regular editor link is
+`https://t.me/RichCustomizebot/editor`. The `/app` bot command remains a
+developer shortcut that returns the same shareable link.
+
+The redesign adds a persistent-but-disabled-when-clean Save button and
+configurable anchor labels/targets. A block cannot be deleted while an anchor
+still targets it; retarget or remove the anchor first. Page ownership,
+revisions, save authorization and publish checks remain unchanged. The static
+files are still delivered by Telegram Cloud, not Cloudflare Pages. Changing
+this source does not deploy the UI; publish with the Telegram Cloud workflow
+and verify it in Telegram WebView.
+
+On compact screens, the editor toolbar is a single horizontally contained row;
+secondary block types remain in their searchable, categorized block catalog.
+The bottom actions use a rounded translucent dock, with the primary Send action
+floating above its center and validation issues positioned separately so they
+do not cover the side actions. Local viewport checks are visual checks only;
+they do not replace verification in Telegram WebView.
+
 ## Cloudflare D1
 
 Bind the D1 database to Pages Functions with the exact binding name `DB`.

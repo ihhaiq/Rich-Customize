@@ -93,6 +93,7 @@
 
   function directTemplate(key) {
     if (key === "common.all") return terms.all;
+    if (key === "toolbar.direction") return terms.alignment;
     if (key === "top.pages") return originalT("pages.title");
     if (key === "top.list") return blockLabel("list");
     if (key === "top.table") return blockLabel("table");

@@ -40,6 +40,7 @@ import {
 import { handleBrandingSuccessfulPayment } from 'lib/branding';
 import { handleManagedBotSuccessfulPayment, sendManagedBotPlans } from 'lib/managed-bot-billing';
 import { sendMarketingCampaignSummary, sendMarketingLanding } from 'lib/marketing-campaign';
+import { showFeatureMenu } from 'lib/feature-access';
 import { handleMiniAppBridgeMessage } from 'lib/miniapp-bridge';
 import { handleMiniAppUserPickerShared } from 'lib/miniapp-user-picker';
 import { handleEditorBlockMessage } from 'lib/editor-block-flow';
@@ -313,6 +314,11 @@ export default async function (message, ctx = {}) {
 
     if (matchesCommand(command, 'support')) {
       await sendSupportMessage(message.chat.id, languageCode);
+      return;
+    }
+
+    if (message?.chat?.type === 'private' && matchesCommand(command, 'features')) {
+      await showFeatureMenu(message.chat.id, message.from);
       return;
     }
 

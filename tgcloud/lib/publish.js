@@ -29,6 +29,7 @@ import { scheduleMaxAheadTimestamp, SCHEDULE_MAX_AHEAD_SECONDS } from 'lib/sched
 import { isLegacySavedPage, isSavedPageUnchanged, legacyPagePublishOptions } from 'lib/saved-page-policy';
 import { recordMarketingPublish } from 'lib/marketing-campaign';
 import { resolveForumDeliveryOptions } from 'lib/forum-topics';
+import { applyAutoCompletionToPublish } from 'lib/auto-complete';
 
 const ADMIN = new Set(['administrator', 'creator']);
 const SUBSCRIBER = new Set(['member', 'administrator', 'creator']);
@@ -525,7 +526,13 @@ export async function handlePublishCallback(query){
           }
           const topicOptions=await resolveForumDeliveryOptions(chatId,access.chat);
           const markup=publishedButtons.length?buildMessageButtonsKeyboard(publishedButtons,{buttonsPerRow:Number(publishButtonsPerRow||1),sourcePageId:latest.currentPageId||null}):undefined;
-          await sendRichMessageSafe({chat_id:chatId,...topicOptions,rich_message:buildInputRichMessage(publishBlocks||[],{userId:query.from.id,sourcePageId:latest.currentPageId||null,includeBranding,entitlement,technicalOnly:Boolean(legacy)}),...(markup?{reply_markup:markup}:{}),disable_notification:Boolean(latest.postSilent),protect_content:Boolean(latest.postProtected)});
+          const destinationBlocks = await applyAutoCompletionToPublish(
+            userId,
+            chatId,
+            publishBlocks || [],
+            latest.currentPageId || null,
+          );
+          await sendRichMessageSafe({chat_id:chatId,...topicOptions,rich_message:buildInputRichMessage(destinationBlocks,{userId:query.from.id,sourcePageId:latest.currentPageId||null,includeBranding,entitlement,technicalOnly:Boolean(legacy)}),...(markup?{reply_markup:markup}:{}),disable_notification:Boolean(latest.postSilent),protect_content:Boolean(latest.postProtected)});
           succeeded.push(title);
         }catch(error){
           failed.push(title);

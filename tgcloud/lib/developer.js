@@ -13,6 +13,11 @@ import {
 } from 'schema';
 import { developerAccessConfigured, isDeveloper } from 'lib/developer-access';
 import {
+  addBetaUser,
+  listBetaUsers,
+  removeBetaUser,
+} from 'lib/feature-access';
+import {
   MAX_IMPORT_ARCHIVE_BYTES,
   applyPreparedBackup,
   buildDataExport,
@@ -43,6 +48,9 @@ const BROADCAST_ACTIVE_NAMESPACE = 'developer_broadcast:v1:active';
 const BROADCAST_MEMBERSHIP_CHANNEL = '@RichCustomize';
 const BROADCAST_CONTROL_CHAT_ID = -1003993506865;
 const BROADCAST_CONTROL_RELAY_BOT = 'Richminiappsbot';
+const CONTRIBUTOR_STATE_NAMESPACE = 'about:contributors:v1';
+const CONTRIBUTOR_LIMIT = 50;
+const BETA_PAGE_SIZE = 10;
 const PANEL_HOME_TEXT = 'اختر القسم المطلوب. الاشتراكات وإهداء Golden Ticket في @richDonateBot.';
 
 const PANEL_HOME_ACTIONS = [
@@ -50,6 +58,9 @@ const PANEL_HOME_ACTIONS = [
   { text: '📢 الإذاعة', callback_data: 'dev:broadcast:menu', style: 'primary' },
   { text: '💾 النسخ الاحتياطي', callback_data: 'dev:backup:menu', style: 'primary' },
   { text: '🛠 الأدوات', callback_data: 'dev:tools:menu', style: 'primary' },
+  { text: '🤝 المساهمون', callback_data: 'dev:contributors', style: 'primary' },
+  { text: '🧪 مختبرو Beta', callback_data: 'dev:beta', style: 'primary' },
+  { text: '📖 دليل اللوحة', callback_data: 'dev:guide', style: 'primary' },
 ];
 
 const BOT_SETTING_TOGGLES = Object.freeze([
@@ -271,6 +282,136 @@ async function showDeveloperHome(query, chatId) {
     query.message?.message_id || null,
     false,
   );
+}
+
+async function contributorEntries() {
+  const stored = await getLegacyState(CONTRIBUTOR_STATE_NAMESPACE);
+  if (!Array.isArray(stored?.contributors)) return [];
+  return stored.contributors
+    .filter((entry) => Number.isSafeInteger(Number(entry?.id)) && Number(entry.id) > 0)
+    .map((entry) => ({
+      id: Number(entry.id),
+      name: String(entry?.name || '').trim().slice(0, 64),
+    }));
+}
+
+async function saveContributorEntries(entries) {
+  await setLegacyState(CONTRIBUTOR_STATE_NAMESPACE, {
+    contributors: entries.slice(0, CONTRIBUTOR_LIMIT),
+  });
+}
+
+async function showContributorPanel(query, chatId) {
+  const entries = await contributorEntries();
+  const content = entries.length
+    ? [
+      { type: 'heading', text: '🤝 المساهمون', size: 2 },
+      { type: 'paragraph', text: entries.map((entry, index) =>
+        `${index + 1}. ${entry.name || 'مساهم'} — ${entry.id}`).join('\n') },
+    ]
+    : [
+      { type: 'heading', text: '🤝 المساهمون', size: 2 },
+      { type: 'paragraph', text: 'لا توجد أسماء مساهمين مسجلة حالياً.' },
+    ];
+  const buttons = [];
+  if (entries.length < CONTRIBUTOR_LIMIT) {
+    buttons.push({ text: '➕ إضافة مساهم', callback_data: 'dev:contributors:add', style: 'success' });
+  }
+  for (const entry of entries) {
+    buttons.push({
+      text: '➖ حذف ' + (entry.name || String(entry.id)),
+      callback_data: 'dev:contributors:remove:' + entry.id,
+      style: 'danger',
+    });
+  }
+  if (query?.id) {
+    await api.answerCallbackQuery({ callback_query_id: query.id });
+  }
+  await sendPanel(
+    chatId,
+    content,
+    buttons,
+    query?.message?.message_id || null,
+  );
+}
+
+async function showBetaPanel(query, chatId, requestedPage = 0) {
+  const entries = await listBetaUsers();
+  const pageCount = Math.max(1, Math.ceil(entries.length / BETA_PAGE_SIZE));
+  const page = Math.min(Math.max(0, Number(requestedPage) || 0), pageCount - 1);
+  const visible = entries.slice(page * BETA_PAGE_SIZE, (page + 1) * BETA_PAGE_SIZE);
+  const content = [
+    { type: 'heading', text: '🧪 مختبرو Beta', size: 2 },
+    {
+      type: 'paragraph',
+      text: 'الحالة العامة للميزات تُضبط في الكود. هذه القائمة وحدها تمنح الحسابات وصول Beta؛ إزالة المطور من القائمة لا تلغي صلاحية لوحة المطور.',
+    },
+    {
+      type: 'paragraph',
+      text: 'عدد المختبرين: ' + entries.length + '\n'
+        + (visible.length
+          ? visible.map((entry, index) =>
+            (page * BETA_PAGE_SIZE + index + 1) + '. ' + entry.userId).join('\n')
+          : 'لا يوجد مختبرون مسجلون.'),
+    },
+  ];
+  const buttons = [
+    { text: '➕ إضافة مستخدم', callback_data: 'dev:beta:add', style: 'success' },
+    ...visible.map((entry) => ({
+      text: '➖ إزالة ' + entry.userId,
+      callback_data: 'dev:beta:remove:' + entry.userId,
+      style: 'danger',
+    })),
+  ];
+  if (page > 0) {
+    buttons.push({
+      text: '⬅️ السابق',
+      callback_data: 'dev:beta:page:' + (page - 1),
+      style: 'primary',
+    });
+  }
+  if (page + 1 < pageCount) {
+    buttons.push({
+      text: 'التالي ➡️',
+      callback_data: 'dev:beta:page:' + (page + 1),
+      style: 'primary',
+    });
+  }
+  if (query?.id) {
+    await api.answerCallbackQuery({ callback_query_id: query.id });
+  }
+  await sendPanel(
+    chatId,
+    content,
+    buttons,
+    query?.message?.message_id || null,
+  );
+}
+
+async function showDeveloperGuide(query, chatId) {
+  const content = [
+    { type: 'heading', text: '📖 دليل لوحة المطور', size: 2 },
+    { type: 'paragraph', text: 'افتح /dev في المحادثة الخاصة، ثم اتبع المسار الموضح لكل خيار.' },
+    { type: 'heading', text: '📊 الإحصائيات', size: 3 },
+    { type: 'paragraph', text: '/dev ← الإحصائيات: ملخص الحسابات والصفحات، ثم قائمة المستخدمين وتقارير المشتركين.' },
+    { type: 'heading', text: '📢 الإذاعة', size: 3 },
+    { type: 'paragraph', text: '/dev ← الإذاعة: فحص الحالة أو إعداد رسالة، معاينة الجمهور، تأكيد الإرسال، ومتابعة/إيقاف الدفعات.' },
+    { type: 'heading', text: '💾 النسخ الاحتياطي', size: 3 },
+    { type: 'paragraph', text: '/dev ← النسخ الاحتياطي: استيراد نسخة مع معاينة وتأكيد، تصدير، أو إنشاء Snapshot.' },
+    { type: 'heading', text: '🛠 الأدوات', size: 3 },
+    { type: 'paragraph', text: '/dev ← الأدوات:\n• فحص قاعدة البيانات\n• تحديث قناة المعاينة\n• مزامنة اللغات\n• إعداد قناة سجل الأخطاء واختبارها\n• إعدادات Telegram (كل زر يغير خيار Bot API المحدد فقط)' },
+    { type: 'heading', text: '🤝 المساهمون', size: 3 },
+    { type: 'paragraph', text: '/dev ← المساهمون: إضافة Telegram ID واسم اختياري أو إزالة اسم مسجل.' },
+    { type: 'heading', text: '🧪 مختبرو Beta', size: 3 },
+    { type: 'paragraph', text: '/dev ← مختبرو Beta: إضافة/إزالة Telegram ID. حالة كل ميزة (تجريبية أو متاحة للجميع) تُغيّر من الكود، وليس من هذه اللوحة.' },
+    { type: 'paragraph', text: 'يمكن إزالة المطور نفسه من Beta دون فقدان صلاحية إدارة اللوحة. المستخدمون العاديون يسجلون للوصول المبكر من «الميزات».' },
+    { type: 'heading', text: '📖 دليل اللوحة', size: 3 },
+    { type: 'paragraph', text: 'يعرض هذا الدليل أماكن الأقسام ومسارات الخيارات؛ حدّثه مع أي قسم جديد.' },
+  ];
+  if (query?.id) {
+    await api.answerCallbackQuery({ callback_query_id: query.id });
+  }
+  await sendPanel(chatId, content, [], query?.message?.message_id || null);
 }
 
 async function showBroadcastMenu(query, chatId) {
@@ -1518,6 +1659,8 @@ async function sendPendingNotice(chatId, panelChatId, panelMessageId, text, stat
       waiting_broadcast_message: 'dev:broadcast:cancel-input',
       waiting_import: 'dev:import:cancel',
       waiting_bot_inline_placeholder: 'dev:botsettings:placeholder:cancel',
+      waiting_contributor: 'dev:contributors:cancel',
+      waiting_beta_user: 'dev:beta:cancel',
     }[state];
     await sendPanel(
       panelChatId,
@@ -1549,6 +1692,27 @@ export async function handleDeveloperPendingMessage(message) {
   const waitingPanelMessageId = waitingPanelChatId
     ? Number(state.summary?.panelMessageId || 0) || null
     : null;
+
+  if (state.state === 'waiting_beta_user') {
+    const raw = String(message.text || '').trim();
+    const targetId = /^\d{1,15}$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isSafeInteger(targetId) || targetId <= 0) {
+      await sendPendingNotice(
+        chatId,
+        waitingPanelChatId,
+        waitingPanelMessageId,
+        'أرسل Telegram ID موجباً فقط، مثل:\n123456789',
+        state.state,
+      );
+      return true;
+    }
+    await addBetaUser(targetId, userId);
+    await clearState(userId);
+    await showBetaPanel({
+      message: { message_id: waitingPanelMessageId },
+    }, waitingPanelChatId || chatId);
+    return true;
+  }
 
   if (state.state === 'waiting_bot_inline_placeholder') {
     const placeholder = String(message.text || '').trim();
@@ -1594,6 +1758,75 @@ export async function handleDeveloperPendingMessage(message) {
         waitingPanelMessageId,
       );
     }
+    return true;
+  }
+
+  if (state.state === 'waiting_contributor') {
+    const raw = String(message.text || '').trim();
+    let idText = '';
+    let name = '';
+    if (raw.includes('|')) {
+      const parts = raw.split('|');
+      idText = String(parts.shift() || '').trim();
+      name = parts.join('|').trim();
+    } else {
+      const match = raw.match(/^(\d+)(?:\s+(.+))?$/);
+      if (match) {
+        idText = match[1];
+        name = String(match[2] || '').trim();
+      }
+    }
+    const id = Number(idText);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      await sendPendingNotice(
+        chatId,
+        waitingPanelChatId,
+        waitingPanelMessageId,
+        'أرسل المساهمة بهذا الشكل:\n123456789 | اسم المساهم\nأو:\n123456789 اسم المساهم',
+        state.state,
+      );
+      return true;
+    }
+    if ([...name].length > 64) {
+      await sendPendingNotice(
+        chatId,
+        waitingPanelChatId,
+        waitingPanelMessageId,
+        'اسم المساهم طويل جداً. الحد الأقصى 64 حرفاً.',
+        state.state,
+      );
+      return true;
+    }
+    const entries = await contributorEntries();
+    if (entries.some((entry) => entry.id === id)) {
+      await sendPendingNotice(
+        chatId,
+        waitingPanelChatId,
+        waitingPanelMessageId,
+        'هذا المساهم موجود بالفعل.',
+        state.state,
+      );
+      return true;
+    }
+    if (entries.length >= CONTRIBUTOR_LIMIT) {
+      await clearState(userId);
+      await sendPendingNotice(
+        chatId,
+        waitingPanelChatId,
+        waitingPanelMessageId,
+        'تم الوصول إلى الحد الأقصى للمساهمين المسجلين.',
+        state.state,
+      );
+      return true;
+    }
+    entries.push({ id, name: name.slice(0, 64) });
+    await saveContributorEntries(entries);
+    await clearState(userId);
+    await showContributorPanel({
+      message: {
+        message_id: waitingPanelMessageId,
+      },
+    }, waitingPanelChatId || chatId);
     return true;
   }
 
@@ -2606,6 +2839,96 @@ export async function handleDeveloperCallback(query) {
   }
   if (data === 'dev:home') {
     await showDeveloperHome(query, chatId);
+    return true;
+  }
+  if (data === 'dev:guide') {
+    await showDeveloperGuide(query, chatId);
+    return true;
+  }
+  if (data === 'dev:beta') {
+    await showBetaPanel(query, chatId);
+    return true;
+  }
+  if (data.startsWith('dev:beta:page:')) {
+    const page = Number(data.slice('dev:beta:page:'.length));
+    await showBetaPanel(query, chatId, Number.isSafeInteger(page) ? page : 0);
+    return true;
+  }
+  if (data === 'dev:beta:add') {
+    await setState(query.from.id, 'waiting_beta_user', {
+      summary: {
+        panelChatId: chatId,
+        panelMessageId: query.message?.message_id || null,
+      },
+    });
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: 'أرسل Telegram ID للمستخدم، ويمكنك إضافة نفسك أيضاً.',
+    });
+    await sendPanel(
+      chatId,
+      'أرسل Telegram ID موجباً فقط، مثل:\n123456789',
+      [{ text: '❌ إلغاء', callback_data: 'dev:beta:cancel', style: 'danger' }],
+      query.message?.message_id || null,
+      false,
+    );
+    return true;
+  }
+  if (data === 'dev:beta:cancel') {
+    await clearState(query.from.id);
+    await showBetaPanel(query, chatId);
+    return true;
+  }
+  if (data.startsWith('dev:beta:remove:')) {
+    const targetId = Number(data.slice('dev:beta:remove:'.length));
+    if (!Number.isSafeInteger(targetId) || targetId <= 0) {
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: 'Telegram ID غير صالح.',
+        show_alert: true,
+      });
+      return true;
+    }
+    await removeBetaUser(targetId);
+    await showBetaPanel(query, chatId);
+    return true;
+  }
+  if (data === 'dev:contributors') {
+    await showContributorPanel(query, chatId);
+    return true;
+  }
+  if (data === 'dev:contributors:add') {
+    await setState(query.from.id, 'waiting_contributor', {
+      summary: {
+        panelChatId: chatId,
+        panelMessageId: query.message?.message_id || null,
+      },
+    });
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: 'أرسل Telegram ID واسم المساهم.',
+    });
+    await sendPanel(
+      chatId,
+      'أرسل المساهمة بهذا الشكل:\n123456789 | اسم المساهم',
+      [{ text: 'إلغاء', callback_data: 'dev:contributors:cancel', style: 'danger' }],
+      query.message?.message_id || null,
+      false,
+    );
+    return true;
+  }
+  if (data === 'dev:contributors:cancel') {
+    await clearState(query.from.id);
+    await showContributorPanel(query, chatId);
+    return true;
+  }
+  if (data.startsWith('dev:contributors:remove:')) {
+    const id = Number(data.slice('dev:contributors:remove:'.length));
+    if (Number.isSafeInteger(id) && id > 0) {
+      const entries = (await contributorEntries()).filter((entry) => entry.id !== id);
+      await saveContributorEntries(entries);
+    }
+    await showContributorPanel(query, chatId);
     return true;
   }
   if (data === 'dev:broadcast:menu') {

@@ -7,6 +7,7 @@ const developerId = 8997225441;
 
 async function developerHarness({ queryHandler = null, users = [] } = {}) {
   const loggedErrors = [];
+  const legacyState = new Map();
   const h = await harness({
     extraModules: { developer: 'lib/developer' },
     queryHandler,
@@ -23,10 +24,10 @@ async function developerHarness({ queryHandler = null, users = [] } = {}) {
         applyPreparedBackup: async () => ({}),
         buildDataExport: async () => ({}),
         createPageSnapshot: async () => ({}),
-        getLegacyState: async () => null,
+        getLegacyState: async namespace => legacyState.get(namespace) ?? null,
         pageSnapshotRestoreDrill: async () => ({}),
         prepareBackupImport: () => ({}),
-        setLegacyState: async () => {},
+        setLegacyState: async (namespace, payload) => legacyState.set(namespace, payload),
       },
       'lib/usage-stats': {
         usageSummary: async () => ({}),
@@ -89,6 +90,33 @@ test('developer Telegram settings update only the selected Bot API setting and v
     supports_inline_queries: false,
     can_join_groups: true,
     inline_query_placeholder: 'Search',
+  });
+
+  test('adding a contributor refreshes the panel without answering a nonexistent callback', async () => {
+    const h = await developerHarness();
+    const query = data => ({
+      id: 'contributor-' + data,
+      from: { id: developerId },
+      data,
+      message: { chat: { id: developerId, type: 'private' }, message_id: 50 },
+    });
+
+    await h.developer.handleDeveloperCallback(query('dev:contributors:add'));
+    const answersBeforeMessage = h.calls.filter(call => call.method === 'answerCallbackQuery').length;
+    await h.developer.handleDeveloperPendingMessage({
+      from: { id: developerId },
+      chat: { id: developerId, type: 'private' },
+      message_id: 60,
+      text: '123456789 | Contributor Name',
+    });
+
+    assert.equal(h.calls.filter(call => call.method === 'answerCallbackQuery').length, answersBeforeMessage);
+    const refreshed = [...h.calls].reverse().find(call => call.method === 'editMessageText');
+    assert.ok(refreshed);
+    assert.match(JSON.stringify(refreshed.args.rich_message), /Contributor Name/);
+    assert.ok(refreshed.args.reply_markup.inline_keyboard.flat()
+      .some(button => button.callback_data === 'dev:contributors:remove:123456789'));
+    assert.equal(h.records.developerStates.some(row => row.userId === developerId), false);
   });
   const query = data => ({
     id: 'bot-settings-' + data,
@@ -180,6 +208,8 @@ test('developer import prompt keeps confirmation controls inline and returns to 
     row.map(button => button.callback_data)), [
     ['dev:stats', 'dev:broadcast:menu'],
     ['dev:backup:menu', 'dev:tools:menu'],
+    ['dev:contributors', 'dev:beta'],
+    ['dev:guide'],
   ]);
 });
 
@@ -197,6 +227,68 @@ test('callbacks from a group cannot run developer actions', async () => {
   assert.equal(h.calls.some(call => call.method === 'sendRichMessage'), false);
   assert.equal(h.calls.at(-1).method, 'answerCallbackQuery');
   assert.equal(h.calls.at(-1).args.show_alert, true);
+});
+
+test('developer can add or remove beta testers, including self, without changing panel access', async () => {
+  const h = await developerHarness();
+  const query = data => ({
+    id: 'beta-' + data,
+    from: { id: developerId },
+    data,
+    message: { chat: { id: developerId, type: 'private' }, message_id: 50 },
+  });
+
+  await h.developer.handleDeveloperCallback(query('dev:beta'));
+  assert.match(JSON.stringify(h.calls.at(-1).args.rich_message), /عدد المختبرين: 0/);
+  await h.developer.handleDeveloperCallback(query('dev:beta:add'));
+  const answerCount = h.calls.filter(call => call.method === 'answerCallbackQuery').length;
+  await h.developer.handleDeveloperPendingMessage({
+    from: { id: developerId },
+    chat: { id: developerId, type: 'private' },
+    message_id: 60,
+    text: '123456789',
+  });
+  assert.equal(h.records.featureBetaUsers.length, 1);
+  assert.equal(h.records.featureBetaUsers[0].userId, 123456789);
+  assert.equal(h.calls.filter(call => call.method === 'answerCallbackQuery').length, answerCount);
+  assert.match(JSON.stringify(h.calls.at(-1).args.rich_message), /123456789/);
+
+  await h.developer.handleDeveloperCallback(query('dev:beta:remove:123456789'));
+  assert.equal(h.records.featureBetaUsers.length, 0);
+  await h.developer.handleDeveloperCallback(query('dev:beta:add'));
+  await h.developer.handleDeveloperPendingMessage({
+    from: { id: developerId },
+    chat: { id: developerId, type: 'private' },
+    message_id: 61,
+    text: String(developerId),
+  });
+  assert.equal(h.records.featureBetaUsers[0].userId, developerId);
+  await h.developer.handleDeveloperCallback(query('dev:beta:remove:' + developerId));
+  assert.equal(h.records.featureBetaUsers.length, 0);
+
+  const beforeOpen = h.calls.length;
+  await h.developer.openDeveloperPanel({
+    from: { id: developerId },
+    chat: { id: developerId, type: 'private' },
+  });
+  assert.ok(h.calls.slice(beforeOpen).some(call => call.method === 'sendRichMessage'));
+});
+
+test('developer guide lists stable menu paths and feature beta controls', async () => {
+  const h = await developerHarness();
+  await h.developer.handleDeveloperCallback({
+    id: 'developer-guide',
+    from: { id: developerId },
+    data: 'dev:guide',
+    message: { chat: { id: developerId, type: 'private' }, message_id: 50 },
+  });
+  const guide = h.calls.find(call => call.method === 'editMessageText');
+  const rendered = JSON.stringify(guide.args.rich_message);
+  assert.match(rendered, /\/dev ← الأدوات/);
+  assert.match(rendered, /مختبرو Beta/);
+  assert.match(rendered, /قناة سجل الأخطاء/);
+  assert.ok(guide.args.reply_markup.inline_keyboard.flat()
+    .some(button => button.callback_data === 'dev:home'));
 });
 
 test('plain-text panel fallback retains report content and actions', async () => {
@@ -638,10 +730,12 @@ test('developer broadcast status reports live progress privately with a refresh 
   });
   const panel = h.calls.find(call => call.method === 'sendRichMessage');
   const homeButtons = panel.args.reply_markup.inline_keyboard;
-  assert.equal(homeButtons.length, 2);
+  assert.equal(homeButtons.length, 4);
   assert.deepEqual(homeButtons.map(row => row.map(button => button.callback_data)), [
     ['dev:stats', 'dev:broadcast:menu'],
     ['dev:backup:menu', 'dev:tools:menu'],
+    ['dev:contributors', 'dev:beta'],
+    ['dev:guide'],
   ]);
   assert.ok(homeButtons.flat().every(button => button.style === 'primary'));
   assert.doesNotMatch(JSON.stringify(panel.args.rich_message), /callback_data|type":"button/);
@@ -688,6 +782,8 @@ test('developer broadcast status reports live progress privately with a refresh 
     .map(row => row.map(button => button.callback_data)), [
     ['dev:stats', 'dev:broadcast:menu'],
     ['dev:backup:menu', 'dev:tools:menu'],
+    ['dev:contributors', 'dev:beta'],
+    ['dev:guide'],
   ]);
 
   await h.developer.handleDeveloperCallback(query('dev:broadcast'));

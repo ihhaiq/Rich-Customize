@@ -131,6 +131,25 @@ test('editor panel moves gift operations to donation bot',async()=>{
   assert.ok(!dev.includes("callback_data: 'dev:golden:preview'"));
   assert.match(dev,/@richDonateBot/);
 });
+test('welcome about view edits back and manages contributor records',async()=>{
+  const fs=await import('node:fs');
+  const welcome=fs.readFileSync(new URL('../../tgcloud/lib/welcome.js',import.meta.url),'utf8');
+  const dev=fs.readFileSync(new URL('../../tgcloud/lib/developer.js',import.meta.url),'utf8');
+  assert.match(welcome,/callback_data: 'r:about'/);
+  assert.match(welcome,/callback_data: 'r:welcome'/);
+  assert.match(welcome,/19 أغسطس 2026/);
+  assert.match(welcome,/تغيير لغة البوت بنسبة 100% من بايثون إلى JavaScript/);
+  assert.match(welcome,/تليكرام سيرفرليس/);
+  assert.match(welcome,/المطور مستقل/);
+  assert.match(welcome,/بمساعدة Agent وتمت مراجعتها واختبارها قبل كل إطلاق ونشر/);
+  assert.match(welcome,/مساعدة المستخدمين على إنشاء وتخصيص الرسائل الغنية دون الحاجة إلى تليكرام المميز/);
+  assert.match(welcome,/JavaScript/);
+  assert.match(welcome,/المساهمون/);
+  assert.match(welcome,/import \{ api \} from 'sdk';/);
+  assert.match(dev,/dev:contributors:add/);
+  assert.match(dev,/dev:contributors:remove:/);
+  assert.match(dev,/waiting_contributor/);
+});
 test('broadcast status is visible and reports definitive and uncertain failures without double counting',async()=>{
  const h=await fixture(),job=h.records.goldenBroadcasts[0];
  h.apiState.richSendErrors={'1':new Error('BotApiError [403]: bot was blocked by the user'),'2':new Error('Network timeout')};

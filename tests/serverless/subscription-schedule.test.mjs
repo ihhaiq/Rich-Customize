@@ -32,7 +32,7 @@ function fakeWorker(sent,stats) {
   );
 }
 
-test('Cloudflare Cron: scheduled posts and daily subscription scan use separate ticks',async()=>{
+test('Cloudflare Cron: scheduled posts, feature release, broadcast and subscription scans use separate ticks',async()=>{
   const sent=[],stats={minute:0,reserved:0};
   const worker=fakeWorker(sent,stats);
   const env={
@@ -43,25 +43,30 @@ test('Cloudflare Cron: scheduled posts and daily subscription scan use separate 
   };
   await worker.scheduled({cron:'* * * * *'},env,{});
   assert.equal(stats.minute,1);
-  assert.equal(sent.length,2);
+  assert.equal(sent.length,3);
   assert.match(sent[0].text,/^\/rcb_schedule_due@RichCustomizebot/);
   assert.equal(JSON.parse(sent[0].text.split('\n')[1]).tag,'#جدولة');
   assert.doesNotMatch(sent[0].text,/rcb_subscription_tick/);
-  assert.match(sent[1].text,/^\/rcb_broadcast_tick@RichCustomizebot\n/);
-  const broadcast=JSON.parse(sent[1].text.split('\n')[1]);
+  assert.match(sent[1].text,/^\/rcb_feature_tick@RichCustomizebot\n/);
+  const feature=JSON.parse(sent[1].text.split('\n')[1]);
+  assert.deepEqual(Object.keys(feature).sort(),['kind','minute','protocol','tag']);
+  assert.equal(feature.kind,'feature_release');
+  assert.equal(feature.tag,'#ميزات');
+  assert.match(sent[2].text,/^\/rcb_broadcast_tick@RichCustomizebot\n/);
+  const broadcast=JSON.parse(sent[2].text.split('\n')[1]);
   assert.deepEqual(Object.keys(broadcast).sort(),['kind','minute','protocol','tag']);
   assert.equal(broadcast.kind,'broadcast');
   assert.equal(broadcast.tag,'#بث');
 
   await assert.rejects(worker.scheduled({cron:'*/10 * * * *'},env,{}),/Unknown schedule trigger/);
-  assert.equal(sent.length,2);
+  assert.equal(sent.length,3);
 
   await worker.scheduled({cron:'0 9 * * *'},env,{});
   assert.equal(stats.minute,1);
-  assert.equal(stats.reserved,3);
-  assert.equal(sent.length,3);
-  assert.match(sent[2].text,/^\/rcb_subscription_tick@RichCustomizebot\n/);
-  const body=JSON.parse(sent[2].text.split('\n')[1]);
+  assert.equal(stats.reserved,4);
+  assert.equal(sent.length,4);
+  assert.match(sent[3].text,/^\/rcb_subscription_tick@RichCustomizebot\n/);
+  const body=JSON.parse(sent[3].text.split('\n')[1]);
   assert.equal(body.protocol,'RCB1');
   assert.equal(body.kind,'daily');
   assert.equal(body.tag,'#اشتراكات');
@@ -82,8 +87,9 @@ test('Cloudflare Cron omits broadcast ticks unless D1 has an active campaign',as
   await worker.scheduled({cron:'* * * * *'},env,{});
 
   assert.equal(stats.minute,1);
-  assert.equal(sent.length,1);
+  assert.equal(sent.length,2);
   assert.match(sent[0].text,/^\/rcb_schedule_due@RichCustomizebot/);
+  assert.match(sent[1].text,/^\/rcb_feature_tick@RichCustomizebot/);
 });
 
 test('minute and daily Cron expressions are deployed without an RDB reminder',()=>{
@@ -94,6 +100,7 @@ test('minute and daily Cron expressions are deployed without an RDB reminder',()
   assert.match(bridgeSource,/data\.kind!=='daily'/);
   assert.match(bridgeSource,/data\.kind!=='broadcast'/);
   assert.match(bridgeSource,/runDeveloperBroadcastTick\(data\.minute\)/);
+  assert.match(bridgeSource,/runFeatureReleaseTick\(\)/);
   assert.match(bridgeSource,/receiveSubscriptionReminderSchedule\(scheduleSource\)/);
 });
 

@@ -9,8 +9,8 @@ const html = read('editor.html');
 const app = read('app.js');
 
 test('block toolbar is labeled and opens searchable, categorized block catalog', () => {
-  assert.match(html, /id="allBlocksBtn"[^>]*data-i18n-label="editor\.add_block"/);
-  assert.match(html, /class="toolbar-action-label" data-i18n="editor\.add_block"/);
+  assert.match(html, /id="allBlocksBtn"[^>]*data-i18n-label="top\.more_blocks"/);
+  assert.match(html, /class="toolbar-label" data-i18n="top\.more_blocks"/);
   assert.match(html, /id="blockSearch" type="search"/);
   assert.match(html, /id="blockCategoryFilters"/);
   assert.match(app, /function renderBlockFilters\(\)/);
@@ -20,11 +20,12 @@ test('block toolbar is labeled and opens searchable, categorized block catalog',
 
 test('slash commands keep their own menu while the block catalog uses search and categories', () => {
   const features = read('editor_features.js');
+  const sections = read('toolbar_sections.js');
   const styles = read('telegram_compact_layout.css');
 
   assert.match(features, /slashMenu\.classList\.add\("command-menu"\)/);
   assert.match(app, /slashMenu\.classList\.remove\("command-menu"\)/);
-  assert.match(app, /\$\("allBlocksBtn"\)\.onclick=\(\)=>openBlockCatalog\(""\)/);
+  assert.match(sections,/openBlockCatalog\(""\)/);
   assert.match(app, /function openBlockCatalog\(query="",types=null\)/);
   assert.match(styles, /#slashMenu\.command-menu \.block-search-row/);
   assert.match(styles, /#slashMenu\.command-menu \.block-category-filters/);
@@ -50,10 +51,10 @@ test('saved-page search matches titles while keeping page identifiers out of row
   assert.doesNotMatch(app, /<small>\$\{Number\(page\.block_count\|\|0\)\} Block · \$\{escapeHtml\(page\.page_id\)\}/);
 });
 
-test('saving stays explicit and the visible save control appears for dirty work', () => {
+test('saving stays explicit and the redesigned save control stays visible', () => {
   assert.match(html, /id="savePageBtn" class="save-page-btn hidden"/);
-  assert.match(app, /savePageBtn\.classList\.toggle\("hidden",!dirty&&!redesignPreview\)/);
-  assert.match(app, /savePageBtn\.disabled=Boolean\(saving\|\|\(!dirty&&redesignPreview\)\)/);
+  assert.match(app, /savePageBtn\.classList\.toggle\("hidden",!dirty&&!redesignEnabled\)/);
+  assert.match(app, /savePageBtn\.disabled=Boolean\(saving\|\|\(!dirty&&redesignEnabled\)\)/);
   assert.match(read('telegram_compact_layout.css'), /save-page-btn\.hidden\{[\s\S]*display:inline-flex!important/);
   assert.match(app, /savePageBtn\.onclick=async\(\)=>\{[\s\S]*await flushSave\(\)/);
   assert.doesNotMatch(app, /if\(dirty&&hasSavablePageContent\(\)\)\{[\s\S]*queueSave\(\)/);
@@ -77,7 +78,8 @@ test('mobile editor header and popup menus stay clear of overlapping controls', 
   assert.match(styles, /@media\(max-width:340px\)[\s\S]*bottom-actions>\.send-issues-btn/);
   assert.match(styles, /Premium compact editor chrome/);
   assert.match(styles, /bottom-actions>\.fab-send/);
-  assert.match(styles, /backdrop-filter:blur\(16px\) saturate\(145%\)/);
+  assert.match(styles,/html:root\.miniapp-redesign \.editor-topbar\{[\s\S]*background:var\(--panel\)!important;[\s\S]*backdrop-filter:none!important/);
+  assert.match(read('editor_features.css'),/backdrop-filter:none!important/);
   assert.match(styles, /\.slash-wrap:focus-within/);
   assert.match(popupLayout, /const safeBottom = Math\.max\([\s\S]*footerTop/);
   assert.match(popupLayout, /menu\.style\.maxHeight = `\$\{Math\.round\(maxMenuHeight\)\}px`/);
@@ -110,28 +112,53 @@ test('locale direction stays separate from editor content direction', () => {
   assert.match(styles,/\.link-choice-row\{[^}]*text-align:start;[^}]*direction:inherit;/);
   assert.match(styles,/html:root \.menu-item,\s*html:root \.sheet-item\{\s*text-align:start;/);
   assert.match(app,/editorView"\)\?\.classList\.toggle\("has-unsaved-changes",dirty\)/);
-  assert.match(styles,/editor-screen\.has-unsaved-changes \.editor-topbar\{\s*display:flex!important/);
-  assert.match(html,/telegram_compact_layout\.css\?v=0\.3\.31/);
+  assert.match(styles,/html:root\.miniapp-redesign \.editor-topbar\{\s*display:flex!important/);
+  assert.doesNotMatch(styles,/editor-screen\.has-unsaved-changes \.editor-topbar \.top-actions\{\s*display:none!important/);
+  assert.match(html,/telegram_compact_layout\.css\?v=0\.3\.47/);
 });
 
-test('mobile editor toolbar keeps every control visible in two rows', () => {
-  assert.match(html, /id="pagesToolBtn"/);
+test('mobile editor toolbar stays in one row and exposes secondary blocks by category', () => {
+  assert.doesNotMatch(html,/id="pagesToolBtn"/);
   assert.match(html, /id="boldToolBtn"/);
-  assert.match(html, /id="listToolBtn"/);
-  assert.match(html, /id="tableToolBtn"/);
+  assert.doesNotMatch(html,/id="listToolBtn"|id="tableToolBtn"/);
   assert.match(html, /id="linkToolBtn"/);
-  assert.match(html, /id="photoToolBtn"/);
+  assert.doesNotMatch(html,/id="photoToolBtn"/);
   assert.match(html, /id="alignmentToolBtn"/);
+  for (const id of ["undoBtn","redoBtn","boldToolBtn","linkToolBtn","allBlocksBtn","emojiBtn"]) {
+    const button = html.match(new RegExp(`<button id="${id}"[\\s\\S]*?<\\/button>`))?.[0] || "";
+    assert.match(button,/class="toolbar-label"/,`${id} must have an always-visible translated label`);
+  }
+  assert.match(html,/data-tool="text"[^>]*>Aa<span class="toolbar-label"/);
+  assert.match(html,/data-i18n="send\.action"/);
+  assert.match(html,/data-i18n="toolbar\.direction"/);
   assert.match(app, /\$\("boldToolBtn"\)\.onclick/);
-  assert.match(app, /\$\("pagesToolBtn"\)\.onclick=\(\)=>loadPages\(\)/);
-  assert.match(app, /\$\("listToolBtn"\)\.onclick=\(\)=>addBlock\("list"\)/);
-  assert.match(app, /\$\("tableToolBtn"\)\.onclick=\(\)=>addBlock\("table"\)/);
-  assert.match(app, /\$\("photoToolBtn"\)\.onclick=\(\)=>addBlock\("photo"\)/);
+  assert.match(app, /\$\("pagesBtn"\)\.onclick=loadPages/);
+  assert.match(app,/menuButton\("add",mt\("page\.new"\)/);
+  assert.match(app,/list:\["list","details"\]/);
+  assert.match(app,/table:\["table"\]/);
+  assert.match(app,/media:\["photo","video"/);
+  assert.match(app,/\$\("allBlocksBtn"\)\.onclick=\(\)=>openBlockCatalog\(""\)/);
   const styles=read('telegram_compact_layout.css');
-  assert.match(styles,/@media\(max-width:480px\)[\s\S]*grid-template-areas:[\s\S]*"history history history text text emoji"[\s\S]*"tools tools tools tools tools tools"/);
-  assert.match(styles,/@media\(max-width:480px\)[\s\S]*width:40px!important/);
-  assert.match(styles,/@media\(max-width:480px\)[\s\S]*overflow:visible!important/);
-  assert.match(read('telegram_compact_layout.css'), /\.editor-topbar\{[\s\S]*display:none!important/);
+  assert.match(styles,/html:root\.miniapp-redesign \.composer-toolbar\.floating-toolbar\{\s*display:flex!important;[\s\S]*flex-flow:row nowrap!important/);
+  assert.match(styles,/html:root\.miniapp-redesign \.composer-toolbar\.floating-toolbar #allBlocksBtn\{\s*flex-basis:64px!important/);
+  assert.match(styles,/html:root\.miniapp-redesign \.toolbar-label\{\s*display:block!important/);
+  assert.match(styles,/html:root\.miniapp-redesign \.bottom-actions\{\s*display:flex!important/);
+  assert.match(styles,/html:root\.miniapp-redesign \.bottom-actions\{\s*display:flex!important;[\s\S]*border-radius:14px!important/);
+  assert.match(styles,/html:root\.miniapp-redesign \.bottom-actions>\.fab-send\{\s*order:2;[\s\S]*background:var\(--accent\)!important/);
+  assert.match(styles,/html:root\.miniapp-redesign \.bottom-actions>\.send-issues-btn\{\s*position:absolute!important;[\s\S]*top:-38px!important/);
+  assert.match(styles,/Last-resort bottom dock contract/);
+  assert.match(styles,/bottom-actions>\.fab-send\{\s*position:static!important;[\s\S]*order:2!important/);
+  assert.match(styles,/bottom-actions>#deleteSelectedBtn\{\s*order:1!important/);
+  assert.match(styles,/bottom-actions>#alignmentToolBtn\{\s*order:3!important/);
+  assert.match(styles,/Publish-validation button is a separate, tappable status strip/);
+  assert.match(styles,/bottom-actions>\.send-issues-btn\{\s*position:absolute!important;[\s\S]*pointer-events:auto!important/);
+  assert.match(styles,/Readability fallback for different phones/);
+  assert.match(styles,/text-rendering:optimizeLegibility/);
+  assert.match(styles,/overflow-wrap:anywhere/);
+  assert.match(styles,/@media\(max-width:320px\)/);
+  assert.match(styles,/html:root\.miniapp-redesign\.editor-input-focused \.bottom-actions\{\s*display:none!important/);
+  assert.match(app,/document\.addEventListener\("focusin",syncEditorFocusState,true\)/);
+  assert.match(read('editor_features.css'),/background:var\(--glass-surface\)!important;[\s\S]*backdrop-filter:none!important/);
 });
 
 test('link toolbar icon offers text-link and rich-button choices', () => {

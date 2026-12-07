@@ -104,7 +104,7 @@ test('block drag handle stays at the physical left edge in a reserved non-intera
   assert.doesNotMatch(styles,/\.editor-drag-handle\{[^}]*inset-inline-start:/);
   assert.match(styles, /\.editor-drag-handle\{left:2px;right:auto;width:25px;height:38px\}/);
   assert.match(styles,/\.preview-mode \.editor-drag-handle[^}]*display:none!important/);
-  assert.match(html,/editor_features\.css\?v=0\.3\.35/);
+  assert.match(html,/editor_features\.css\?v=0\.3\.36/);
 });
 
 test('media upload UI contains an accessible progress bar and updates it from XHR progress', () => {

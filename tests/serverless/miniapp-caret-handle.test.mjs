@@ -11,8 +11,8 @@ test('all-block button opens the full catalog and slash search supports complete
   const features = read('editor_features.js');
   const app = read('app.js');
   assert.match(html, /id="allBlocksBtn"[^>]*class="all-blocks-btn"/);
-  assert.match(sections, /openSlashMenu\(""\)/);
-  assert.doesNotMatch(sections, /openSlashMenu\("",\s*OTHER_BLOCK_TYPES\)/);
+  assert.match(sections, /openBlockCatalog\(""\)/);
+  assert.doesNotMatch(sections, /openSlashMenu\(""\)/);
   assert.match(features, /firstTokenIsBlockName[\s\S]*const blockQuery = filteredBlocks\(q\)\.length \? q : firstTokenIsBlockName \? firstToken : q/);
   assert.match(features, /openSlashMenu\(""/);
 

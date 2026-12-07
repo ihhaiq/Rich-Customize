@@ -14,11 +14,36 @@ function fnv1a(value) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-function commands(profile) {
+const COMMAND_DESCRIPTIONS = Object.freeze({
+  ar: { pages: 'عرض صفحاتك المحفوظة', sup: 'الاشتراكات والميزات' },
+  en: { pages: 'View your saved pages', sup: 'Subscriptions and plans' },
+  es: { pages: 'Ver tus páginas guardadas', sup: 'Suscripciones y planes' },
+  de: { pages: 'Gespeicherte Seiten ansehen', sup: 'Abos und Tarife' },
+  it: { pages: 'Visualizza le pagine salvate', sup: 'Abbonamenti e piani' },
+  pt: { pages: 'Ver páginas guardadas', sup: 'Assinaturas e planos' },
+  nl: { pages: 'Bekijk je opgeslagen pagina’s', sup: 'Abonnementen en plannen' },
+  pl: { pages: 'Zobacz zapisane strony', sup: 'Subskrypcje i plany' },
+  uk: { pages: 'Переглянути збережені сторінки', sup: 'Підписки й тарифи' },
+  ru: { pages: 'Открыть сохранённые страницы', sup: 'Подписки и тарифы' },
+  tr: { pages: 'Kaydedilen sayfalarını gör', sup: 'Abonelikler ve planlar' },
+  ur: { pages: 'محفوظ صفحات دیکھیں', sup: 'سبسکرپشن اور پلان' },
+  hi: { pages: 'सहेजे गए पेज देखें', sup: 'सदस्यता और प्लान' },
+  id: { pages: 'Lihat halaman tersimpan', sup: 'Langganan dan paket' },
+  ja: { pages: '保存したページを表示', sup: 'サブスクリプションとプラン' },
+  ko: { pages: '저장된 페이지 보기', sup: '구독 및 요금제' },
+  vi: { pages: 'Xem các trang đã lưu', sup: 'Gói đăng ký và dịch vụ' },
+  th: { pages: 'ดูหน้าที่บันทึกไว้', sup: 'การสมัครสมาชิกและแพ็กเกจ' },
+  'zh-hans': { pages: '查看已保存的页面', sup: '订阅与套餐' },
+  'zh-hant': { pages: '查看已儲存的頁面', sup: '訂閱與方案' },
+});
+
+function commands(profile, languageCode) {
+  const localized = COMMAND_DESCRIPTIONS[languageCode] || COMMAND_DESCRIPTIONS.en;
   return [
-    { command: 'editor', description: String(profile.commands.editor) },
-    { command: 'draft', description: String(profile.commands.draft) },
     { command: 'start', description: String(profile.commands.start) },
+    { command: 'pages', description: localized.pages },
+    { command: 'editor', description: String(profile.commands.editor) },
+    { command: 'sup', description: localized.sup },
   ];
 }
 
@@ -44,8 +69,13 @@ function configuredProfiles() {
 }
 
 function signature() {
+  const profiles = [...configuredProfiles().entries()];
   return fnv1a(JSON.stringify({
-    configured: [...configuredProfiles().entries()],
+    configured: profiles,
+    commands: profiles.map(([languageCode, profile]) => [
+      languageCode,
+      commands(profile, languageCode),
+    ]),
     removed: [...REMOVED_LOCALES],
   }));
 }
@@ -78,7 +108,7 @@ async function syncOne(languageCode, profile) {
     changed += 1;
   }
 
-  const desiredCommands = commands(profile);
+  const desiredCommands = commands(profile, languageCode);
   const currentCommands = await api.getMyCommands(args);
   if (!sameCommands(currentCommands, desiredCommands)) {
     await api.setMyCommands({ ...args, commands: desiredCommands });

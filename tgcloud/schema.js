@@ -549,3 +549,48 @@ export const subscriptionReminderDeliveries = table('subscription_reminder_deliv
   nextAttemptAt: integer('next_attempt_at').notNull().default(0),
   updatedAt: integer('updated_at').notNull(),
 }, (t)=>({dayIdx:index('idx_subscription_reminder_day').on(t.day,t.status)}));
+
+export const featureBetaUsers = table('feature_beta_users', {
+  userId: integer('user_id').primaryKey(),
+  addedBy: integer('added_by').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const featureWaitlist = table('feature_waitlist', {
+  key: text('key').primaryKey(),
+  userId: integer('user_id').notNull(),
+  featureKey: text('feature_key').notNull(),
+  languageCode: text('language_code').notNull().default('en'),
+  status: text('status').notNull().default('waiting'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: integer('next_attempt_at').notNull().default(0),
+  leaseUntil: integer('lease_until').notNull().default(0),
+  notifiedAt: integer('notified_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => ({
+  featureStatusIdx: index('idx_feature_waitlist_status').on(t.featureKey, t.status, t.nextAttemptAt),
+}));
+
+export const autoCompletionConfigs = table('auto_completion_configs', {
+  chatId: integer('chat_id').primaryKey(),
+  ownerId: integer('owner_id').notNull(),
+  sourcePageId: text('source_page_id'),
+  blocks: json('blocks').notNull().default([]),
+  enabled: integer('enabled').notNull().default(0),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => ({
+  ownerIdx: index('idx_auto_completion_owner').on(t.ownerId, t.updatedAt),
+}));
+
+export const autoCompletionPostEvents = table('auto_completion_post_events', {
+  key: text('key').primaryKey(),
+  chatId: integer('chat_id').notNull(),
+  messageId: integer('message_id').notNull(),
+  status: text('status').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => ({
+  expiresIdx: index('idx_auto_completion_post_events_expires').on(t.expiresAt),
+}));

@@ -1,4 +1,5 @@
 import { rememberShowcaseChannelPost } from 'lib/showcase';
+import { applyAutoCompletionToChannelPost } from 'lib/auto-complete';
 import { claimUpdate, releaseUpdate } from 'lib/request-guard';
 import { observeRequest } from 'lib/usage-stats';
 import { logError } from 'lib/error-log';
@@ -9,6 +10,7 @@ export default async function (message, ctx = {}) {
   const started = Date.now();
   let failed = false;
   try {
+    await applyAutoCompletionToChannelPost(message);
     await rememberShowcaseChannelPost(message);
   } catch (error) {
     failed = true;

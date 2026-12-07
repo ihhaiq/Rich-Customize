@@ -1,13 +1,13 @@
 /* Beta 0.3.32 — unified editor interactions and calm glass design. */
 :root{
-  --glass-surface:color-mix(in srgb,var(--panel) 78%,transparent);
-  --glass-surface-soft:color-mix(in srgb,var(--panel) 66%,transparent);
-  --glass-border:rgba(255,255,255,.085);
-  --glass-inner:rgba(255,255,255,.055);
-  --glass-elevation:0 18px 44px rgba(0,0,0,.24);
+  --glass-surface:var(--panel);
+  --glass-surface-soft:var(--panel2);
+  --glass-border:var(--line);
+  --glass-inner:transparent;
+  --glass-elevation:0 4px 14px rgba(0,0,0,.16);
 }
 
-/* One coherent glass language: no decorative/random reflections. */
+/* Use restrained, opaque surfaces for interactive editor panels. */
 .editor-topbar,
 .toolbar-bubble,
 .popup-menu,
@@ -21,9 +21,9 @@
 .media-picker-card{
   background:var(--glass-surface)!important;
   border-color:var(--glass-border)!important;
-  box-shadow:var(--glass-elevation),inset 0 1px 0 var(--glass-inner)!important;
-  backdrop-filter:blur(22px) saturate(136%)!important;
-  -webkit-backdrop-filter:blur(22px) saturate(136%)!important;
+  box-shadow:var(--glass-elevation)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
 }
 .toolbar-bubble::before,.toolbar-bubble::after,.table-cell-menu::before{content:none!important;display:none!important}
 body{background:var(--bg)!important}
@@ -57,8 +57,8 @@ body{background:var(--bg)!important}
   touch-action:none;
   cursor:grab;
   transition:opacity .14s ease,transform .14s ease,background .14s ease;
-  backdrop-filter:blur(14px);
-  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
 }
 .block{padding-left:36px}
 .editor-drag-handle span{width:4px;height:4px;border-radius:50%;background:currentColor}

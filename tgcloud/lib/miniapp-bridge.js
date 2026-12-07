@@ -1,5 +1,6 @@
 import { runSubscriptionReminderTick, receiveSubscriptionReminderSchedule } from 'lib/subscription-reminders';
 import { runDeveloperBroadcastTick } from 'lib/developer';
+import { runFeatureReleaseTick } from 'lib/feature-access';
 import { receiveBirthdayReminder } from 'lib/golden-announcements';
 import { goldenGiftStatus, receiveGiftReminder } from 'lib/golden-gifts';
 import { assertUniquePageTitle, acquireOwnerPageLock as acquireCreateLock, releaseOwnerPageLock as releaseCreateLock } from 'lib/page-names';
@@ -1326,6 +1327,26 @@ export async function handleMiniAppBridgeMessage(message, context = {}) {
       await runDeveloperBroadcastTick(data.minute);
     } finally {
       await deleteBridgeTickMessage(message, 'broadcast');
+    }
+    return true;
+  }
+
+  if (/^\/rcb_feature_tick@richcustomizebot\b/i.test(scheduleSource)) {
+    if (!isBridgeOrigin(message)) return false;
+    if (message?.forward_origin || message?.forward_from || message?.forward_from_chat
+        || message?.forward_sender_name || message?.forward_date || message?.via_bot
+        || message?.sender_chat || message?.external_reply) return true;
+    await authorizeBridgeMessage(message, 'feature_tick');
+    try {
+      const payload = scheduleSource.match(/^\/rcb_feature_tick@richcustomizebot\s+([^\n]+)$/i);
+      let data = null;
+      try { data = JSON.parse(payload?.[1] || ''); } catch { return true; }
+      const minute = Math.floor(Date.now() / 60000);
+      if (data?.protocol !== 'RCB1' || data.kind !== 'feature_release'
+          || !Number.isSafeInteger(data.minute) || Math.abs(data.minute - minute) > 5) return true;
+      await runFeatureReleaseTick();
+    } finally {
+      await deleteBridgeTickMessage(message, 'feature_release');
     }
     return true;
   }

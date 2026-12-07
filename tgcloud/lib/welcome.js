@@ -1,5 +1,8 @@
+import { api } from 'sdk';
 import { isRtlLocale, resolveLanguage, t } from 'lib/i18n';
 import { buildHelpDetailsBlock } from 'lib/legal';
+import { getLegacyState } from 'lib/backup-import';
+import { featureText } from 'lib/feature-access';
 
 export const SHOWCASE_URL = 'https://t.me/durov/531';
 export const ADD_GROUP_URL = 'https://t.me/RichCustomizebot?startgroup=true';
@@ -70,8 +73,139 @@ export function buildWelcomeKeyboard(languageCode) {
         { text: t(locale, 'editor.new_button'), callback_data: 'r:starteditor', style: 'primary' },
         { text: t(locale, 'welcome.add_group_button'), url: ADD_GROUP_URL },
       ],
+      [
+        { text: featureText(locale, 'features'), callback_data: 'r:features' },
+        { text: 'حول البوت', callback_data: 'r:about' },
+      ],
     ],
   };
+}
+
+export async function buildAboutRichMessage(languageCode) {
+  const locale = resolveLanguage(languageCode);
+  const stored = await getLegacyState('about:contributors:v1');
+  const contributors = Array.isArray(stored?.contributors) ? stored.contributors : [];
+  const contributorLines = contributors.length
+    ? contributors.map((entry) => {
+      const name = String(entry?.name || '').trim();
+      return '• ' + (name || String(entry?.id || 'مساهم'));
+    })
+    : ['• لا توجد أسماء مساهمين مسجلة حالياً'];
+
+  const richMessage = {
+    blocks: [
+      { type: 'heading', text: 'حول البوت', size: 2 },
+      { type: 'divider' },
+      { type: 'heading', text: 'نبذة', size: 3 },
+      { type: 'paragraph', text: 'بدأ البوت في 19 أغسطس 2026، ويعمل حتى اليوم.' +
+        '\n\nلغة البرمجة الجديدة هي JavaScript، وتم تغيير لغة البوت بنسبة 100% من بايثون إلى JavaScript.' +
+        '\n\nالبوت يعمل على تليكرام سيرفرليس.' +
+        '\n\nالمطور مستقل، ونسبة معينة من الأكواد مكتوبة بمساعدة Agent وتمت مراجعتها واختبارها قبل كل إطلاق ونشر.' },
+      { type: 'heading', text: 'هدف البوت', size: 3 },
+      { type: 'paragraph', text: 'مساعدة المستخدمين على إنشاء وتخصيص الرسائل الغنية دون الحاجة إلى تليكرام المميز.' },
+      { type: 'divider' },
+      { type: 'heading', text: 'المساهمون', size: 3 },
+      { type: 'paragraph', text: 'نشكر كل من ساهم في تطوير البوت ودعم مسيرته:\n' + contributorLines.join('\n') },
+    ],
+    is_rtl: true,
+  };
+  return richMessage;
+}
+
+export async function buildAboutFallbackText() {
+  const stored = await getLegacyState('about:contributors:v1');
+  const contributors = Array.isArray(stored?.contributors) ? stored.contributors : [];
+  const contributorLines = contributors.length
+    ? contributors.map((entry) => {
+      const name = String(entry?.name || '').trim();
+      return '• ' + (name || String(entry?.id || 'مساهم'));
+    })
+    : ['• لا توجد أسماء مساهمين مسجلة حالياً'];
+  return [
+    'حول البوت',
+    '',
+    'نبذة:',
+    'بدأ البوت في 19 أغسطس 2026، ويعمل حتى اليوم.',
+    '',
+    'لغة البرمجة الجديدة هي JavaScript، وتم تغيير لغة البوت بنسبة 100% من بايثون إلى JavaScript.',
+    '',
+    'البوت يعمل على تليكرام سيرفرليس.',
+    '',
+    'المطور مستقل، ونسبة معينة من الأكواد مكتوبة بمساعدة Agent وتمت مراجعتها واختبارها قبل كل إطلاق ونشر.',
+    '',
+    'هدف البوت:',
+    'مساعدة المستخدمين على إنشاء وتخصيص الرسائل الغنية دون الحاجة إلى تليكرام المميز.',
+    '',
+    'لغة البرمجة: JavaScript',
+    '',
+    'المساهمون:',
+    'نشكر كل من ساهم في تطوير البوت ودعم مسيرته:',
+    ...contributorLines,
+  ].join('\n');
+}
+
+export function buildAboutKeyboard() {
+  return {
+    inline_keyboard: [
+      [{ text: 'رجوع', callback_data: 'r:welcome', style: 'primary' }],
+    ],
+  };
+}
+
+function messageNotModified(error) {
+  return String(error?.description || error?.message || error)
+    .toLowerCase()
+    .includes('message is not modified');
+}
+
+export async function handleWelcomeAboutCallback(query) {
+  const data = String(query?.data || '');
+  if (data !== 'r:about' && data !== 'r:welcome') return false;
+
+  const chatId = query?.message?.chat?.id;
+  const messageId = query?.message?.message_id;
+  if (!chatId || !messageId) {
+    await api.answerCallbackQuery({ callback_query_id: query.id });
+    return true;
+  }
+
+  await api.answerCallbackQuery({ callback_query_id: query.id });
+  if (data === 'r:about') {
+    try {
+      await api.editMessageText({
+        chat_id: chatId,
+        message_id: messageId,
+        rich_message: await buildAboutRichMessage(query?.from?.language_code),
+        reply_markup: buildAboutKeyboard(),
+      });
+    } catch (error) {
+      if (messageNotModified(error)) return true;
+      await api.editMessageText({
+        chat_id: chatId,
+        message_id: messageId,
+        text: await buildAboutFallbackText(),
+        reply_markup: buildAboutKeyboard(),
+      });
+    }
+  } else {
+    try {
+      await api.editMessageText({
+        chat_id: chatId,
+        message_id: messageId,
+        rich_message: buildWelcomeRichMessage(query.from, query.from?.language_code),
+        reply_markup: buildWelcomeKeyboard(query.from?.language_code),
+      });
+    } catch (error) {
+      if (messageNotModified(error)) return true;
+      await api.editMessageText({
+        chat_id: chatId,
+        message_id: messageId,
+        text: buildWelcomeFallbackText(query.from, query.from?.language_code),
+        reply_markup: buildWelcomeKeyboard(query.from?.language_code),
+      });
+    }
+  }
+  return true;
 }
 
 export function buildWelcomeFallbackText(user, languageCode) {

@@ -37,6 +37,9 @@ import {
   releaseUpdate,
 } from 'lib/request-guard';
 import { withEditorMessageLock } from 'lib/editor-session';
+import { handleWelcomeAboutCallback } from 'lib/welcome';
+import { handleFeatureCallback } from 'lib/feature-access';
+import { handleAutoCompletionCallback } from 'lib/auto-complete';
 
 
 function isPublishEditorCallback(data) {
@@ -108,6 +111,9 @@ export default async function (query, ctx = {}) {
       return;
     }
     if (await handleDeveloperCallback(query)) return;
+    if (await handleAutoCompletionCallback(query)) return;
+    if (await handleFeatureCallback(query)) return;
+    if (await handleWelcomeAboutCallback(query)) return;
     if (await handleGoldenGiftCallback(query)) return;
     if (await handlePageNavigationCallback(query)) return;
     if (await handleShowcaseCallback(query)) return;
@@ -142,14 +148,6 @@ export default async function (query, ctx = {}) {
     }
     if (await guardEditorCallback(query)) return;
 
-    if (data === 'r:channels_soon') {
-      await api.answerCallbackQuery({
-        callback_query_id: query.id,
-        text: 'قريبا',
-        show_alert: true,
-      });
-      return;
-    }
     const chatId = query.message?.chat?.id;
     const messageId = query.message?.message_id;
     if (

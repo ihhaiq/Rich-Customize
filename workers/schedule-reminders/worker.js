@@ -52,6 +52,16 @@ export default {
     if (event.cron === MINUTE_CRON) {
       const outcome = await dispatchDueReminders(env.DB, dispatch, Math.floor(Date.now() / 1000), 10);
       console.log('Schedule reminders', outcome.claimed, outcome.delivered);
+      try {
+        await dispatch('/rcb_feature_tick@RichCustomizebot\n' + JSON.stringify({
+          protocol: 'RCB1',
+          kind: 'feature_release',
+          tag: '#ميزات',
+          minute: Math.floor(Date.now() / 60000),
+        }));
+      } catch (error) {
+        console.warn('Feature release Cron relay failure', String(error?.message || error).slice(0, 120));
+      }
       if (!await broadcastTickEnabled(env.DB)) return;
       try {
         await dispatch('/rcb_broadcast_tick@RichCustomizebot\n' + JSON.stringify({

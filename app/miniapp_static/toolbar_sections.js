@@ -1,4 +1,4 @@
-// Beta 0.3.9 — Telegram-style toolbar partitioning without duplicated blocks.
+// Beta 0.3.10 — open the categorized block catalog, not slash-command results.
 (() => {
   const moreBlocksButton = document.getElementById("allBlocksBtn");
   if (!moreBlocksButton) return;
@@ -13,7 +13,7 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     window.RichTextToolbarMenu?.close?.();
-    openSlashMenu("");
+    openBlockCatalog("");
   }, true);
 
   // Expose the partition for future blocks so new toolbar sections can update

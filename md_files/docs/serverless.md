@@ -59,6 +59,18 @@ rate.
 
 The old Python /dev actions have Serverless equivalents. PostgreSQL/Redis-specific diagnostics were replaced with Serverless SQLite diagnostics rather than emulated. Editor/FSM activity is backed by the persistent `editor_sessions` table and is part of the migrated Serverless implementation.
 
+The panel has a **Beta testers** section for adding/removing Telegram IDs; this
+controls tester membership only and does not change a feature's public release
+state. The panel's **Guide** button describes the current menu paths. See the
+[developer panel guide](./developer-panel.md).
+
+Feature access, early-access registration and the first auto-completion
+signature stage are documented in [auto-completion.md](./auto-completion.md).
+The corresponding `feature_beta_users`, `feature_waitlist`,
+`auto_completion_configs` and `auto_completion_post_events` tables are
+declared in the schema. As with other schema changes, deployment and migration
+are separate; tests do not imply that either has been performed.
+
 Backup import keeps legacy pages even above 12. The limit is a new-page creation rule only.
 
 The old backup format `rich-customize-json-backup-v1` remains supported so Railway exports can be moved into Serverless without rewriting page IDs. `managed_chats.json` is imported into the live publish tables, and new exports regenerate that legacy-format file from the live Serverless rows. `rich_media.json` remains compatibility metadata only because the page blocks themselves retain the Telegram media `file_id` values used for rendering.

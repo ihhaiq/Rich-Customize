@@ -840,14 +840,6 @@ html:root .sheet-item{
   text-align:start;
 }
 
-html:root .editor-screen.has-unsaved-changes .editor-topbar{
-  display:flex!important;
-}
-
-html:root .editor-screen.has-unsaved-changes .editor-topbar .top-actions{
-  display:none!important;
-}
-
 @media(max-width:480px){
   html:root .composer-toolbar.floating-toolbar{
     display:grid!important;
@@ -896,21 +888,8 @@ html:root .editor-screen.has-unsaved-changes .editor-topbar .top-actions{
   }
 }
 
-html:root.miniapp-redesign-preview .miniapp-redesign-badge{
-  width:fit-content;
-  max-width:100%;
-  margin:8px auto 0;
-  padding:6px 12px;
-  border:1px solid color-mix(in srgb,var(--accent) 42%,transparent);
-  border-radius:999px;
-  background:color-mix(in srgb,var(--accent) 12%,var(--panel));
-  color:var(--accent);
-  font-size:12px;
-  font-weight:700;
-  text-align:center;
-}
-
-html:root.miniapp-redesign-preview .editor-topbar{
+html:root.miniapp-redesign .editor-topbar{
+  display:flex!important;
   gap:12px!important;
   margin:8px 10px 6px!important;
   padding:12px!important;
@@ -920,20 +899,20 @@ html:root.miniapp-redesign-preview .editor-topbar{
   box-shadow:0 10px 28px rgba(0,0,0,.16)!important;
 }
 
-html:root.miniapp-redesign-preview .save-state-row{
+html:root.miniapp-redesign .save-state-row{
   display:flex!important;
   flex-direction:row!important;
   align-items:center!important;
   gap:10px!important;
 }
 
-html:root.miniapp-redesign-preview .save-state-row .save-state{
+html:root.miniapp-redesign .save-state-row .save-state{
   min-width:0;
   flex:1 1 auto;
 }
 
-html:root.miniapp-redesign-preview .save-page-btn,
-html:root.miniapp-redesign-preview .save-page-btn.hidden{
+html:root.miniapp-redesign .save-page-btn,
+html:root.miniapp-redesign .save-page-btn.hidden{
   display:inline-flex!important;
   flex:0 0 auto;
   align-items:center;
@@ -949,12 +928,12 @@ html:root.miniapp-redesign-preview .save-page-btn.hidden{
   box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 28%,transparent);
 }
 
-html:root.miniapp-redesign-preview .save-page-btn[disabled]{
+html:root.miniapp-redesign .save-page-btn[disabled]{
   opacity:.58;
   box-shadow:none;
 }
 
-html:root.miniapp-redesign-preview .anchor-settings-card{
+html:root.miniapp-redesign .anchor-settings-card{
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -966,29 +945,29 @@ html:root.miniapp-redesign-preview .anchor-settings-card{
   background:color-mix(in srgb,var(--accent) 7%,var(--panel));
 }
 
-html:root.miniapp-redesign-preview .anchor-settings-card.is-unlinked{
+html:root.miniapp-redesign .anchor-settings-card.is-unlinked{
   border-color:color-mix(in srgb,var(--danger,#d9534f) 42%,var(--border));
 }
 
-html:root.miniapp-redesign-preview .anchor-settings-copy{
+html:root.miniapp-redesign .anchor-settings-copy{
   display:grid;
   gap:5px;
   min-width:0;
 }
 
-html:root.miniapp-redesign-preview .anchor-settings-copy strong{
+html:root.miniapp-redesign .anchor-settings-copy strong{
   overflow-wrap:anywhere;
   color:var(--text);
   font-size:15px;
 }
 
-html:root.miniapp-redesign-preview .anchor-settings-copy small{
+html:root.miniapp-redesign .anchor-settings-copy small{
   overflow-wrap:anywhere;
   color:var(--muted);
   font-size:12px;
 }
 
-html:root.miniapp-redesign-preview .anchor-settings-button{
+html:root.miniapp-redesign .anchor-settings-button{
   flex:0 0 auto;
   min-height:36px;
   padding:7px 11px;
@@ -1000,31 +979,1192 @@ html:root.miniapp-redesign-preview .anchor-settings-button{
   font-weight:700;
 }
 
-html:root.miniapp-redesign-preview .anchor-settings-dialog{
+html:root.miniapp-redesign .anchor-settings-dialog{
   direction:inherit;
   text-align:start;
 }
 
-html:root.miniapp-redesign-preview .anchor-settings-dialog .inline-link-dialog-title,
-html:root.miniapp-redesign-preview .anchor-settings-dialog .inline-link-dialog-field>label{
+html:root.miniapp-redesign .anchor-settings-dialog .inline-link-dialog-title,
+html:root.miniapp-redesign .anchor-settings-dialog .inline-link-dialog-field>label{
   text-align:start;
 }
 
-html:root.miniapp-redesign-preview .anchor-settings-dialog .inline-link-dialog-actions{
+html:root.miniapp-redesign .anchor-settings-dialog .inline-link-dialog-actions{
   direction:inherit;
   justify-content:space-between;
 }
 
 @media(max-width:430px){
-  html:root.miniapp-redesign-preview .editor-topbar{
+  html:root.miniapp-redesign .editor-topbar{
     margin:6px 7px 4px!important;
     padding:10px!important;
   }
-  html:root.miniapp-redesign-preview .anchor-settings-card{
+  html:root.miniapp-redesign .anchor-settings-card{
     align-items:flex-start;
     flex-direction:column;
   }
-  html:root.miniapp-redesign-preview .anchor-settings-button{
+  html:root.miniapp-redesign .anchor-settings-button{
     align-self:flex-end;
+  }
+}
+
+html:root.miniapp-redesign .editor-head{
+  position:relative!important;
+  top:auto!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:4px 6px 0!important;
+  border:0!important;
+  background:var(--bg)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+html:root.miniapp-redesign .editor-topbar{
+  display:flex!important;
+  align-items:center!important;
+  gap:8px!important;
+  min-height:0!important;
+  margin:0 2px 4px!important;
+  padding:6px 8px!important;
+  border:1px solid var(--line)!important;
+  border-radius:13px!important;
+  background:var(--panel)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+html:root.miniapp-redesign .page-identity{
+  min-width:0!important;
+  gap:2px!important;
+}
+
+html:root.miniapp-redesign .page-identity input{
+  min-width:0!important;
+  min-height:26px!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+  text-align:start!important;
+  font-size:17px!important;
+  line-height:1.25!important;
+}
+
+html:root.miniapp-redesign .save-state-row{
+  display:flex!important;
+  align-items:center!important;
+  gap:6px!important;
+  min-height:30px!important;
+}
+
+html:root.miniapp-redesign .save-state-row .save-state{
+  min-width:0!important;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:11px!important;
+  line-height:1.25!important;
+}
+
+html:root.miniapp-redesign .save-page-btn,
+html:root.miniapp-redesign .save-page-btn.hidden{
+  display:inline-flex!important;
+  flex:0 0 auto!important;
+  align-items:center;
+  justify-content:center;
+  min-width:68px!important;
+  min-height:32px!important;
+  padding:4px 9px!important;
+  border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line))!important;
+  border-radius:10px!important;
+  background:color-mix(in srgb,var(--accent) 12%,var(--panel))!important;
+  color:var(--accent)!important;
+  font-size:12px!important;
+  font-weight:700;
+  box-shadow:none!important;
+}
+
+html:root.miniapp-redesign .save-page-btn[disabled]{
+  opacity:.58;
+  cursor:default;
+}
+
+html:root.miniapp-redesign .top-actions{
+  flex:0 0 auto!important;
+  align-items:center!important;
+  gap:2px!important;
+  max-width:min(176px,52vw)!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  direction:inherit!important;
+  scrollbar-width:none;
+}
+
+html:root.miniapp-redesign .top-actions::-webkit-scrollbar{
+  display:none;
+}
+
+html:root.miniapp-redesign .top-actions>button{
+  flex:0 0 32px!important;
+  width:32px!important;
+  min-width:32px!important;
+  height:32px!important;
+  min-height:32px!important;
+  padding:0!important;
+}
+
+html:root.miniapp-redesign .top-actions .icon-btn{
+  border:1px solid transparent!important;
+  border-radius:10px!important;
+  background:transparent!important;
+  color:var(--text)!important;
+  box-shadow:none!important;
+}
+
+html:root.miniapp-redesign .top-actions .icon-btn:active{
+  background:var(--panel2)!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar{
+  display:flex!important;
+  flex-flow:row nowrap!important;
+  align-items:stretch!important;
+  justify-content:space-between!important;
+  width:max-content!important;
+  max-width:100%!important;
+  min-height:0!important;
+  height:auto!important;
+  margin:0 auto!important;
+  padding:2px 4px 5px!important;
+  gap:3px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  overscroll-behavior-x:contain;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+  border:0!important;
+  border-radius:0!important;
+  background:var(--bg)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  direction:inherit!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar::-webkit-scrollbar{
+  display:none;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble{
+  display:contents!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button,
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn{
+  display:flex!important;
+  flex:0 0 44px!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:2px!important;
+  width:44px!important;
+  min-width:44px!important;
+  max-width:44px!important;
+  height:48px!important;
+  min-height:48px!important;
+  padding:4px 2px!important;
+  border:1px solid var(--line)!important;
+  border-radius:10px!important;
+  background:var(--panel)!important;
+  color:var(--text)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  white-space:normal!important;
+  transform:none!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn{
+  flex-basis:64px!important;
+  width:64px!important;
+  min-width:64px!important;
+  max-width:64px!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar #emojiBtn{
+  flex-basis:44px!important;
+  width:44px!important;
+  min-width:44px!important;
+  max-width:44px!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button:active,
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button.active,
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button[aria-pressed="true"]{
+  border-color:color-mix(in srgb,var(--accent) 58%,var(--line))!important;
+  background:color-mix(in srgb,var(--accent) 14%,var(--panel))!important;
+  color:var(--accent)!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button:disabled{
+  opacity:.42!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble svg,
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble .glyph{
+  flex:0 0 19px!important;
+  width:19px!important;
+  min-width:19px!important;
+  height:19px!important;
+  font-size:18px!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar #boldToolBtn strong{
+  font-size:19px!important;
+  line-height:19px!important;
+}
+
+html:root.miniapp-redesign .toolbar-label{
+  display:block!important;
+  width:100%;
+  overflow:hidden;
+  color:inherit;
+  font-size:9px!important;
+  font-weight:600;
+  line-height:1.15!important;
+  text-align:center;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+html:root.miniapp-redesign .editor-main{
+  min-height:0!important;
+  padding:2px 10px 24px!important;
+}
+
+html:root.miniapp-redesign .canvas{
+  min-height:0!important;
+  border-radius:0!important;
+  scroll-padding-block-end:20px;
+}
+
+html:root.miniapp-redesign .content-flow{
+  gap:5px!important;
+}
+
+html:root.miniapp-redesign .slash-wrap{
+  margin-top:5px!important;
+  border:1px solid var(--line)!important;
+  border-radius:11px!important;
+  background:var(--panel)!important;
+  box-shadow:none!important;
+}
+
+html:root.miniapp-redesign .slash-wrap:focus-within{
+  border-color:color-mix(in srgb,var(--accent) 52%,var(--line))!important;
+  background:var(--panel)!important;
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 12%,transparent)!important;
+}
+
+html:root.miniapp-redesign .slash-wrap textarea{
+  min-height:46px!important;
+  padding:10px 11px!important;
+  font-size:16px!important;
+  scroll-margin-block:20px;
+}
+
+html:root.miniapp-redesign .block{
+  margin:0!important;
+  padding:10px 10px!important;
+  padding-inline-start:38px!important;
+  border:1px solid transparent!important;
+  border-radius:12px!important;
+  background:transparent!important;
+}
+
+html:root.miniapp-redesign .block.selected{
+  border-color:color-mix(in srgb,var(--accent) 42%,var(--line))!important;
+  background:color-mix(in srgb,var(--panel) 92%,var(--bg))!important;
+}
+
+html:root.miniapp-redesign .block.selected::after{
+  display:none!important;
+}
+
+html:root.miniapp-redesign .block-main :is(input,textarea,[contenteditable="true"],select){
+  scroll-margin-block:22px;
+}
+
+html:root.miniapp-redesign .editor-drag-handle{
+  left:auto!important;
+  right:auto!important;
+  inset-inline-start:4px!important;
+  width:26px!important;
+  height:36px!important;
+  border:1px solid var(--line)!important;
+  border-radius:9px!important;
+  background:var(--panel2)!important;
+  color:var(--muted)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+html:root.miniapp-redesign .block.selected .editor-drag-handle,
+html:root.miniapp-redesign .block:hover .editor-drag-handle{
+  opacity:.86!important;
+}
+
+html:root.miniapp-redesign .block.selected .block-tools{
+  display:flex!important;
+  align-items:center;
+}
+
+html:root.miniapp-redesign .block.selected .mini-btn{
+  display:grid!important;
+  place-items:center;
+  width:34px!important;
+  min-width:34px!important;
+  height:34px!important;
+  border:1px solid var(--line)!important;
+  border-radius:9px!important;
+  background:var(--panel2)!important;
+  color:var(--text)!important;
+}
+
+html:root.miniapp-redesign .media-placeholder{
+  gap:6px!important;
+  padding:10px!important;
+  border:1px solid var(--line)!important;
+  border-radius:11px!important;
+  background:var(--panel)!important;
+  box-shadow:none!important;
+}
+
+html:root.miniapp-redesign .media-placeholder input{
+  min-height:40px!important;
+  padding:8px 10px!important;
+  border-color:var(--line)!important;
+  border-radius:9px!important;
+  background:var(--bg)!important;
+}
+
+html:root.miniapp-redesign .starter-card{
+  margin:10px 0!important;
+  padding:16px 12px!important;
+  border:1px solid var(--line)!important;
+  border-radius:13px!important;
+  background:var(--panel)!important;
+  box-shadow:none!important;
+}
+
+html:root.miniapp-redesign .starter-card p{
+  margin:6px auto 12px!important;
+}
+
+html:root.miniapp-redesign .bottom-actions{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:6px!important;
+  left:calc(12px + var(--miniapp-left-inset))!important;
+  right:calc(12px + var(--miniapp-right-inset))!important;
+  bottom:calc(8px + var(--miniapp-bottom-inset))!important;
+  width:auto!important;
+  max-width:420px!important;
+  min-height:62px!important;
+  height:auto!important;
+  margin:0 auto!important;
+  padding:6px 12px!important;
+  border:1px solid rgba(255,255,255,.16)!important;
+  border-radius:999px!important;
+  background:color-mix(in srgb,var(--panel) 76%,transparent)!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.13)!important;
+  backdrop-filter:blur(16px) saturate(145%)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(145%)!important;
+  transform:none!important;
+  direction:inherit!important;
+  pointer-events:auto!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab{
+  display:flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:6px!important;
+  width:auto!important;
+  min-width:68px!important;
+  height:46px!important;
+  min-height:46px!important;
+  padding:0 9px!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  border-radius:999px!important;
+  background:rgba(255,255,255,.045)!important;
+  color:var(--text)!important;
+  box-shadow:none!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab-send{
+  position:absolute!important;
+  left:50%!important;
+  top:-22px!important;
+  z-index:2;
+  min-width:122px!important;
+  height:46px!important;
+  min-height:46px!important;
+  margin:0!important;
+  border-radius:999px!important;
+  border-color:var(--accent)!important;
+  background:var(--accent)!important;
+  color:var(--accentText)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 8px 18px rgba(0,0,0,.24)!important;
+  transform:translateX(-50%)!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab-send svg{
+  width:19px;
+  height:19px;
+  flex:0 0 19px;
+}
+
+html:root.miniapp-redesign .bottom-action-label{
+  display:inline-block!important;
+  max-width:100%;
+  overflow:hidden;
+  font-size:11px!important;
+  font-weight:700;
+  line-height:1.2;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+html:root.miniapp-redesign .bottom-actions>.alignment-tool{
+  min-width:70px!important;
+  margin:0!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.send-issues-btn{
+  position:absolute!important;
+  left:50%!important;
+  top:-58px!important;
+  z-index:3;
+  width:max-content!important;
+  max-width:calc(100vw - 32px)!important;
+  min-height:34px!important;
+  margin:0!important;
+  padding:5px 12px!important;
+  border:1px solid color-mix(in srgb,var(--danger) 38%,var(--line))!important;
+  border-radius:999px!important;
+  background:color-mix(in srgb,var(--danger) 8%,var(--panel))!important;
+  color:var(--text)!important;
+  box-shadow:none!important;
+  backdrop-filter:blur(12px) saturate(135%)!important;
+  -webkit-backdrop-filter:blur(12px) saturate(135%)!important;
+  font-size:10px!important;
+  line-height:1.2!important;
+  white-space:nowrap!important;
+  transform:translateX(-50%)!important;
+}
+
+html:root.miniapp-redesign .editor-screen{
+  padding-bottom:calc(104px + var(--miniapp-bottom-inset))!important;
+}
+
+html:root.miniapp-redesign.editor-input-focused .bottom-actions{
+  display:none!important;
+}
+
+html:root.miniapp-redesign.editor-input-focused .editor-screen{
+  padding-bottom:calc(12px + var(--miniapp-bottom-inset))!important;
+}
+
+@media(max-width:360px){
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar{
+    gap:2px!important;
+    padding-inline:4px!important;
+  }
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button,
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn{
+    flex-basis:40px!important;
+    width:40px!important;
+    min-width:40px!important;
+    max-width:40px!important;
+    min-height:44px!important;
+    height:46px!important;
+  }
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn{
+    flex-basis:56px!important;
+    width:56px!important;
+    min-width:56px!important;
+    max-width:56px!important;
+  }
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar #emojiBtn{
+    flex-basis:40px!important;
+    width:40px!important;
+    min-width:40px!important;
+    max-width:40px!important;
+  }
+  html:root.miniapp-redesign .toolbar-label{
+    font-size:8.5px!important;
+  }
+  html:root.miniapp-redesign .bottom-actions{
+    gap:4px!important;
+    padding-inline:7px!important;
+  }
+  html:root.miniapp-redesign .bottom-actions>.fab{
+    min-width:60px!important;
+    padding-inline:6px!important;
+  }
+  html:root.miniapp-redesign .bottom-actions>.fab-send{
+    min-width:112px!important;
+  }
+}
+
+/* Final mobile simplification: remove accumulated glass/shadow variants,
+   keep every action in a stable dock, and make the send action fully tappable. */
+html:root.miniapp-redesign .editor-head{
+  background:var(--bg)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+html:root.miniapp-redesign .editor-topbar{
+  min-height:52px!important;
+  margin:0 6px 4px!important;
+  border-color:var(--line)!important;
+  border-radius:12px!important;
+  background:var(--panel)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar{
+  width:calc(100% - 12px)!important;
+  max-width:calc(100% - 12px)!important;
+  min-height:50px!important;
+  margin:0 auto 4px!important;
+  padding:3px!important;
+  gap:3px!important;
+  border:1px solid var(--line)!important;
+  border-radius:12px!important;
+  background:var(--panel)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  justify-content:flex-start!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button,
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn,
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar #emojiBtn{
+  height:44px!important;
+  min-height:44px!important;
+  border-radius:9px!important;
+  border-color:transparent!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn{
+  flex-basis:58px!important;
+  width:58px!important;
+  min-width:58px!important;
+  max-width:58px!important;
+}
+
+html:root.miniapp-redesign .toolbar-label{
+  font-size:9px!important;
+  line-height:1.05!important;
+}
+
+html:root.miniapp-redesign .block.selected{
+  border-color:color-mix(in srgb,var(--accent) 36%,var(--line))!important;
+  background:color-mix(in srgb,var(--panel) 92%,var(--bg))!important;
+  box-shadow:none!important;
+}
+
+html:root.miniapp-redesign .anchor-settings-card,
+html:root.miniapp-redesign .details-box,
+html:root.miniapp-redesign .media-placeholder,
+html:root.miniapp-redesign .starter-card{
+  border:1px solid var(--line)!important;
+  border-radius:12px!important;
+  background:var(--panel)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+html:root.miniapp-redesign .editor-drag-handle,
+html:root.miniapp-redesign .mini-btn,
+html:root.miniapp-redesign .multi-select-check{
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+html:root.miniapp-redesign .bottom-actions{
+  left:calc(10px + var(--miniapp-left-inset))!important;
+  right:calc(10px + var(--miniapp-right-inset))!important;
+  bottom:calc(8px + var(--miniapp-bottom-inset))!important;
+  width:auto!important;
+  max-width:520px!important;
+  min-height:58px!important;
+  height:58px!important;
+  margin:0 auto!important;
+  padding:6px!important;
+  border:1px solid var(--line)!important;
+  border-radius:14px!important;
+  background:var(--panel)!important;
+  box-shadow:0 8px 22px rgba(0,0,0,.22)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  direction:ltr!important;
+  transform:none!important;
+  pointer-events:auto!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab{
+  position:static!important;
+  width:46px!important;
+  min-width:46px!important;
+  height:46px!important;
+  min-height:46px!important;
+  margin:0!important;
+  padding:0!important;
+  border:1px solid var(--line)!important;
+  border-radius:12px!important;
+  background:var(--panel2)!important;
+  color:var(--text)!important;
+  box-shadow:none!important;
+  transform:none!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>#deleteSelectedBtn{
+  order:1;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab-send{
+  order:2;
+  flex:1 1 150px!important;
+  width:auto!important;
+  max-width:220px!important;
+  min-width:112px!important;
+  height:46px!important;
+  border:0!important;
+  border-radius:12px!important;
+  background:var(--accent)!important;
+  color:var(--accentText)!important;
+  box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 32%,transparent)!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>#alignmentToolBtn{
+  order:3;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab-send svg{
+  width:20px!important;
+  height:20px!important;
+  flex-basis:20px!important;
+  transform:none!important;
+}
+
+html:root.miniapp-redesign .bottom-action-label{
+  display:inline-block!important;
+  font-size:12px!important;
+  line-height:1!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.send-issues-btn{
+  position:absolute!important;
+  left:50%!important;
+  top:-38px!important;
+  z-index:3;
+  order:4;
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  width:max-content!important;
+  min-width:min(220px,calc(100vw - 32px))!important;
+  max-width:calc(100vw - 32px)!important;
+  min-height:32px!important;
+  height:32px!important;
+  margin:0!important;
+  overflow:hidden;
+  padding:5px 12px!important;
+  border:1px solid color-mix(in srgb,var(--danger) 45%,var(--line))!important;
+  border-radius:10px!important;
+  background:var(--panel)!important;
+  color:var(--danger)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  font-size:12px!important;
+  font-weight:750!important;
+  line-height:1.2!important;
+  text-align:center;
+  text-overflow:ellipsis;
+  white-space:nowrap!important;
+  transform:translateX(-50%)!important;
+}
+
+/* Restore readable labels on every bottom action. Icon-only side controls
+   are smaller targets and ambiguous, especially for direction and discard. */
+html:root.miniapp-redesign .bottom-actions{
+  display:grid!important;
+  grid-template-columns:64px minmax(116px,1fr) 64px!important;
+  align-items:center!important;
+  justify-content:stretch!important;
+  gap:6px!important;
+  direction:inherit!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab{
+  width:64px!important;
+  min-width:64px!important;
+  height:48px!important;
+  min-height:48px!important;
+  flex-direction:column!important;
+  gap:2px!important;
+  padding:3px 2px!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>#deleteSelectedBtn{
+  grid-column:1;
+  order:unset!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab-send{
+  grid-column:2;
+  order:unset!important;
+  width:100%!important;
+  min-width:116px!important;
+  max-width:none!important;
+  height:48px!important;
+  flex-direction:row!important;
+  gap:7px!important;
+  padding:0 12px!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>#alignmentToolBtn{
+  grid-column:3;
+  order:unset!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab:not(.fab-send) .bottom-action-label{
+  display:block!important;
+  width:100%!important;
+  max-width:62px!important;
+  overflow:hidden!important;
+  font-size:9.5px!important;
+  font-weight:750!important;
+  line-height:1.05!important;
+  text-align:center;
+  text-overflow:ellipsis;
+  white-space:nowrap!important;
+  opacity:1!important;
+  color:var(--text)!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab-send .bottom-action-label{
+  display:inline-block!important;
+  max-width:70%;
+  overflow:hidden;
+  font-size:13px!important;
+  line-height:1.15!important;
+  text-overflow:ellipsis;
+  white-space:nowrap!important;
+  opacity:1!important;
+  color:inherit!important;
+}
+
+html:root.miniapp-redesign .editor-screen{
+  padding-bottom:calc(86px + var(--miniapp-bottom-inset))!important;
+}
+
+/* Readability fallback for different phones, fonts, locales and text zoom. */
+html:root.miniapp-redesign{
+  --editor-readable-text:16px;
+  --editor-control-text:11px;
+}
+
+html:root.miniapp-redesign body,
+html:root.miniapp-redesign button,
+html:root.miniapp-redesign input,
+html:root.miniapp-redesign textarea{
+  text-rendering:optimizeLegibility;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+
+html:root.miniapp-redesign .page-identity input{
+  color:var(--text)!important;
+  font-size:clamp(17px,4.8vw,20px)!important;
+  font-weight:760!important;
+  line-height:1.25!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .save-state-row .save-state{
+  color:var(--muted)!important;
+  font-size:clamp(11px,3vw,12px)!important;
+  line-height:1.35!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar{
+  min-height:58px!important;
+  height:auto!important;
+  gap:4px!important;
+  border-radius:12px!important;
+  direction:inherit!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button,
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn,
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar #emojiBtn{
+  min-height:50px!important;
+  height:50px!important;
+  color:var(--text)!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .toolbar-label{
+  max-width:100%;
+  min-height:12px;
+  overflow:hidden;
+  color:var(--text)!important;
+  font-size:clamp(10px,2.8vw,11px)!important;
+  font-weight:700!important;
+  line-height:1.15!important;
+  text-align:center;
+  text-overflow:ellipsis;
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble svg,
+html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble .glyph{
+  width:18px!important;
+  height:18px!important;
+  min-height:18px!important;
+  color:var(--text)!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .slash-wrap textarea,
+html:root.miniapp-redesign .block-editor,
+html:root.miniapp-redesign .inline-input,
+html:root.miniapp-redesign .details-summary,
+html:root.miniapp-redesign .anchor-settings-copy strong,
+html:root.miniapp-redesign .sheet-header strong,
+html:root.miniapp-redesign .sheet-item-main strong{
+  color:var(--text)!important;
+  opacity:1!important;
+  text-shadow:none!important;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  hyphens:auto;
+  -webkit-hyphens:auto;
+}
+
+html:root.miniapp-redesign .slash-wrap textarea{
+  font-size:clamp(16px,4.5vw,18px)!important;
+  line-height:1.55!important;
+}
+
+html:root.miniapp-redesign .slash-wrap textarea::placeholder,
+html:root.miniapp-redesign .page-identity small,
+html:root.miniapp-redesign .anchor-settings-copy small,
+html:root.miniapp-redesign .sheet-header small,
+html:root.miniapp-redesign .sheet-item-main small{
+  color:var(--muted)!important;
+  opacity:1!important;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  line-height:1.45;
+}
+
+html:root.miniapp-redesign .bottom-actions{
+  min-height:62px!important;
+  height:62px!important;
+  padding:7px 8px!important;
+  border-radius:14px!important;
+  direction:inherit!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab{
+  height:48px!important;
+  min-height:48px!important;
+  width:48px!important;
+  min-width:48px!important;
+  gap:4px!important;
+  color:var(--text)!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab-send{
+  height:48px!important;
+  min-height:48px!important;
+  min-width:116px!important;
+  flex:1 1 150px!important;
+  color:var(--accentText)!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .bottom-action-label{
+  color:inherit!important;
+  font-size:clamp(11px,3vw,13px)!important;
+  font-weight:750!important;
+  line-height:1.15!important;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  opacity:1!important;
+}
+
+@media(max-width:360px){
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar{
+    width:calc(100% - 8px)!important;
+    max-width:calc(100% - 8px)!important;
+  }
+
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button,
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn,
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar #emojiBtn{
+    flex-basis:40px!important;
+    width:40px!important;
+    min-width:40px!important;
+    max-width:40px!important;
+  }
+
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn{
+    flex-basis:56px!important;
+    width:56px!important;
+    min-width:56px!important;
+    max-width:56px!important;
+  }
+
+  html:root.miniapp-redesign .toolbar-label{
+    font-size:9.5px!important;
+  }
+
+  html:root.miniapp-redesign .bottom-actions{
+    left:6px!important;
+    right:6px!important;
+  }
+
+  html:root.miniapp-redesign .bottom-actions>.fab-send{
+    min-width:108px!important;
+  }
+}
+
+@media(max-width:320px){
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar .toolbar-bubble button,
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar #emojiBtn{
+    flex-basis:38px!important;
+    width:38px!important;
+    min-width:38px!important;
+    max-width:38px!important;
+  }
+
+  html:root.miniapp-redesign .composer-toolbar.floating-toolbar #allBlocksBtn{
+    flex-basis:52px!important;
+    width:52px!important;
+    min-width:52px!important;
+    max-width:52px!important;
+  }
+
+  html:root.miniapp-redesign .toolbar-label{
+    font-size:9px!important;
+  }
+}
+
+/* Last-resort bottom dock contract.
+   Three real buttons must always be visible: cancel, send, direction.
+   Send stays in normal flex flow; no absolute/translated send button. */
+html:root.miniapp-redesign .bottom-actions{
+  display:flex!important;
+  grid-template-columns:none!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:6px!important;
+  left:calc(8px + var(--miniapp-left-inset))!important;
+  right:calc(8px + var(--miniapp-right-inset))!important;
+  bottom:calc(8px + var(--miniapp-bottom-inset))!important;
+  width:auto!important;
+  max-width:520px!important;
+  min-height:64px!important;
+  height:64px!important;
+  margin:0 auto!important;
+  padding:7px 8px!important;
+  border:1px solid var(--line)!important;
+  border-radius:14px!important;
+  background:var(--panel)!important;
+  box-shadow:0 8px 22px rgba(0,0,0,.22)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  direction:inherit!important;
+  transform:none!important;
+  pointer-events:auto!important;
+  overflow:visible!important;
+}
+
+/* Publish-validation button is a separate, tappable status strip.
+   It must never inherit the dock's flex order or the send issue outline.
+   Text stays visible and wrapping is allowed at every locale/zoom level. */
+html:root.miniapp-redesign .bottom-actions>.send-issues-btn{
+  position:absolute!important;
+  left:50%!important;
+  right:auto!important;
+  top:-42px!important;
+  z-index:500!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:max-content!important;
+  min-width:min(260px,calc(100vw - 24px))!important;
+  max-width:calc(100vw - 24px)!important;
+  min-height:36px!important;
+  height:auto!important;
+  margin:0!important;
+  padding:7px 12px!important;
+  overflow:visible!important;
+  border:1px solid color-mix(in srgb,var(--danger) 58%,var(--line))!important;
+  border-radius:11px!important;
+  background:var(--panel)!important;
+  color:var(--text)!important;
+  box-shadow:0 8px 18px rgba(0,0,0,.24)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  font-size:12px!important;
+  font-weight:750!important;
+  line-height:1.25!important;
+  text-align:center!important;
+  text-overflow:clip!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+  transform:translateX(-50%)!important;
+  pointer-events:auto!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab{
+  position:static!important;
+  display:flex!important;
+  flex:0 0 58px!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:2px!important;
+  width:58px!important;
+  min-width:58px!important;
+  max-width:58px!important;
+  height:48px!important;
+  min-height:48px!important;
+  margin:0!important;
+  padding:3px 2px!important;
+  border:1px solid var(--line)!important;
+  border-radius:12px!important;
+  background:var(--panel2)!important;
+  color:var(--text)!important;
+  box-shadow:none!important;
+  transform:none!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>#deleteSelectedBtn{
+  order:1!important;
+  grid-column:auto!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>#alignmentToolBtn{
+  order:3!important;
+  grid-column:auto!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab-send{
+  position:static!important;
+  order:2!important;
+  display:flex!important;
+  flex:1 1 160px!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:center!important;
+  grid-column:auto!important;
+  gap:7px!important;
+  width:auto!important;
+  min-width:116px!important;
+  max-width:none!important;
+  height:48px!important;
+  min-height:48px!important;
+  margin:0!important;
+  padding:0 12px!important;
+  border:0!important;
+  border-radius:12px!important;
+  background:var(--accent)!important;
+  color:var(--accentText)!important;
+  box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 32%,transparent)!important;
+  transform:none!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab:not(.fab-send) .bottom-action-label{
+  display:block!important;
+  width:54px!important;
+  max-width:54px!important;
+  overflow:hidden!important;
+  color:var(--text)!important;
+  font-size:9px!important;
+  font-weight:750!important;
+  line-height:1.05!important;
+  text-align:center!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+
+html:root.miniapp-redesign .bottom-actions>.fab-send .bottom-action-label{
+  display:inline-block!important;
+  max-width:70%!important;
+  color:var(--accentText)!important;
+  font-size:13px!important;
+  font-weight:750!important;
+  line-height:1.15!important;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  visibility:visible!important;
+  opacity:1!important;
+}
+
+@media(max-width:320px){
+  html:root.miniapp-redesign .bottom-actions{
+    left:5px!important;
+    right:5px!important;
+    gap:4px!important;
+  }
+  html:root.miniapp-redesign .bottom-actions>.fab{
+    flex-basis:52px!important;
+    width:52px!important;
+    min-width:52px!important;
+    max-width:52px!important;
+  }
+  html:root.miniapp-redesign .bottom-actions>.fab-send{
+    min-width:108px!important;
   }
 }

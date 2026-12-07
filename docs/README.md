@@ -18,6 +18,8 @@
 | Change history | [log.md](../md_files/log.md) |
 | Test layout | [tests/README.md](../tests/README.md) |
 | Channel-post edit/import | [channel-post edit/import](../md_files/docs/channel-post-edit-import-plan.md) |
+| Developer panel | [developer-panel.md](../md_files/docs/developer-panel.md) |
+| Beta feature access and auto-completion signature | [auto-completion.md](../md_files/docs/auto-completion.md) |
 | Billing source and contract | [richDonate](https://github.com/ihhaiq/richDonate), [B2B contract](https://github.com/ihhaiq/richDonate/blob/main/docs/editor-b2b-contract.md); coordinated changes and current status are tracked in [subscription-rollout.md](../md_files/docs/subscription-rollout.md) |
 
 ## Separate plans

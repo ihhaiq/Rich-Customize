@@ -31,8 +31,7 @@ let current = null;
 let selectedBlockId = null;
 let insertIndex = null;
 let dirty = false;
-let redesignPreview = false;
-const REDESIGN_PREVIEW_START_PARAM = "miniapp_redesign_v1";
+let redesignEnabled = false;
 let saveChain = Promise.resolve();
 let history = [];
 let future = [];
@@ -632,9 +631,9 @@ function updateSaveState(text,{saving=false,saved=false}={}){
   saveState.textContent=text;
   saveState.classList.toggle("is-saving",Boolean(saving));
   saveState.classList.remove("is-saved");
-  savePageBtn.classList.toggle("hidden",!dirty&&!redesignPreview);
+  savePageBtn.classList.toggle("hidden",!dirty&&!redesignEnabled);
   $("editorView")?.classList.toggle("has-unsaved-changes",dirty);
-  savePageBtn.disabled=Boolean(saving||(!dirty&&redesignPreview));
+  savePageBtn.disabled=Boolean(saving||(!dirty&&redesignEnabled));
   savePageBtn.setAttribute("aria-label",saving?mt("save.saving"):mt("common.save"));
   if(saved&&editorMotionAllowed()){
     void saveState.offsetWidth;
@@ -763,9 +762,6 @@ function applyText(block,value){
 }
 function blockText(block){const d=block.data||{};return d.text??d.quote_text??""}
 
-function shouldEnableMiniAppRedesign(startParam,isTrustedDeveloper){
-  return startParam===REDESIGN_PREVIEW_START_PARAM&&isTrustedDeveloper===true;
-}
 function uniqueMiniAppAnchorName(blocks,excludeId=null){
   const used=new Set((Array.isArray(blocks)?blocks:[])
     .filter(block=>block?.type==="anchor"&&String(block.id)!==String(excludeId))
@@ -786,9 +782,9 @@ function miniAppAnchorData(displayName,targetBlockId,blocks=[],excludeId=null){
   if(!label||!target)return null;
   const existing=Array.isArray(blocks)?blocks.find(block=>String(block?.id)===String(excludeId)&&block?.type==="anchor"):null;
   let name=String(existing?.data?.text||existing?.data?.name||"").trim();
-  const duplicate=name&&Array.isArray(blocks)&&blocks.some(block=>
+  const duplicate=Boolean(name&&Array.isArray(blocks)&&blocks.some(block=>
     block?.type==="anchor"&&String(block.id)!==String(excludeId)
-    &&String(block.data?.text||block.data?.name||"").trim()===name);
+    &&String(block.data?.text||block.data?.name||"").trim()===name));
   if(!name||duplicate)name=uniqueMiniAppAnchorName(blocks,excludeId);
   return {
     text:name,
@@ -828,7 +824,7 @@ function hasMiniAppAnchorDeleteConflict(blockIds,blocks){
     &&!deleting.has(String(block.id)));
 }
 function blockAnchorTargetDeletion(blockIds){
-  if(!redesignPreview||!hasMiniAppAnchorDeleteConflict(blockIds,current?.blocks))return false;
+  if(!redesignEnabled||!hasMiniAppAnchorDeleteConflict(blockIds,current?.blocks))return false;
   toast(mt("anchor.target_in_use"),4300,true);
   return true;
 }
@@ -865,7 +861,7 @@ function renderAnchorSettingsBlock(block){
   return card;
 }
 function openAnchorSettings(anchor=null){
-  if(!redesignPreview||!current||!canEditCurrent())return;
+  if(!redesignEnabled||!current||!canEditCurrent())return;
   const page=current;
   const targets=page.blocks.filter(block=>block?.type!=="anchor");
   if(!targets.length){toast(mt("anchor.no_targets"),3500,true);return}
@@ -880,8 +876,10 @@ function openAnchorSettings(anchor=null){
   form.setAttribute("role","dialog");
   form.setAttribute("aria-modal","true");
   const fieldId=`anchorSettings_${uid()}`;
+  form.setAttribute("aria-labelledby",`${fieldId}_title`);
   const title=document.createElement("strong");
   title.className="inline-link-dialog-title";
+  title.id=`${fieldId}_title`;
   title.textContent=mt("anchor.settings");
 
   const labelField=document.createElement("div");
@@ -908,6 +906,11 @@ function openAnchorSettings(anchor=null){
   targetSelect.id=`${fieldId}_target`;
   targetSelect.className="inline-link-dialog-input";
   targetSelect.required=true;
+  const targetPlaceholder=document.createElement("option");
+  targetPlaceholder.value="";
+  targetPlaceholder.disabled=true;
+  targetPlaceholder.textContent=mt("anchor.choose_target");
+  targetSelect.appendChild(targetPlaceholder);
   targets.forEach((target,index)=>{
     const option=document.createElement("option");
     option.value=String(target.id);
@@ -931,7 +934,9 @@ function openAnchorSettings(anchor=null){
   form.append(title,labelField,targetField,actions);
   backdrop.appendChild(form);
   document.body.appendChild(backdrop);
-  const close=()=>backdrop.remove();
+  const onEscape=event=>{if(event.key==="Escape")close()};
+  const close=()=>{backdrop.remove();document.removeEventListener("keydown",onEscape)};
+  document.addEventListener("keydown",onEscape);
   cancel.addEventListener("click",close);
   backdrop.addEventListener("click",event=>{if(event.target===backdrop)close()});
   form.addEventListener("submit",event=>{
@@ -959,7 +964,7 @@ function openAnchorSettings(anchor=null){
 
 function addBlock(type,at=insertIndex,initialText=""){
   if(!current||!canEditCurrent())return;
-  if(type==="anchor"&&redesignPreview){openAnchorSettings();return}
+  if(type==="anchor"&&redesignEnabled){openAnchorSettings();return}
   const block=defaultBlock(type);if(initialText&&["paragraph","heading","footer","preformatted","blockquote","pullquote","mathematical_expression"].includes(type))applyText(block,initialText);
   const index=Number.isInteger(at)?Math.max(0,Math.min(at,current.blocks.length)):current.blocks.length;
   current.blocks.splice(index,0,block);normalizePositions();selectedBlockId=block.id;insertIndex=index+1;slashInput.value="";hideMenus();renderBlocks();animateBlockEntry(block.id);markDirty();pushHistory();
@@ -1201,7 +1206,7 @@ function mediaEditor(block){
 }
 
 function renderBlocks(){
-  if(redesignPreview&&Array.isArray(current?.blocks))alignMiniAppAnchorTargets(current.blocks);
+  if(redesignEnabled&&Array.isArray(current?.blocks))alignMiniAppAnchorTargets(current.blocks);
   // Never let late-loaded modules overwrite the global render function.
   // They register a renderer instead, keeping all call sites deterministic.
   const richRenderer=window.RichLiveRenderer?.render;
@@ -1216,7 +1221,7 @@ function renderBlocks(){
   (current?.blocks||[]).forEach((block,index)=>{
     const article=document.createElement("article");article.className=`block${selectedBlockId===block.id?" selected":""}`;article.dataset.id=block.id;
     const row=document.createElement("div");row.className="block-row";const main=document.createElement("div");main.className="block-main";let editor;
-    if(block.type==="anchor"&&redesignPreview)editor=renderAnchorSettingsBlock(block);
+    if(block.type==="anchor"&&redesignEnabled)editor=renderAnchorSettingsBlock(block);
     else if(["paragraph","text","heading","footer","preformatted","blockquote","pullquote","anchor","mathematical_expression"].includes(block.type))editor=textEditor(block);
     else if(block.type==="details")editor=detailsEditor(block);
     else if(block.type==="expandable_blockquote")editor=expandableBlockquoteEditor(block);
@@ -1289,7 +1294,7 @@ function openBlockMenu(block){
     blockActions.appendChild(menuButton("stripe",block.data.is_striped?mt("table.unstriped"):mt("table.striped"),"",()=>{block.data.is_striped=block.data.is_striped?null:true;rebuildTableHtml(block);renderBlocks();markDirty();hideMenus()}));
     blockActions.appendChild(menuButton("compact",block.data.is_compact?mt("table.uncompact"):mt("table.compact"),"",()=>{block.data.is_compact=block.data.is_compact?null:true;rebuildTableHtml(block);renderBlocks();markDirty();hideMenus()}));blockActions.appendChild(separator());
   }
-  if(block.type==="anchor"&&redesignPreview){
+  if(block.type==="anchor"&&redesignEnabled){
     const target=current.blocks.find(item=>item?.type!=="anchor"&&String(item.id)===String(block.data?.target_block_id||""));
     blockActions.appendChild(menuButton("link",mt("anchor.settings"),target?`${mt("anchor.target_label")}: ${info(target.type).label}`:mt("anchor.target_missing"),()=>{hideMenus();openAnchorSettings(block)}));
     blockActions.appendChild(separator());
@@ -1558,6 +1563,12 @@ function updatePublishValidity(){
     :mt("editor.send"));
   sendIssuesBtn.classList.toggle("hidden",!blocked);
   sendIssuesBtn.textContent=blocked?mt("send.issues_button",{count:publishIssues.length}):"";
+  sendIssuesBtn.setAttribute?.("aria-label",blocked
+    ?mt("send.issues_button",{count:publishIssues.length})
+    :"");
+  sendIssuesBtn.title=blocked
+    ?publishIssues.map(issue=>issueLabel(issue)+": "+mt("send.problem."+issue.code)).join("\n")
+    :"";
   send.title=blocked?publishIssues.map(issue=>issueLabel(issue)+": "+mt("send.problem."+issue.code)).join("\n"):mt("editor.send");
   const grouped=new Map();
   publishIssues.forEach(issue=>{
@@ -1675,8 +1686,6 @@ $("startWritingBtn").onclick=()=>addBlock("paragraph");
 $("startPhotoBtn").onclick=()=>addBlock("photo");
 $("allBlocksBtn").onclick=()=>openBlockCatalog("");
 $("boldToolBtn").onclick=()=>window.RichInlineTextTools?.applyFormat?.("bold");
-$("listToolBtn").onclick=()=>addBlock("list");
-$("tableToolBtn").onclick=()=>addBlock("table");
 function linkChoiceMenuPosition(anchor,bounds,width,height,margin=8,gap=6){
   const maxWidth=Math.max(0,bounds.right-bounds.left-margin*2);
   const menuWidth=Math.min(width,maxWidth);
@@ -1749,8 +1758,6 @@ $("linkToolBtn").onclick=()=>{
     document.addEventListener("pointerdown",close,{once:true});
   },0);
 };
-$("photoToolBtn").onclick=()=>addBlock("photo");
-$("pagesToolBtn").onclick=()=>loadPages();
 $("alignmentToolBtn").onclick=()=>{
   editorContentDirection=editorContentDirection==="ltr"?"rtl":"ltr";
   document.querySelectorAll(".canvas,.block,.slash-wrap").forEach(el=>{el.dir=editorContentDirection});
@@ -1775,6 +1782,14 @@ slashInput.addEventListener("keydown",event=>{
 
 document.addEventListener("click",event=>{if(!slashMenu.contains(event.target)&&event.target!==slashInput&&!event.target.closest(".composer-toolbar"))slashMenu.classList.add("hidden");if(!blockMenu.contains(event.target)&&!event.target.closest(".mini-btn")&&event.target!==$("moreBtn"))blockMenu.classList.add("hidden")});
 
+function syncEditorFocusState(){
+  const active=document.activeElement;
+  const editing=Boolean(active?.closest?.("#editorView")&&active.matches?.("input,textarea,select,[contenteditable='true']"));
+  document.documentElement.classList.toggle("editor-input-focused",editing);
+}
+document.addEventListener("focusin",syncEditorFocusState,true);
+document.addEventListener("focusout",()=>requestAnimationFrame(syncEditorFocusState),true);
+
 async function boot(){
   waitOverlay?.setMessage("انتظر شوية…","جاري تجهيز المحرر");
   if(!tg?.initData){
@@ -1788,13 +1803,13 @@ async function boot(){
     const meData=await api("/miniapp/api/me");
     currentUserId=Number(meData?.user?.id||0);
     const trustedDeveloper=meData?.is_developer===true;
-    redesignPreview=shouldEnableMiniAppRedesign(tg?.initDataUnsafe?.start_param,trustedDeveloper);
-    document.documentElement.classList.toggle("miniapp-redesign-preview",redesignPreview);
+    redesignEnabled=true;
+    document.documentElement.classList.toggle("miniapp-redesign",redesignEnabled);
     activeTableColumnLimit=Math.min(TABLE_MAX_COLUMNS,Math.max(1,Number(meData?.limits?.table_columns)||8));
     window.RichMiniAppAccess={
       userId:currentUserId,
       isDeveloper:trustedDeveloper,
-      redesignPreview,
+      redesignEnabled,
       plan:typeof meData?.plan==="string"?meData.plan:null,
       limits:meData?.limits&&typeof meData.limits==="object"?{
         text:meData.limits.text??null,
@@ -1810,12 +1825,6 @@ async function boot(){
       customEmojiPacks:Array.isArray(meData?.custom_emoji_packs)?meData.custom_emoji_packs.map(name=>String(name||"")).filter(Boolean):[],
       customEmojiPackCount:Math.max(0,Number(meData?.custom_emoji_pack_count||0)),
     };
-    if(redesignPreview){
-      const badge=document.createElement("div");
-      badge.className="miniapp-redesign-badge";
-      badge.textContent=mt("preview.developer_badge");
-      document.querySelector(".editor-head")?.prepend(badge);
-    }
     updateSaveState(saveState.textContent);
     window.dispatchEvent(new CustomEvent("rich-miniapp-access",{detail:window.RichMiniAppAccess}));
   }catch(error){
