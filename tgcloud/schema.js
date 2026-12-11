@@ -578,6 +578,8 @@ export const autoCompletionConfigs = table('auto_completion_configs', {
   ownerId: integer('owner_id').notNull(),
   sourcePageId: text('source_page_id'),
   blocks: json('blocks').notNull().default([]),
+  groups: json('groups').notNull().default([]),
+  pendingInput: json('pending_input'),
   enabled: integer('enabled').notNull().default(0),
   updatedAt: integer('updated_at').notNull(),
 }, (t) => ({
@@ -593,4 +595,19 @@ export const autoCompletionPostEvents = table('auto_completion_post_events', {
   updatedAt: integer('updated_at').notNull(),
 }, (t) => ({
   expiresIdx: index('idx_auto_completion_post_events_expires').on(t.expiresAt),
+}));
+
+export const autoCompletionReactions = table('auto_completion_reactions', {
+  key: text('key').primaryKey(),
+  chatId: integer('chat_id').notNull(),
+  messageId: integer('message_id').notNull(),
+  userId: integer('user_id').notNull(),
+  groupId: text('group_id').notNull(),
+  reactionIndex: integer('reaction_index').notNull(),
+  active: integer('active').notNull().default(0),
+  expiresAt: integer('expires_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => ({
+  postIdx: index('idx_auto_completion_reactions_post').on(t.chatId, t.messageId, t.groupId, t.reactionIndex, t.active),
+  expiresIdx: index('idx_auto_completion_reactions_expires').on(t.expiresAt),
 }));

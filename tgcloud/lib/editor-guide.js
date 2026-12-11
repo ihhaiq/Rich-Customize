@@ -1,32 +1,38 @@
 import { isRtlLocale, resolveLanguage, t, tr } from 'lib/i18n';
 
-function guideCopy(languageCode) {
+function guideCopy(languageCode, options = {}) {
   const locale = resolveLanguage(languageCode);
+  const sections = [
+    [tr(locale, '• Link button:'), [tr(locale, '{Button name - T.ME/IHHAI #b}')]],
+    [tr(locale, '• User or channel button:'), [tr(locale, '{Profile - USER #p}')]],
+    [tr(locale, '• Saved page button:'), [tr(locale, '{Next page - CBD:code #color}')]],
+    [tr(locale, '• Alert button:'), [tr(locale, '{Alert - alert: Alert text #color}')]],
+    [t(locale, 'ux.buttons.type.callback'), [tr(locale, '{Action - callback_data: action:1 #r}')]],
+    [tr(locale, '• Copy button:'), [tr(locale, '{Copy - copy: text to copy #g}')]],
+    [t(locale, 'ux.buttons.type.web_app'), ['{Open app - web_app: https://example.com #b}']],
+    [tr(locale, '• Inline search buttons:'), [
+      tr(locale, '{Search - switch_inline_query: search words}'),
+      tr(locale, '{Search here - switch_inline_query_current_chat: search words}'),
+    ]],
+    [tr(locale, '• Disabled button:'), [tr(locale, '{Disabled - disabled #r}')]],
+    [tr(locale, '• Multiple buttons side by side:'), [
+      tr(locale, '{Website - T.ME/IHHAI #b} {Copy - copy: text #g}'),
+    ]],
+  ];
+  if (options.excludeUser) sections.splice(1, 1);
   return {
     locale,
     summary: tr(locale, '📘 Inline button guide — tap to open'),
     syntax: tr(locale, 'Syntax: {button name - function: content #color}'),
     colors: tr(locale, 'Colors: #r red, #b or #p blue, #g green. RED, BLUE, GREEN and Arabic color names are also accepted.'),
-    userNote: locale === 'ar'
-      ? 'زر USER يفتح منتقي الحسابات؛ اختَر حسابًا لديه @username عام.'
-      : tr(locale, 'USER opens Telegram’s account picker; select an account with a public @username.'),
-    sections: [
-      [tr(locale, '• Link button:'), [tr(locale, '{Button name - T.ME/IHHAI #b}')]],
-      [tr(locale, '• User or channel button:'), [tr(locale, '{Profile - USER #p}')]],
-      [tr(locale, '• Saved page button:'), [tr(locale, '{Next page - CBD:code #color}')]],
-      [tr(locale, '• Alert button:'), [tr(locale, '{Alert - alert: Alert text #color}')]],
-      [t(locale, 'ux.buttons.type.callback'), [tr(locale, '{Action - callback_data: action:1 #r}')]],
-      [tr(locale, '• Copy button:'), [tr(locale, '{Copy - copy: text to copy #g}')]],
-      [t(locale, 'ux.buttons.type.web_app'), ['{Open app - web_app: https://example.com #b}']],
-      [tr(locale, '• Inline search buttons:'), [
-        tr(locale, '{Search - switch_inline_query: search words}'),
-        tr(locale, '{Search here - switch_inline_query_current_chat: search words}'),
-      ]],
-      [tr(locale, '• Disabled button:'), [tr(locale, '{Disabled - disabled #r}')]],
-      [tr(locale, '• Multiple buttons side by side:'), [
-        tr(locale, '{Website - T.ME/IHHAI #b} {Copy - copy: text #g}'),
-      ]],
-    ],
+    userNote: options.excludeUser
+      ? locale === 'ar'
+        ? 'زر USER الذي يتطلب منتقي الحسابات غير متاح هنا؛ استخدم رابطاً عاماً مثل https://t.me/username.'
+        : tr(locale, 'USER buttons that require account selection are unavailable here; use a public link such as https://t.me/username.')
+      : locale === 'ar'
+        ? 'زر USER يفتح منتقي الحسابات؛ اختَر حسابًا لديه @username عام.'
+        : tr(locale, 'USER opens Telegram’s account picker; select an account with a public @username.'),
+    sections,
   };
 }
 
@@ -35,7 +41,7 @@ function codeText(value) {
 }
 
 export function buildEditorGuideRichMessage(prompt, languageCode, options = {}) {
-  const copy = guideCopy(languageCode);
+  const copy = guideCopy(languageCode, options);
   if (options.largeButton) {
     const arabic = copy.locale === 'ar';
     const title = arabic ? '🔘 إضافة زر كبير' : tr(copy.locale, '🔘 Add large button');
@@ -101,7 +107,7 @@ export function buildEditorGuideRichMessage(prompt, languageCode, options = {}) 
 }
 
 export function editorGuideFallback(prompt, languageCode, options = {}) {
-  const copy = guideCopy(languageCode);
+  const copy = guideCopy(languageCode, options);
   if (options.largeButton) {
     const arabic = copy.locale === 'ar';
     return [

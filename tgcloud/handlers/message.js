@@ -7,6 +7,9 @@ import { sendSubscriptionExpiryTest } from 'lib/subscription-reminders';
 import { handleDonateConsoleMessage } from 'lib/donate-console';
 import { handleRichDonateB2BMessage } from 'lib/editor-subscriptions';
 import {
+  buildAboutFallbackText,
+  buildAboutKeyboard,
+  buildAboutRichMessage,
   buildWelcomeFallbackText,
   buildWelcomeKeyboard,
   buildWelcomeRichMessage,
@@ -30,7 +33,7 @@ import { handleMiniAppShortcut } from 'lib/miniapp';
 import { sendPrivacyMessage, sendSupportMessage } from 'lib/legal';
 import { handleShowcaseMessage } from 'lib/showcase';
 import { observeRequest } from 'lib/usage-stats';
-import { resolveLanguage, resolveUserLanguage, withSupportContact } from 'lib/i18n';
+import { resolveLanguage, resolveUserLanguage, tr, withSupportContact } from 'lib/i18n';
 import { logError } from 'lib/error-log';
 import {
   explainOperationalError,
@@ -41,9 +44,10 @@ import { handleBrandingSuccessfulPayment } from 'lib/branding';
 import { handleManagedBotSuccessfulPayment, sendManagedBotPlans } from 'lib/managed-bot-billing';
 import { sendMarketingCampaignSummary, sendMarketingLanding } from 'lib/marketing-campaign';
 import { showFeatureMenu } from 'lib/feature-access';
+import { handleAutoCompletionMessage, openChannelsTools } from 'lib/auto-complete';
 import { handleMiniAppBridgeMessage } from 'lib/miniapp-bridge';
 import { handleMiniAppUserPickerShared } from 'lib/miniapp-user-picker';
-import { handleEditorBlockMessage } from 'lib/editor-block-flow';
+import { handleEditorBlockMessage, openEditorToolsPanel } from 'lib/editor-block-flow';
 import { handleDefaultTopicCommand } from 'lib/forum-topics';
 import { guardLegacyEditorMessage } from 'lib/editor-guard';
 import { handlePremiumEmojiMessage } from 'lib/editor-premium-emoji';
@@ -322,6 +326,39 @@ export default async function (message, ctx = {}) {
       return;
     }
 
+    if (matchesCommand(command, 'tool')) {
+      if (message?.chat?.type !== 'private') {
+        await api.sendMessage({
+          chat_id: message.chat.id,
+          text: languageCode === 'ar'
+            ? 'استخدم /tool في المحادثة الخاصة مع البوت.'
+            : tr(languageCode, 'Use /tool in a private chat with the bot.'),
+        });
+        return;
+      }
+      await openEditorToolsPanel(
+        message.chat.id,
+        message.from?.id,
+        languageCode,
+        { newMessage: true },
+      );
+      return;
+    }
+
+    if (matchesCommand(command, 'channels')) {
+      if (message?.chat?.type !== 'private') {
+        await api.sendMessage({
+          chat_id: message.chat.id,
+          text: languageCode === 'ar'
+            ? 'استخدم /channels في المحادثة الخاصة مع البوت.'
+            : tr(languageCode, 'Use /channels in a private chat with the bot.'),
+        });
+        return;
+      }
+      await openChannelsTools(message.chat.id, languageCode);
+      return;
+    }
+
     const marketingSource = commandArgument(message?.text, 'start');
     if (
       matchesCommand(command, 'start')
@@ -360,6 +397,44 @@ export default async function (message, ctx = {}) {
     }
 
     if (
+      matchesCommand(command, 'start')
+      && message?.chat?.type === 'private'
+      && ['tool', 'channels', 'about'].includes(marketingSource)
+    ) {
+      if (marketingSource === 'tool') {
+        await openEditorToolsPanel(
+          message.chat.id,
+          message.from?.id,
+          languageCode,
+          { newMessage: true },
+        );
+      } else if (marketingSource === 'channels') {
+        await openChannelsTools(message.chat.id, languageCode);
+      } else {
+        try {
+          await api.sendRichMessage({
+            chat_id: message.chat.id,
+            rich_message: await buildAboutRichMessage(languageCode),
+            reply_markup: buildAboutKeyboard(),
+          });
+        } catch (error) {
+          console.error('about deep-link rich message failed; using plain fallback', error);
+          await logErrorSafely('welcome.about_deep_link_fallback', error, {
+            updateId,
+            userId: message?.from?.id,
+            chatId: message?.chat?.id,
+          });
+          await api.sendMessage({
+            chat_id: message.chat.id,
+            text: await buildAboutFallbackText(),
+            reply_markup: buildAboutKeyboard(),
+          });
+        }
+      }
+      return;
+    }
+
+    if (
       (matchesCommand(command, 'start') || matchesCommand(command, 'editor'))
       && isGroupEditorChat(message?.chat)
     ) {
@@ -368,6 +443,7 @@ export default async function (message, ctx = {}) {
     }
 
     if (await handleDeveloperPendingMessage(message)) return;
+    if (await handleAutoCompletionMessage(message)) return;
     if (await handleMiniAppShortcut(message)) return;
     if (await handleShowcaseMessage(message)) return;
 
@@ -467,7 +543,7 @@ export default async function (message, ctx = {}) {
           await api.sendMessage({
             chat_id: message.chat.id,
             text: buildWelcomeFallbackText(message.from, languageCode),
-            reply_markup: replyMarkup,
+            reply_markup: buildWelcomeKeyboard(languageCode, { includeTools: true }),
           });
         }
       }
@@ -502,7 +578,7 @@ export default async function (message, ctx = {}) {
           chat_id: message.chat.id,
           ...threadOptions,
           text: buildWelcomeFallbackText(message.from, languageCode),
-          reply_markup: replyMarkup,
+          reply_markup: buildWelcomeKeyboard(languageCode, { includeTools: true }),
         });
       } catch (fallbackError) {
         if (!isTopicClosedError(fallbackError)) {

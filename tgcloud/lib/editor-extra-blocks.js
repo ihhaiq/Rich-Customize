@@ -509,7 +509,7 @@ function mediaInputPrompt(languageCode) {
   return tr(localeOf(languageCode), MEDIA_INPUT_GUIDE);
 }
 
-async function parseLargeButtonInput(input, userId) {
+export async function parseLargeButtonInput(input, userId) {
   const raw = String(input || '').trim();
   if (!raw) return { error: 'format' };
   let source = raw.includes('{') || raw.includes('}')

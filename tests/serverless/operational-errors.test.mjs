@@ -49,6 +49,18 @@ test('invalid user links in editor edits are not misreported as publish failures
   assert.match(result.reason, /ليس فشلاً في التعرّف/);
   assert.match(result.action, /t\.me/);
 });
+test('unsupported reply markup explains the inline-keyboard API requirement', () => {
+  const error = Object.assign(
+    new Error('BotApiError [400]: Bad Request: inline keyboard expected | api.sendMessage failed'),
+    { name: 'BotApiError', code: 400 },
+  );
+  const result = explainOperationalError(error, { scope: 'callback_query' });
+  assert.equal(result.code, 'TELEGRAM_INLINE_KEYBOARD_EXPECTED');
+  assert.equal(result.kind, 'internal');
+  assert.equal(result.expected, false);
+  assert.match(result.reason, /ForceReply/);
+  assert.match(result.action, /من دون ForceReply/);
+});
 test('invalid channel participants are recognized as unknown membership checks', () => {
   const result = explainOperationalError(new Error(
     'BotApiError [400]: Bad Request: PARTICIPANT_ID_INVALID | api.getChatMember failed',

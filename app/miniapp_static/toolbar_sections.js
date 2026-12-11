@@ -12,6 +12,7 @@
 
     event.preventDefault();
     event.stopImmediatePropagation();
+    window.closeEditorToolsPanel?.();
     window.RichTextToolbarMenu?.close?.();
     openBlockCatalog("");
   }, true);

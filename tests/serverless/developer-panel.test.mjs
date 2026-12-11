@@ -58,6 +58,7 @@ async function developerHarness({ queryHandler = null, users = [] } = {}) {
     [String(h.apiState.me.id)]: { status: 'administrator' },
   };
   h.loggedErrors = loggedErrors;
+  h.legacyState = legacyState;
   return h;
 }
 
@@ -274,6 +275,66 @@ test('developer can add or remove beta testers, including self, without changing
   assert.ok(h.calls.slice(beforeOpen).some(call => call.method === 'sendRichMessage'));
 });
 
+test('developer can review feature registrants and release a feature to everyone', async () => {
+  const h = await developerHarness();
+  const query = data => ({
+    id: 'feature-control-' + data,
+    from: { id: developerId },
+    data,
+    message: { chat: { id: developerId, type: 'private' }, message_id: 50 },
+  });
+  h.records.featureWaitlist.push({
+    key: 'auto_completion_signature:123456789',
+    featureKey: 'auto_completion_signature',
+    userId: 123456789,
+    languageCode: 'ar',
+    status: 'waiting',
+    attempts: 0,
+    nextAttemptAt: 0,
+    leaseUntil: 0,
+    notifiedAt: null,
+    createdAt: Math.floor(Date.now() / 1000) - 10,
+    updatedAt: Math.floor(Date.now() / 1000) - 10,
+  });
+
+  await h.developer.handleDeveloperCallback(query('dev:beta'));
+  const betaPanel = h.calls.at(-1);
+  assert.ok(betaPanel.args.reply_markup.inline_keyboard.flat()
+    .some(button => button.callback_data
+      === 'dev:beta:release-confirm:auto_completion_signature'));
+  assert.ok(betaPanel.args.reply_markup.inline_keyboard.flat()
+    .some(button => button.callback_data
+      === 'dev:beta:registrations:auto_completion_signature:0'));
+
+  await h.developer.handleDeveloperCallback(query(
+    'dev:beta:registrations:auto_completion_signature:0',
+  ));
+  const registrations = h.calls.at(-1);
+  assert.match(JSON.stringify(registrations.args.rich_message),
+    /مسجلو الإكمال التلقائي \| التوقيع/);
+  assert.match(JSON.stringify(registrations.args.rich_message), /123456789/);
+
+  await h.developer.handleDeveloperCallback(query(
+    'dev:beta:release-confirm:auto_completion_signature',
+  ));
+  assert.ok(h.calls.at(-1).args.reply_markup.inline_keyboard.flat()
+    .some(button => button.callback_data
+      === 'dev:beta:release:auto_completion_signature'));
+  await h.developer.handleDeveloperCallback(query(
+    'dev:beta:release:auto_completion_signature',
+  ));
+
+  assert.equal(h.records.legacyStates[0].namespace,
+    'feature_status:v1:auto_completion_signature');
+  assert.equal(h.records.legacyStates[0].payload.status, 'released');
+  assert.equal(h.records.featureWaitlist[0].status, 'sent');
+  const releasedPanel = h.calls.at(-1);
+  assert.match(JSON.stringify(releasedPanel.args.rich_message), /متاحة للجميع/);
+  assert.ok(!releasedPanel.args.reply_markup.inline_keyboard.flat()
+    .some(button => button.callback_data
+      === 'dev:beta:release-confirm:auto_completion_signature'));
+});
+
 test('developer guide lists stable menu paths and feature beta controls', async () => {
   const h = await developerHarness();
   await h.developer.handleDeveloperCallback({
@@ -287,8 +348,35 @@ test('developer guide lists stable menu paths and feature beta controls', async 
   assert.match(rendered, /\/dev ← الأدوات/);
   assert.match(rendered, /مختبرو Beta/);
   assert.match(rendered, /قناة سجل الأخطاء/);
+  assert.match(rendered, /إيموجي بريميوم/);
   assert.ok(guide.args.reply_markup.inline_keyboard.flat()
     .some(button => button.callback_data === 'dev:home'));
+});
+
+test('developer tools persistently toggle premium emoji availability', async () => {
+  const h = await developerHarness();
+  const query = data => ({
+    id: 'premium-emoji-' + data,
+    from: { id: developerId },
+    data,
+    message: { chat: { id: developerId, type: 'private' }, message_id: 50 },
+  });
+
+  await h.developer.handleDeveloperCallback(query('dev:tools:menu'));
+  let menu = [...h.calls].reverse().find(call => call.method === 'editMessageText');
+  let toggle = menu.args.reply_markup.inline_keyboard.flat()
+    .find(button => button.callback_data === 'dev:tools:premium-emoji:toggle');
+  assert.equal(toggle.text, '❌ تفعيل إيموجي بريميوم');
+
+  await h.developer.handleDeveloperCallback(query('dev:tools:premium-emoji:toggle'));
+  assert.equal(h.legacyState.get('feature:premium_emoji:v1').enabled, true);
+  menu = [...h.calls].reverse().find(call => call.method === 'editMessageText');
+  toggle = menu.args.reply_markup.inline_keyboard.flat()
+    .find(button => button.callback_data === 'dev:tools:premium-emoji:toggle');
+  assert.equal(toggle.text, '✅ تعطيل إيموجي بريميوم');
+
+  await h.developer.handleDeveloperCallback(query('dev:tools:premium-emoji:toggle'));
+  assert.equal(h.legacyState.get('feature:premium_emoji:v1').enabled, false);
 });
 
 test('plain-text panel fallback retains report content and actions', async () => {
@@ -771,7 +859,8 @@ test('developer broadcast status reports live progress privately with a refresh 
     .map(row => row.map(button => button.callback_data)), [
     ['dev:database:check', 'dev:showcase:refresh'],
     ['dev:languages:sync', 'dev:errorlog'],
-    ['dev:botsettings', 'dev:home'],
+    ['dev:botsettings', 'dev:tools:premium-emoji:toggle'],
+    ['dev:home'],
   ]);
 
   const returnHomeStart = h.calls.length;

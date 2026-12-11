@@ -1,7 +1,7 @@
 // Beta 0.3.14 — Telegram-style Aa menu with Heading, Anchor and inline Rich Button submenus.
 (() => {
   const tr = (key, fallback, vars) => window.MiniAppI18n?.t?.(key, vars) || fallback;
-  const textButton = document.querySelector('.composer-toolbar [data-tool="text"]');
+  const textButton = document.querySelector('[data-tool="text"]');
   if (!textButton) return;
 
   let rootMenu = null;
@@ -218,10 +218,11 @@
   }
 
   document.addEventListener("click", event => {
-    const button = event.target.closest?.('.composer-toolbar [data-tool="text"]');
+    const button = event.target.closest?.('[data-tool="text"]');
     if (button !== textButton) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    window.closeEditorToolsPanel?.();
     openRootMenu();
   }, true);
 

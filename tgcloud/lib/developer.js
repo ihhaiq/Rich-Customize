@@ -15,7 +15,11 @@ import { developerAccessConfigured, isDeveloper } from 'lib/developer-access';
 import {
   addBetaUser,
   listBetaUsers,
+  listFeatureControls,
+  listFeatureRegistrations,
   removeBetaUser,
+  runFeatureReleaseTick,
+  setFeatureReleaseStatus,
 } from 'lib/feature-access';
 import {
   MAX_IMPORT_ARCHIVE_BYTES,
@@ -29,6 +33,7 @@ import {
 } from 'lib/backup-import';
 import { usageSummary, usageUsersPage } from 'lib/usage-stats';
 import { syncBotProfiles } from 'lib/bot-profile';
+import { isPremiumEmojiEnabled, setPremiumEmojiEnabled } from 'lib/editor-premium-emoji';
 import { withSupportContact } from 'lib/i18n';
 import {
   configureErrorLogChannel,
@@ -337,6 +342,7 @@ async function showContributorPanel(query, chatId) {
 
 async function showBetaPanel(query, chatId, requestedPage = 0) {
   const entries = await listBetaUsers();
+  const features = await listFeatureControls();
   const pageCount = Math.max(1, Math.ceil(entries.length / BETA_PAGE_SIZE));
   const page = Math.min(Math.max(0, Number(requestedPage) || 0), pageCount - 1);
   const visible = entries.slice(page * BETA_PAGE_SIZE, (page + 1) * BETA_PAGE_SIZE);
@@ -344,7 +350,7 @@ async function showBetaPanel(query, chatId, requestedPage = 0) {
     { type: 'heading', text: '🧪 مختبرو Beta', size: 2 },
     {
       type: 'paragraph',
-      text: 'الحالة العامة للميزات تُضبط في الكود. هذه القائمة وحدها تمنح الحسابات وصول Beta؛ إزالة المطور من القائمة لا تلغي صلاحية لوحة المطور.',
+      text: 'هذه القائمة تمنح الحسابات وصول Beta. من قسم إتاحة الميزات يمكنك جعل ميزة متاحة للجميع وإرسال إشعار للمسجلين؛ إزالة المطور من قائمة Beta لا تلغي صلاحية لوحة المطور.',
     },
     {
       type: 'paragraph',
@@ -354,6 +360,15 @@ async function showBetaPanel(query, chatId, requestedPage = 0) {
             (page * BETA_PAGE_SIZE + index + 1) + '. ' + entry.userId).join('\n')
           : 'لا يوجد مختبرون مسجلون.'),
     },
+    { type: 'heading', text: '🌍 إتاحة الميزات', size: 3 },
+    {
+      type: 'paragraph',
+      text: features.length
+        ? features.map((feature) => feature.title + ' — '
+          + (feature.status === 'released' ? 'متاحة للجميع' : 'تجريبية (Beta)')
+          + ' — المسجلون: ' + feature.registrationCount).join('\n')
+        : 'لا توجد ميزات مسجلة.',
+    },
   ];
   const buttons = [
     { text: '➕ إضافة مستخدم', callback_data: 'dev:beta:add', style: 'success' },
@@ -362,6 +377,18 @@ async function showBetaPanel(query, chatId, requestedPage = 0) {
       callback_data: 'dev:beta:remove:' + entry.userId,
       style: 'danger',
     })),
+    ...features.flatMap((feature) => [
+      ...(feature.status === 'released' ? [] : [{
+        text: '🚀 إتاحة ' + feature.title + ' للجميع',
+        callback_data: 'dev:beta:release-confirm:' + feature.key,
+        style: 'success',
+      }]),
+      {
+        text: '📋 المسجلون: ' + feature.title,
+        callback_data: 'dev:beta:registrations:' + feature.key + ':0',
+        style: 'primary',
+      },
+    ]),
   ];
   if (page > 0) {
     buttons.push({
@@ -388,6 +415,83 @@ async function showBetaPanel(query, chatId, requestedPage = 0) {
   );
 }
 
+async function showFeatureRegistrationsPanel(query, chatId, featureKey, requestedPage = 0) {
+  const result = await listFeatureRegistrations(featureKey, requestedPage);
+  if (!result) {
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: 'الميزة غير موجودة.',
+      show_alert: true,
+    });
+    return;
+  }
+  const statusLabels = {
+    waiting: 'بانتظار الإشعار',
+    retry: 'إعادة المحاولة',
+    sending: 'جارٍ الإرسال',
+    sent: 'تم الإشعار',
+    failed: 'فشل',
+    uncertain: 'نتيجة غير مؤكدة',
+  };
+  const content = [
+    { type: 'heading', text: '📋 مسجلو ' + result.feature.title, size: 2 },
+    {
+      type: 'paragraph',
+      text: 'عدد المسجلين: ' + result.registrationCount + '\n'
+        + (result.registrations.length
+          ? result.registrations.map((entry) => String(entry.userId) + ' — '
+            + (statusLabels[entry.status] || String(entry.status))).join('\n')
+          : 'لا يوجد مسجلون لهذه الميزة.'),
+    },
+  ];
+  const buttons = [];
+  if (result.page > 0) {
+    buttons.push({
+      text: '⬅️ السابق',
+      callback_data: 'dev:beta:registrations:' + featureKey + ':' + (result.page - 1),
+      style: 'primary',
+    });
+  }
+  if (result.page + 1 < result.pageCount) {
+    buttons.push({
+      text: 'التالي ➡️',
+      callback_data: 'dev:beta:registrations:' + featureKey + ':' + (result.page + 1),
+      style: 'primary',
+    });
+  }
+  buttons.push({ text: '🔙 رجوع', callback_data: 'dev:beta', style: 'primary' });
+  await api.answerCallbackQuery({ callback_query_id: query.id });
+  await sendPanel(chatId, content, buttons, query.message?.message_id || null);
+}
+
+async function showFeatureReleaseConfirmation(query, chatId, featureKey) {
+  const feature = (await listFeatureControls())
+    .find((entry) => entry.key === featureKey);
+  if (!feature || feature.status === 'released') {
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: feature ? 'الميزة متاحة للجميع بالفعل.' : 'الميزة غير موجودة.',
+      show_alert: true,
+    });
+    return;
+  }
+  await api.answerCallbackQuery({ callback_query_id: query.id });
+  await sendPanel(
+    chatId,
+    'إتاحة «' + feature.title + '» للجميع؟\n'
+      + 'سيُفتح الوصول لكل المستخدمين، وتبدأ إشعارات قائمة المسجلين على دفعات.',
+    [
+      {
+        text: '🚀 تأكيد الإتاحة',
+        callback_data: 'dev:beta:release:' + featureKey,
+        style: 'success',
+      },
+      { text: 'إلغاء', callback_data: 'dev:beta', style: 'danger' },
+    ],
+    query.message?.message_id || null,
+  );
+}
+
 async function showDeveloperGuide(query, chatId) {
   const content = [
     { type: 'heading', text: '📖 دليل لوحة المطور', size: 2 },
@@ -399,12 +503,12 @@ async function showDeveloperGuide(query, chatId) {
     { type: 'heading', text: '💾 النسخ الاحتياطي', size: 3 },
     { type: 'paragraph', text: '/dev ← النسخ الاحتياطي: استيراد نسخة مع معاينة وتأكيد، تصدير، أو إنشاء Snapshot.' },
     { type: 'heading', text: '🛠 الأدوات', size: 3 },
-    { type: 'paragraph', text: '/dev ← الأدوات:\n• فحص قاعدة البيانات\n• تحديث قناة المعاينة\n• مزامنة اللغات\n• إعداد قناة سجل الأخطاء واختبارها\n• إعدادات Telegram (كل زر يغير خيار Bot API المحدد فقط)' },
+    { type: 'paragraph', text: '/dev ← الأدوات:\n• فحص قاعدة البيانات\n• تحديث قناة المعاينة\n• مزامنة اللغات\n• إعداد قناة سجل الأخطاء واختبارها\n• إعدادات Telegram (كل زر يغير خيار Bot API المحدد فقط)\n• إيموجي بريميوم: تفعيل/تعطيل مدخل الميزة في أدوات المحرر' },
     { type: 'heading', text: '🤝 المساهمون', size: 3 },
     { type: 'paragraph', text: '/dev ← المساهمون: إضافة Telegram ID واسم اختياري أو إزالة اسم مسجل.' },
     { type: 'heading', text: '🧪 مختبرو Beta', size: 3 },
-    { type: 'paragraph', text: '/dev ← مختبرو Beta: إضافة/إزالة Telegram ID. حالة كل ميزة (تجريبية أو متاحة للجميع) تُغيّر من الكود، وليس من هذه اللوحة.' },
-    { type: 'paragraph', text: 'يمكن إزالة المطور نفسه من Beta دون فقدان صلاحية إدارة اللوحة. المستخدمون العاديون يسجلون للوصول المبكر من «الميزات».' },
+    { type: 'paragraph', text: '/dev ← مختبرو Beta: إضافة/إزالة Telegram ID، إتاحة ميزة للجميع بعد التأكيد، ومراجعة المسجلين وحالة إشعار كل منهم.' },
+    { type: 'paragraph', text: 'يمكن إزالة المطور نفسه من Beta دون فقدان صلاحية إدارة اللوحة. المستخدمون العاديون يسجلون للوصول المبكر من «الميزات»؛ إطلاق الميزة يفتحها للجميع ويبدأ إشعاراتهم على دفعات.' },
     { type: 'heading', text: '📖 دليل اللوحة', size: 3 },
     { type: 'paragraph', text: 'يعرض هذا الدليل أماكن الأقسام ومسارات الخيارات؛ حدّثه مع أي قسم جديد.' },
   ];
@@ -433,16 +537,27 @@ async function showBackupMenu(query, chatId) {
   ], query.message?.message_id || null);
 }
 
-async function showToolsMenu(query, chatId) {
-  await api.answerCallbackQuery({ callback_query_id: query.id });
+async function renderToolsMenu(query, chatId) {
+  const premiumEmojiEnabled = await isPremiumEmojiEnabled();
   await sendPanel(chatId, '🛠 أدوات الإدارة\nاختر الفحص أو الإعداد المطلوب.', [
     { text: 'فحص قاعدة البيانات', callback_data: 'dev:database:check', style: 'primary' },
     { text: 'تحديث قناة المعاينة', callback_data: 'dev:showcase:refresh', style: 'success' },
     { text: 'مزامنة اللغات', callback_data: 'dev:languages:sync', style: 'success' },
     { text: 'قناة سجل الأخطاء', callback_data: 'dev:errorlog', style: 'primary' },
     { text: '⚙️ إعدادات Telegram', callback_data: 'dev:botsettings', style: 'primary' },
+    {
+      text: (premiumEmojiEnabled ? '✅ ' : '❌ ')
+        + (premiumEmojiEnabled ? 'تعطيل إيموجي بريميوم' : 'تفعيل إيموجي بريميوم'),
+      callback_data: 'dev:tools:premium-emoji:toggle',
+      style: premiumEmojiEnabled ? 'danger' : 'success',
+    },
     PANEL_HOME_BUTTON,
   ], query.message?.message_id || null);
+}
+
+async function showToolsMenu(query, chatId) {
+  await api.answerCallbackQuery({ callback_query_id: query.id });
+  await renderToolsMenu(query, chatId);
 }
 
 function botSettingsButtons(bot) {
@@ -2854,6 +2969,43 @@ export async function handleDeveloperCallback(query) {
     await showBetaPanel(query, chatId, Number.isSafeInteger(page) ? page : 0);
     return true;
   }
+  const registrationsMatch = data.match(/^dev:beta:registrations:([a-z0-9_]{1,48}):(\d{1,6})$/);
+  if (registrationsMatch) {
+    const page = Number(registrationsMatch[2]);
+    await showFeatureRegistrationsPanel(
+      query,
+      chatId,
+      registrationsMatch[1],
+      Number.isSafeInteger(page) ? page : 0,
+    );
+    return true;
+  }
+  const releaseConfirmMatch = data.match(/^dev:beta:release-confirm:([a-z0-9_]{1,48})$/);
+  if (releaseConfirmMatch) {
+    await showFeatureReleaseConfirmation(query, chatId, releaseConfirmMatch[1]);
+    return true;
+  }
+  const releaseMatch = data.match(/^dev:beta:release:([a-z0-9_]{1,48})$/);
+  if (releaseMatch) {
+    const feature = (await listFeatureControls())
+      .find((entry) => entry.key === releaseMatch[1]);
+    if (!feature || feature.status === 'released') {
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: feature ? 'الميزة متاحة للجميع بالفعل.' : 'الميزة غير موجودة.',
+        show_alert: true,
+      });
+      return true;
+    }
+    await setFeatureReleaseStatus(feature.key, 'released', query.from.id);
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: 'تمت الإتاحة؛ بدأت معالجة إشعارات المسجلين.',
+    });
+    await runFeatureReleaseTick();
+    await showBetaPanel({ ...query, id: null }, chatId);
+    return true;
+  }
   if (data === 'dev:beta:add') {
     await setState(query.from.id, 'waiting_beta_user', {
       summary: {
@@ -2941,6 +3093,16 @@ export async function handleDeveloperCallback(query) {
   }
   if (data === 'dev:tools:menu') {
     await showToolsMenu(query, chatId);
+    return true;
+  }
+  if (data === 'dev:tools:premium-emoji:toggle') {
+    const current = await isPremiumEmojiEnabled();
+    const enabled = await setPremiumEmojiEnabled(!current);
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: enabled ? 'تم تفعيل إيموجي بريميوم.' : 'تم تعطيل إيموجي بريميوم.',
+    });
+    await renderToolsMenu(query, chatId);
     return true;
   }
   if (data === 'dev:errorlog') {

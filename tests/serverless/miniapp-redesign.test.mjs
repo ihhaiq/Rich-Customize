@@ -128,10 +128,36 @@ test('redesigned save and anchor controls preserve existing editor services', ()
   assert.match(livePreview,/window\.RichMiniAppAccess\?\.redesignEnabled === true/);
   assert.match(inlineTools,/label: String\(data\.display_name \|\| name\)/);
   assert.match(features,/RichMiniAppAnchorDeleteBlocked\?\.\(\[\.\.\.state\.selected\]\)/);
-  assert.match(html,/app\.js\?v=0\.3\.119/);
+  assert.match(html,/app\.js\?v=0\.3\.120/);
   assert.match(html,/live_preview\.js\?v=0\.3\.104/);
   assert.match(html,/miniapp_i18n\.js\?v=0\.3\.83/);
   assert.match(html,/miniapp_i18n_coverage\.js\?v=0\.3\.52/);
   assert.match(html,/editor_features\.css\?v=0\.3\.36/);
   assert.match(html,/telegram_compact_layout\.css\?v=0\.3\.47/);
+});
+
+test('editor polish preserves tools while applying tokenized light and dark presentation', () => {
+  const html=read('editor.html');
+  const tokens=read('tokens.css');
+  const styles=read('editor_polish.css');
+  const presentation=read('editor_polish.js');
+
+  assert.match(html,/webApp\?\.colorScheme === "dark"/);
+  assert.match(html,/tokens\.css\?v=/);
+  assert.match(html,/editor_polish\.css\?v=/);
+  assert.match(html,/editor_polish\.js\?v=/);
+  assert.doesNotMatch(html,/liquid_glass_dark\.js/);
+  for(const id of ['italicToolBtn','underlineToolBtn','strikeToolBtn','spoilerToolBtn','codeToolBtn','addToolsBtn','toolsPanel']) {
+    assert.match(html,new RegExp(`id="${id}"`));
+  }
+  for(const token of ['--bg: #F3F1FA','--accent: #1A9DF0','--bg: #0F1420','--accent: #4DB2FF','--space-1: 4px','--radius-card: 16px']) {
+    assert.ok(tokens.includes(token),`${token} is defined in the design tokens`);
+  }
+  assert.match(presentation,/secondaryToolSelectors/);
+  assert.match(presentation,/applyFormat\?\.\(button\.dataset\.format\)/);
+  assert.match(styles,/grid-template-columns: 52px minmax\(0, 1fr\)/);
+  assert.match(styles,/\.editor-input-focused \.bottom-actions/);
+  assert.match(styles,/prefers-reduced-motion:\s*reduce/);
+  assert.match(app,/send\.disabled=blocked/);
+  assert.match(html,/id="sendIssuesBtn" class="send-issues-btn hidden"/);
 });

@@ -75,6 +75,8 @@ import {
 import { resolveLanguage, resolveUserLanguage, t, tr, withSupportContact } from 'lib/i18n';
 import { logError } from 'lib/error-log';
 import { getBrandingSettings, shouldIncludeBranding } from 'lib/branding';
+import { isPremiumEmojiEnabled } from 'lib/editor-premium-emoji';
+import { openEditor } from 'lib/editor-home';
 import { isEditorLimitFailure, userOperationalError } from 'lib/operational-errors';
 import { requestEditorLimitConfirmation } from 'lib/editor-limit-confirmation';
 
@@ -735,6 +737,71 @@ async function sendVisualPeek(userId, block) {
   return null;
 }
 
+export async function openEditorToolsPanel(
+  chatId,
+  userId,
+  language,
+  { includeManageButtons = false, newMessage = false } = {},
+) {
+  let session = await loadEditorSession(userId);
+  if (session && Number(session.managementChatId || session.chatId) !== Number(chatId)) {
+    await api.sendMessage({
+      chat_id: chatId,
+      text: tr(resolveLanguage(language),
+        'The editor is active in another chat. Close that editor before opening additional tools here.'),
+    });
+    return false;
+  }
+  const hadSession = Boolean(session);
+  if (!session) {
+    await openEditor(chatId, language, userId);
+    session = await loadEditorSession(userId);
+  }
+  if (!session) throw new Error('Editor session was not created for tools');
+
+  const showManageButtons = includeManageButtons
+    && Array.isArray(session.blocks)
+    && session.blocks.length > 0;
+  const addPayload = session.addPayload && typeof session.addPayload === 'object'
+    && !Array.isArray(session.addPayload)
+    ? { ...session.addPayload, toolsMenuManageButtons: showManageButtons }
+    : { toolsMenuManageButtons: showManageButtons };
+  const branding = await getBrandingSettings(userId);
+  const premiumEmojiEnabled = await isPremiumEmojiEnabled();
+  const text = editorCopy(language).toolsText;
+  const replyMarkup = buildEditorToolsKeyboard(language, {
+    ...branding,
+    premiumEmojiEnabled,
+    includeManageButtons: showManageButtons,
+  });
+  if (newMessage && hadSession) {
+    const sent = await api.sendMessage({
+      chat_id: chatId,
+      text,
+      reply_markup: replyMarkup,
+    });
+    const messageId = Number(sent?.message_id);
+    if (!Number.isSafeInteger(messageId) || messageId <= 0) {
+      throw new Error('Telegram did not return a message ID for the tools panel');
+    }
+    await updateEditorSession(userId, {
+      blockScrollEnabled: 0,
+      addPayload,
+      managementChatId: Number(chatId),
+      managementMessageId: messageId,
+    });
+    return true;
+  }
+  await updateEditorSession(userId, { blockScrollEnabled: 0, addPayload });
+  await editMessage(
+    session.managementChatId || chatId,
+    session.managementMessageId,
+    text,
+    replyMarkup,
+  );
+  return true;
+}
+
 async function showDashboard(query, session) {
   const code = languageCode(query);
   const callbackChatId = query.message.chat.id;
@@ -1229,14 +1296,7 @@ export async function handleEditorBlockCallback(query) {
   }
 
   if (data === 'r:tools') {
-    await updateEditorSession(query.from.id, { blockScrollEnabled: 0 });
-    const branding = await getBrandingSettings(query.from.id);
-    await editMessage(
-      chatId,
-      messageId,
-      editorCopy(code).toolsText,
-      buildEditorToolsKeyboard(code, branding),
-    );
+    await openEditorToolsPanel(chatId, query.from.id, code, { includeManageButtons: true });
     await api.answerCallbackQuery({ callback_query_id: query.id });
     return true;
   }

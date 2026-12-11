@@ -22,6 +22,7 @@ const undoBtn = $("undoBtn");
 const redoBtn = $("redoBtn");
 const pagesPanel = $("pagesPanel");
 const sendPanel = $("sendPanel");
+const toolsPanel = $("toolsPanel");
 const backdrop = $("backdrop");
 const pagesEl = $("pages");
 const pagesSearch = $("pagesSearch");
@@ -967,11 +968,12 @@ function addBlock(type,at=insertIndex,initialText=""){
   if(type==="anchor"&&redesignEnabled){openAnchorSettings();return}
   const block=defaultBlock(type);if(initialText&&["paragraph","heading","footer","preformatted","blockquote","pullquote","mathematical_expression"].includes(type))applyText(block,initialText);
   const index=Number.isInteger(at)?Math.max(0,Math.min(at,current.blocks.length)):current.blocks.length;
+  window.RichEditorPolish?.haptic?.("impactOccurred","light");
   current.blocks.splice(index,0,block);normalizePositions();selectedBlockId=block.id;insertIndex=index+1;slashInput.value="";hideMenus();renderBlocks();animateBlockEntry(block.id);markDirty();pushHistory();
   requestAnimationFrame(()=>{const target=blocksEl.querySelector(`[data-id="${block.id}"] textarea,[data-id="${block.id}"] input,[data-id="${block.id}"] [contenteditable="true"]`);target?.scrollIntoView({block:"center",behavior:"smooth"})});
 }
-function deleteBlock(id){if(!canEditCurrent()||blockAnchorTargetDeletion([id]))return;const i=current.blocks.findIndex(b=>b.id===id);if(i<0)return;const previous=captureBlockLayout();animateBlockExit(id);current.blocks.splice(i,1);normalizePositions();selectedBlockId=null;renderBlocks();animateBlockLayout(previous);hideMenus();markDirty();pushHistory()}
-function moveBlock(id,delta){if(!canEditCurrent())return;const i=current.blocks.findIndex(b=>b.id===id),j=i+delta;if(i<0||j<0||j>=current.blocks.length)return;const previous=captureBlockLayout();[current.blocks[i],current.blocks[j]]=[current.blocks[j],current.blocks[i]];normalizePositions();renderBlocks();animateBlockLayout(previous);markDirty();pushHistory()}
+function deleteBlock(id){if(!canEditCurrent()||blockAnchorTargetDeletion([id]))return;const i=current.blocks.findIndex(b=>b.id===id);if(i<0)return;window.RichEditorPolish?.haptic?.("impactOccurred","light");const previous=captureBlockLayout();animateBlockExit(id);current.blocks.splice(i,1);normalizePositions();selectedBlockId=null;renderBlocks();animateBlockLayout(previous);hideMenus();markDirty();pushHistory()}
+function moveBlock(id,delta){if(!canEditCurrent())return;const i=current.blocks.findIndex(b=>b.id===id),j=i+delta;if(i<0||j<0||j>=current.blocks.length)return;window.RichEditorPolish?.haptic?.("impactOccurred","light");const previous=captureBlockLayout();[current.blocks[i],current.blocks[j]]=[current.blocks[j],current.blocks[i]];normalizePositions();renderBlocks();animateBlockLayout(previous);markDirty();pushHistory()}
 function selectBlock(id){selectedBlockId=id;const i=current.blocks.findIndex(b=>b.id===id);insertIndex=i<0?null:i+1;blocksEl.querySelectorAll(".block").forEach(el=>el.classList.toggle("selected",el.dataset.id===id))}
 
 function textEditor(block){
@@ -1234,7 +1236,17 @@ function renderBlocks(){
       main.querySelectorAll("input,textarea,select,button").forEach(control=>{control.disabled=true});
       main.querySelectorAll("[contenteditable]").forEach(control=>{control.contentEditable="false"});
     }
-    const tools=document.createElement("div");tools.className="block-tools";const more=document.createElement("button");more.type="button";more.className="mini-btn";MiniAppIcons.mount(more,"more");more.setAttribute("aria-label",mt("block.settings",{name:info(block.type).label}));more.addEventListener("click",e=>{e.stopPropagation();selectBlock(block.id);openBlockMenu(block)});tools.appendChild(more);row.append(main,tools);article.appendChild(row);article.addEventListener("click",()=>selectBlock(block.id));blocksEl.appendChild(article);
+    const tools=document.createElement("div");tools.className="block-tools";
+    const controls=[
+      {icon:"more",label:mt("block.settings",{name:info(block.type).label}),action:()=>openBlockMenu(block)},
+      {icon:"up",label:mt("action.move_up"),action:()=>moveBlock(block.id,-1),disabled:index===0},
+      {icon:"down",label:mt("action.move_down"),action:()=>moveBlock(block.id,1),disabled:index===current.blocks.length-1},
+      {icon:"delete",label:mt("action.delete_block"),action:()=>deleteBlock(block.id),danger:true},
+    ];
+    controls.forEach(control=>{
+      const button=document.createElement("button");button.type="button";button.className=`mini-btn${control.danger?" danger":""}`;button.disabled=Boolean(control.disabled);MiniAppIcons.mount(button,control.icon);button.setAttribute("aria-label",control.label);button.title=control.label;button.addEventListener("click",event=>{event.stopPropagation();selectBlock(block.id);control.action()});tools.appendChild(button);
+    });
+    row.append(main,tools);article.appendChild(row);article.addEventListener("click",()=>selectBlock(block.id));blocksEl.appendChild(article);
   });
   blocksEl.querySelectorAll(".table-preview[data-block-id]").forEach(viewport=>{
     const previous=oldScroll.get(viewport.dataset.blockId);
@@ -1255,6 +1267,7 @@ function hideMenus(){slashMenu.classList.add("hidden");blockMenu.classList.add("
 
 function openBlockMenu(block){
   if(!canEditCurrent())return;
+  blockMenu.classList.remove("header-actions-menu");
   slashMenu.classList.add("hidden");blockActions.innerHTML="";blockMenuTitle.textContent=info(block.type).label;
   if(block.type==="heading"){
     for(let level=1;level<=6;level++)blockActions.appendChild(menuButton("heading",mt("heading.level",{level}),"",()=>{block.data.size=level;applyText(block,blockText(block));renderBlocks();markDirty();hideMenus()}));blockActions.appendChild(separator());
@@ -1352,7 +1365,7 @@ function openSlashMenu(query="",types=null){
   openBlockCatalog(query,types);
 }
 
-function closeSheets(){pagesPanel.classList.add("hidden");sendPanel.classList.add("hidden");sendIssuesPanel.classList.add("hidden");backdrop.classList.add("hidden")}
+function closeSheets(){pagesPanel.classList.add("hidden");sendPanel.classList.add("hidden");sendIssuesPanel.classList.add("hidden");toolsPanel.classList.add("hidden");backdrop.classList.add("hidden")}
 function showSheet(panel){closeSheets();backdrop.classList.remove("hidden");panel.classList.remove("hidden")}
 
 function filterSavedPages(pages,query=""){
@@ -1555,14 +1568,14 @@ function updatePublishValidity(){
   // The send action is also the entry point to actionable validation errors.
   // Never disable this control: a disabled button cannot explain why.
   // openSendPanel() performs validation again and refuses invalid payloads.
-  send.disabled=false;
+  send.disabled=blocked;
   send.classList.toggle("has-publish-issues",blocked);
-  send.setAttribute("aria-disabled","false");
+  send.setAttribute("aria-disabled",String(blocked));
   send.setAttribute("aria-label",blocked
     ?mt("send.issues_button",{count:publishIssues.length})
     :mt("editor.send"));
   sendIssuesBtn.classList.toggle("hidden",!blocked);
-  sendIssuesBtn.textContent=blocked?mt("send.issues_button",{count:publishIssues.length}):"";
+  $("sendIssuesCount").textContent=blocked?mt("send.issues_button",{count:publishIssues.length}):"";
   sendIssuesBtn.setAttribute?.("aria-label",blocked
     ?mt("send.issues_button",{count:publishIssues.length})
     :"");
@@ -1651,6 +1664,7 @@ async function sendTo(dest,button){
       ()=>api("/miniapp/api/send",{method:"POST",body:JSON.stringify(body)}),
       "جاري نشر الصفحة",
     );
+    window.RichEditorPolish?.haptic?.("notificationOccurred","success");
     recordPerf("publish",performance.now()-perfStarted);
     closeSheets();
     toast(mt("send.sent_to",{title:dest.title}));
@@ -1672,7 +1686,7 @@ async function sendTo(dest,button){
 
 pageTitle.addEventListener("input",()=>{if(!current)return;current.title=pageTitle.value;markDirty()});
 undoBtn.onclick=undo;redoBtn.onclick=redo;
-$("pagesBtn").onclick=loadPages;
+$("pagesBtn").onclick=()=>{hideMenus();loadPages()};
 $("newPageBtn").onclick=async()=>{if(dirty){toast(mt("editor.unsaved"));return}newDraft()};
 savePageBtn.onclick=async()=>{
   if(!dirty)return;
@@ -1681,6 +1695,7 @@ savePageBtn.onclick=async()=>{
 };
 $("sendBtn").onclick=openSendPanel;
 sendIssuesBtn.onclick=openPublishIssues;
+$("addToolsBtn").onclick=()=>showSheet(toolsPanel);
 backdrop.onclick=closeSheets;
 $("startWritingBtn").onclick=()=>addBlock("paragraph");
 $("startPhotoBtn").onclick=()=>addBlock("photo");
@@ -1763,7 +1778,17 @@ $("alignmentToolBtn").onclick=()=>{
   document.querySelectorAll(".canvas,.block,.slash-wrap").forEach(el=>{el.dir=editorContentDirection});
   markDirty();
 };
-$("moreBtn").onclick=()=>{blockActions.innerHTML="";blockMenuTitle.textContent=mt("page.title");blockActions.appendChild(menuButton("add",mt("page.new"),"",()=>{hideMenus();if(dirty){toast(mt("editor.unsaved"));return}newDraft()}));blockMenu.classList.remove("hidden")};
+$("moreBtn").onclick=()=>{
+  blockActions.innerHTML="";
+  blockMenu.classList.add("header-actions-menu");
+  blockMenuTitle.textContent=mt("top.more");
+  blockActions.appendChild(menuButton("add",mt("page.new"),"",()=>{hideMenus();if(dirty){toast(mt("editor.unsaved"));return}newDraft()}));
+  [ $("pagesBtn"), $("deleteSelectedBtn"), $("alignmentToolBtn") ].forEach(button=>{
+    button.classList.add("header-menu-action");
+    blockActions.appendChild(button);
+  });
+  blockMenu.classList.remove("hidden");
+};
 
 blockSearch.addEventListener("input",()=>renderSlashItems(blockSearch.value));
 pagesSearch.addEventListener("input",()=>renderPagesList(pagesSnapshot()||[]));

@@ -5,11 +5,12 @@ import { blockId, blockLabel, validateEditorLimits } from 'lib/editor-blocks';
 import { blockPage, buildBlockEditorKeyboard, buildEditorKeyboard, buildEditorToolsKeyboard, editorDashboardRichMessage, editorCopy } from 'lib/editor-block-ui';
 import { acquireEditorMutationLock, releaseEditorMutationLock, loadEditorSession, updateEditorSession, resetEditorTransientState } from 'lib/editor-session';
 import { buildSingleBlockRichMessage } from 'lib/editor-renderer';
-import { resolveLanguage, resolveUserLanguage, t, withSupportContact } from 'lib/i18n';
+import { resolveLanguage, resolveUserLanguage, t, tr, withSupportContact } from 'lib/i18n';
 import { explainOperationalError } from 'lib/operational-errors';
 import { logError } from 'lib/error-log';
 import { richTextToHtml, plainRichText } from 'lib/rich-text';
 import { emojiTargets, applyEmojiTarget } from 'lib/editor-emoji-targets';
+import { getLegacyState, setLegacyState } from 'lib/backup-import';
 import { getBrandingSettings } from 'lib/branding';
 import {
   customEmojiEntries,
@@ -23,6 +24,7 @@ import {
 const FIRST = 9;
 const PAGE_SIZE = 18;
 const STATE = 'premium_emoji';
+const FEATURE_STATE = 'feature:premium_emoji:v1';
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const copy = (locale, key, args) => t(locale, 'emoji.' + key, args);
 const cell = (text, extra = {}) => ({ text, align: 'center', valign: 'middle', ...extra });
@@ -32,6 +34,42 @@ const callback = (flow, action, arg) => 'r:emoji:' + flow.token + ':' + action +
 const btn = (flow, text, action, arg, style) => button(text, callback(flow, action, arg), style);
 const wide = (text) => [cell(text, { colspan: 3 })];
 const flowOf = (session) => session?.addPayload?.premiumEmoji;
+
+export async function isPremiumEmojiEnabled() {
+  const state = await getLegacyState(FEATURE_STATE);
+  return state?.enabled === true;
+}
+
+export async function setPremiumEmojiEnabled(enabled) {
+  if (typeof enabled !== 'boolean') throw new TypeError('Premium emoji state must be boolean');
+  await setLegacyState(FEATURE_STATE, { enabled });
+  return enabled;
+}
+
+function featureDisabledText(locale) {
+  return resolveLanguage(locale) === 'ar'
+    ? 'إيموجي بريميوم معطّل حالياً.'
+    : tr(locale, 'Premium emoji is currently disabled.');
+}
+
+async function restoreToolsAfterDisable(session, userId, locale) {
+  const includeManageButtons = flowOf(session)?.returnManageButtons === true
+    && Array.isArray(session.blocks)
+    && session.blocks.length > 0;
+  await resetEditorTransientState(userId, 'managing');
+  await updateEditorSession(userId, { blockScrollEnabled: 0 });
+  const branding = await getBrandingSettings(userId);
+  await api.editMessageText({
+    chat_id: session.managementChatId,
+    message_id: session.managementMessageId,
+    text: editorCopy(locale).toolsText,
+    reply_markup: buildEditorToolsKeyboard(locale, {
+      ...branding,
+      premiumEmojiEnabled: false,
+      includeManageButtons,
+    }),
+  });
+}
 const packOf = (session, flow = null) => {
   if (Array.isArray(flow?.emojis) && flow.emojis.length) {
     return {
@@ -279,6 +317,11 @@ export async function handlePremiumEmojiMessage(message) {
     const session = await loadEditorSession(message.from.id);
     if (!ownsPanel(session, message) || session.state !== STATE) return true;
     const locale = await language(message);
+    if (!await isPremiumEmojiEnabled()) {
+      await restoreToolsAfterDisable(session, message.from.id, locale);
+      await api.sendMessage({ chat_id: message.chat.id, text: featureDisabledText(locale) });
+      return true;
+    }
     const flow = clone(flowOf(session));
     if (flow.stage !== 'link') return true;
     if (!await ownsPage(session, message.from.id)) {
@@ -321,6 +364,11 @@ export async function handlePremiumEmojiCallback(query) {
   try {
     const session = await loadEditorSession(query.from.id);
     if (!ownsPanel(session, query) || !await ownsPage(session, query.from.id)) { await answer(t(locale, 'expired')); return true; }
+    if (!await isPremiumEmojiEnabled()) {
+      if (session.state === STATE) await restoreToolsAfterDisable(session, query.from.id, locale);
+      await answer(featureDisabledText(locale));
+      return true;
+    }
     if (data.startsWith('r:emoji:reorder:')) {
       if (session.state !== 'managing') { await answer(t(locale, 'expired')); return true; }
       const block = session.blocks.find((item) => String(item.id) === data.slice('r:emoji:reorder:'.length));
@@ -345,6 +393,9 @@ export async function handlePremiumEmojiCallback(query) {
     if (data === 'r:emoji:open') {
       if (session.state !== 'managing') { await answer(t(locale, 'expired')); return true; }
       const cached = packOf(session);
+      const returnManageButtons = session.addPayload?.toolsMenuManageButtons === true
+        && Array.isArray(session.blocks)
+        && session.blocks.length > 0;
       await saveFlow(session, cached
         ? {
           stage: 'pack',
@@ -354,8 +405,9 @@ export async function handlePremiumEmojiCallback(query) {
           selected: [],
           more: false,
           page: 0,
+          returnManageButtons,
         }
-        : { stage: 'link', pageId: session.currentPageId }, locale);
+        : { stage: 'link', pageId: session.currentPageId, returnManageButtons }, locale);
       await answer(); return true;
     }
     const [, , token, action, arg] = data.split(':');
@@ -378,10 +430,18 @@ export async function handlePremiumEmojiCallback(query) {
     }
     if (action === 'back') {
       if (flow.stage === 'link' || flow.stage === 'pack') {
+        const includeManageButtons = flow.returnManageButtons === true
+          && Array.isArray(session.blocks)
+          && session.blocks.length > 0;
         await resetEditorTransientState(query.from.id);
         const branding = await getBrandingSettings(query.from.id);
         await api.editMessageText({ chat_id: session.managementChatId, message_id: session.managementMessageId,
-          text: editorCopy(locale).toolsText, reply_markup: buildEditorToolsKeyboard(locale, branding) });
+          text: editorCopy(locale).toolsText,
+          reply_markup: buildEditorToolsKeyboard(locale, {
+            ...branding,
+            premiumEmojiEnabled: true,
+            includeManageButtons,
+          }) });
         await answer(); return true;
       }
       flow.stage = 'pack';

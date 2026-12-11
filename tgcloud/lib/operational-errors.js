@@ -130,6 +130,12 @@ export function explainOperationalError(error, context = {}) {
       'The database is temporarily unavailable. This step could not be confirmed; check its status before retrying. Do not repeat a payment or publish until you verify the result.',
       'فشل الوصول إلى قاعدة بيانات Telegram Serverless أو إلى مخطط مطلوب.',
       'أوقف العمليات المعتمدة على الحالة، وأظهر تنبيهاً آمناً دون تسجيل الخطأ في قاعدة البيانات المتعطلة.');
+  if (/inline keyboard expected/i.test(value))
+    return guide('TELEGRAM_INLINE_KEYBOARD_EXPECTED','internal',
+      'رفض Telegram الطلب لأن sendMessage توقّع لوحة أزرار Inline Keyboard، لكن وصلته صيغة reply_markup مختلفة. هذا خلل في تكوين طلب البوت وليس خطأ إدخال من المستخدم.',
+      'Telegram rejected the request because sendMessage expected an InlineKeyboardMarkup but received a different reply_markup type. This is a bot request-format issue, not user input.',
+      'وصل إلى Telegram Serverless نوع reply_markup غير مدعوم لهذا الطلب؛ في مطالبة الإدخال كان السبب استخدام ForceReply.',
+      'أرسل مطالبات الإدخال من دون ForceReply، واطلب من المستخدم الرد على رسالة المطالبة؛ استخدم inline_keyboard فقط عندما تكون هناك أزرار.');
   if (/query is too old|query_id_invalid|query has expired|query id is invalid|QUERY_ID_INVALID/i.test(value))
     return guide('CALLBACK_EXPIRED','benign','انتهت صلاحية الزر. افتح الواجهة من جديد.','This button expired. Reopen the screen.',
       'انتهت صلاحية إجابة Callback قبل وصول الطلب.','لا تعاود إرسال إجابة الـ Callback المنتهي، وافتح الواجهة مجدداً.',{silent:true});

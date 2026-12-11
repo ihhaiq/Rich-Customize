@@ -65,11 +65,13 @@ state. The panel's **Guide** button describes the current menu paths. See the
 [developer panel guide](./developer-panel.md).
 
 Feature access, early-access registration and the first auto-completion
-signature stage are documented in [auto-completion.md](./auto-completion.md).
+groups, block selection, filters and current media limitations are documented
+in [auto-completion.md](./auto-completion.md).
 The corresponding `feature_beta_users`, `feature_waitlist`,
-`auto_completion_configs` and `auto_completion_post_events` tables are
-declared in the schema. As with other schema changes, deployment and migration
-are separate; tests do not imply that either has been performed.
+`auto_completion_configs`, `auto_completion_post_events` and
+`auto_completion_reactions` tables are declared in the schema. As with other
+schema changes, deployment and migration are separate; tests do not imply that
+either has been performed.
 
 Backup import keeps legacy pages even above 12. The limit is a new-page creation rule only.
 

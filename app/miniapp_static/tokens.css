@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light;
+  --bg: #F3F1FA;
+  --surface: #FFFFFF;
+  --panel: var(--surface);
+  --panel2: #F7F6FC;
+  --ink: #1E2A44;
+  --text: var(--ink);
+  --ink-muted: #6B7692;
+  --muted: var(--ink-muted);
+  --line: #E3E6F0;
+  --accent: #1A9DF0;
+  --accentText: #FFFFFF;
+  --accent-tint: rgba(26, 157, 240, .12);
+  --danger: #D64550;
+  --badge: var(--ink-muted);
+  --scrim: rgba(15, 20, 32, .4);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(20, 30, 60, .06), 0 4px 16px rgba(20, 30, 60, .06);
+  --motion-press: 100ms;
+  --motion-active: 120ms;
+  --motion-enter-duration: 180ms;
+  --motion-exit-duration: 180ms;
+  --ease-enter: cubic-bezier(.2, .8, .2, 1);
+  --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --font-size-body: 15px;
+  --line-height-body: 24px;
+  --font-size-secondary: 13px;
+  --line-height-secondary: 20px;
+  --font-size-caption: 11px;
+  --line-height-caption: 16px;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-arabic: "IBM Plex Sans Arabic", "Tajawal", "Cairo", system-ui, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0F1420;
+  --surface: #171E2D;
+  --panel: var(--surface);
+  --panel2: #1D2536;
+  --ink: #E9EDF5;
+  --text: var(--ink);
+  --ink-muted: #8A94AB;
+  --muted: var(--ink-muted);
+  --line: #28324A;
+  --accent: #4DB2FF;
+  --accentText: #0B1220;
+  --accent-tint: rgba(77, 178, 255, .16);
+  --danger: #FF6B76;
+  --badge: var(--ink-muted);
+  --scrim: rgba(0, 0, 0, .4);
+  --shadow-card: none;
+}

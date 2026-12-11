@@ -11,6 +11,7 @@ const html = '<tg-emoji emoji-id="5368324170671202286">👍</tg-emoji>';
 const pack = (count) => ({ sticker_type: 'custom_emoji', title: 'Test pack', stickers: Array.from({ length: count }, (_, i) => ({ custom_emoji_id: String(5368324170671202200n + BigInt(i)), emoji: i % 2 ? '👨‍👩‍👧‍👦' : '👍' })) });
 const setup = async () => {
   const h = await harness();
+  await h.flow.setPremiumEmojiEnabled(true);
   await h.session.createEditorSession(1, 1, 100);
   const block = h.blocks.makeBlock('paragraph', { html: '<b>مرحبًا</b> <a href="https://example.com">world</a>\nEnglish 👨‍👩‍👧‍👦 é' });
   await h.session.updateEditorSession(1, { blocks: [block] });
@@ -22,6 +23,65 @@ const setup = async () => {
   h.open = async () => { await h.flow.handlePremiumEmojiCallback(h.query('r:emoji:open')); await h.message('https://t.me/addemoji/Test'); };
   return h;
 };
+
+test('Premium emoji is hidden and blocked by default, with a persistent re-enable switch', async () => {
+  const h = await harness();
+  assert.equal(await h.flow.isPremiumEmojiEnabled(), false);
+  assert.equal(
+    h.ui.buildEditorToolsKeyboard('ar').inline_keyboard.flat()
+      .some(button => button.callback_data === 'r:emoji:open'),
+    false,
+  );
+  await h.session.createEditorSession(1, 1, 100);
+  await h.flow.handlePremiumEmojiCallback({
+    id: 'disabled-emoji',
+    from: { id: 1, language_code: 'ar' },
+    message: { chat: { id: 1, type: 'private' }, message_id: 100 },
+    data: 'r:emoji:open',
+  });
+  assert.equal(h.records.editorSessions[0].state, 'managing');
+  assert.match(
+    h.calls.find(call => call.method === 'answerCallbackQuery').args.text,
+    /معطّل/,
+  );
+  await h.flow.setPremiumEmojiEnabled(true);
+  assert.equal(await h.flow.isPremiumEmojiEnabled(), true);
+});
+
+test('disabling premium emoji during an active flow returns to tools and stops consuming editor input', async () => {
+  const h = await setup();
+  await h.open();
+  assert.equal(h.get().state, 'premium_emoji');
+  await h.flow.setPremiumEmojiEnabled(false);
+  assert.equal(await h.message('t.me/addemoji/Test'), true);
+  assert.equal(h.get().state, 'managing');
+  assert.equal(h.get().addPayload.premiumEmoji, undefined);
+  const tools = [...h.calls].reverse().find(call =>
+    call.method === 'editMessageText' && call.args.text === h.ui.editorCopy('ar').toolsText);
+  assert.equal(
+    tools.args.reply_markup.inline_keyboard.flat()
+      .some(button => button.callback_data === 'r:emoji:open'),
+    false,
+  );
+  assert.match(
+    h.calls.filter(call => call.method === 'sendMessage').at(-1).args.text,
+    /معطّل/,
+  );
+});
+
+test('returning from premium emoji preserves editor-origin button management visibility', async () => {
+  const h = await setup();
+  await h.session.updateEditorSession(1, {
+    addPayload: { toolsMenuManageButtons: true },
+  });
+  await h.open();
+  await h.press('back');
+
+  const tools = [...h.calls].reverse().find(call =>
+    call.method === 'editMessageText' && call.args.text === h.ui.editorCopy('ar').toolsText);
+  assert.equal(tools.args.reply_markup.inline_keyboard.flat()
+    .some(button => button.callback_data === 'r:buttons'), true);
+});
 
 test('valid Telegram pack URLs only; reject stickers, incomplete packs and invalid IDs', async () => {
   const { flow } = await harness();

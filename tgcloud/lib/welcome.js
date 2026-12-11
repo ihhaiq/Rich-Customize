@@ -2,7 +2,7 @@ import { api } from 'sdk';
 import { isRtlLocale, resolveLanguage, t } from 'lib/i18n';
 import { buildHelpDetailsBlock } from 'lib/legal';
 import { getLegacyState } from 'lib/backup-import';
-import { featureText } from 'lib/feature-access';
+import { openEditorToolsPanel } from 'lib/editor-block-flow';
 
 export const SHOWCASE_URL = 'https://t.me/durov/531';
 export const ADD_GROUP_URL = 'https://t.me/RichCustomizebot?startgroup=true';
@@ -49,6 +49,15 @@ export function buildWelcomeRichMessage(user, languageCode) {
           urlButton(t(locale, 'welcome.view_button'), SHOWCASE_URL),
         ],
       },
+      {
+        type: 'buttons',
+        buttons: [{
+          text: '🛠 أدوات إضافية',
+          callback_data: 'r:welcome:tools',
+          style: 'danger',
+        }],
+        align: 'center',
+      },
       { type: 'divider' },
       {
         type: 'footer',
@@ -65,19 +74,18 @@ export function buildWelcomeRichMessage(user, languageCode) {
   return richMessage;
 }
 
-export function buildWelcomeKeyboard(languageCode) {
+export function buildWelcomeKeyboard(languageCode, { includeTools = false } = {}) {
   const locale = resolveLanguage(languageCode);
-  return {
-    inline_keyboard: [
-      [
-        { text: t(locale, 'editor.new_button'), callback_data: 'r:starteditor', style: 'primary' },
-        { text: t(locale, 'welcome.add_group_button'), url: ADD_GROUP_URL },
-      ],
-      [
-        { text: featureText(locale, 'features'), callback_data: 'r:features' },
-        { text: 'حول البوت', callback_data: 'r:about' },
-      ],
+  const rows = [
+    [
+      { text: t(locale, 'editor.new_button'), callback_data: 'r:starteditor', style: 'primary' },
+      { text: t(locale, 'welcome.add_group_button'), url: ADD_GROUP_URL },
     ],
+  ];
+  if (includeTools) rows.push([{ text: '🛠 أدوات إضافية', callback_data: 'r:welcome:tools', style: 'danger' }]);
+  rows.push([{ text: 'ℹ️', callback_data: 'r:about' }]);
+  return {
+    inline_keyboard: rows,
   };
 }
 
@@ -160,6 +168,30 @@ function messageNotModified(error) {
 
 export async function handleWelcomeAboutCallback(query) {
   const data = String(query?.data || '');
+  if (data === 'r:welcome:tools' || data === 'r:tool:open') {
+    if (query?.message?.chat?.type !== 'private') {
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: 'افتح الأدوات الإضافية في المحادثة الخاصة مع البوت.',
+        show_alert: true,
+      });
+      return true;
+    }
+    await api.answerCallbackQuery({ callback_query_id: query.id });
+    const opened = await openEditorToolsPanel(
+      query.message.chat.id,
+      query.from?.id,
+      query.from?.language_code,
+      { newMessage: true },
+    );
+    if (opened && data === 'r:welcome:tools' && query.message.message_id) {
+      await api.deleteMessage({
+        chat_id: query.message.chat.id,
+        message_id: query.message.message_id,
+      });
+    }
+    return true;
+  }
   if (data !== 'r:about' && data !== 'r:welcome') return false;
 
   const chatId = query?.message?.chat?.id;
@@ -201,7 +233,7 @@ export async function handleWelcomeAboutCallback(query) {
         chat_id: chatId,
         message_id: messageId,
         text: buildWelcomeFallbackText(query.from, query.from?.language_code),
-        reply_markup: buildWelcomeKeyboard(query.from?.language_code),
+        reply_markup: buildWelcomeKeyboard(query.from?.language_code, { includeTools: true }),
       });
     }
   }

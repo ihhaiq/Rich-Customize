@@ -20,7 +20,7 @@ export async function harness({
     records[name] = [];
     tables[name] = new Proxy({ _name: name }, { get: (target, prop) => prop === '_name' ? target._name : { table: name, key: prop } });
   }
-  const keys = { goldenBroadcasts:'month', goldenAnnouncements:'key', goldenCampaigns:'month', goldenClaims:'key', legacyStates:'namespace', miniappBridgeRequests:'requestId', editorSessions: 'userId', editorAlbumItems: 'key', maintenanceLocks: 'name', processedUpdates: 'updateId', requestWindows: 'key', richPages: 'pageId', pageBackupTransfers:'code', pageSnapshots:'snapshotId', usageUsers: 'userId', userAliases: 'username', userAliasSyncs: 'userId', editorSubscriptions: 'userId', editorEntitlementEvents:'eventId', editorGiftEntitlements:'requestId', richDonateBridge:'key', managedBotOrders:'orderId', managedBotPayments:'chargeId', managedBotLicenses:'licenseId', brandingEntitlements:'userId', brandingPreferences:'userId', forumTopicDefaults:'chatId', subscriptionReminderScans:'id', subscriptionReminderDeliveries:'key', developerBroadcastChats:'chatId', developerBroadcastExclusions:'destinationId', marketingCampaignAttribution:'userId', featureBetaUsers:'userId', featureWaitlist:'key', autoCompletionConfigs:'chatId', autoCompletionPostEvents:'key' };
+  const keys = { goldenBroadcasts:'month', goldenAnnouncements:'key', goldenCampaigns:'month', goldenClaims:'key', legacyStates:'namespace', miniappBridgeRequests:'requestId', editorSessions: 'userId', editorAlbumItems: 'key', maintenanceLocks: 'name', processedUpdates: 'updateId', requestWindows: 'key', richPages: 'pageId', pageBackupTransfers:'code', pageSnapshots:'snapshotId', usageUsers: 'userId', userAliases: 'username', userAliasSyncs: 'userId', editorSubscriptions: 'userId', editorEntitlementEvents:'eventId', editorGiftEntitlements:'requestId', richDonateBridge:'key', managedBotOrders:'orderId', managedBotPayments:'chargeId', managedBotLicenses:'licenseId', brandingEntitlements:'userId', brandingPreferences:'userId', forumTopicDefaults:'chatId', subscriptionReminderScans:'id', subscriptionReminderDeliveries:'key', developerBroadcastChats:'chatId', developerBroadcastExclusions:'destinationId', marketingCampaignAttribution:'userId', featureBetaUsers:'userId', featureWaitlist:'key', autoCompletionConfigs:'chatId', autoCompletionPostEvents:'key', autoCompletionReactions:'key' };
   const clone = (v) => v == null ? v : JSON.parse(JSON.stringify(v));
   class BotApiError extends Error {
     constructor(code, description) {
@@ -34,14 +34,18 @@ export async function harness({
       if (!queryHandler) return [];
       return clone(await queryHandler(query, { records }));
     },
-    async $count(table, predicate = () => true) {
-      return records[table._name].filter(predicate).length;
+    async $count(table, where) {
+      if (where != null && where._sdkDbCondition !== true) {
+        throw new TypeError('db.$count requires an sdk/db condition');
+      }
+      return records[table._name].filter(where || (() => true)).length;
     },
     select() {
-      let name; let predicate = () => true; let sortColumn; let take = Infinity;
+      let name; let predicate = () => true; let sortColumn; let take = Infinity; let skip = 0;
       const q = { from(table) { name = table._name; return q; }, where(p) { predicate = p; return q; },
         orderBy(column) { sortColumn=column;return q; }, limit(n) {take=n;return q;},
-        async get() { return clone(records[name].find(predicate)); }, async all() { let rows=records[name].filter(predicate);if(sortColumn) rows.sort((a,b)=>a[sortColumn.key]-b[sortColumn.key]);return clone(rows.slice(0,take)); } };
+        offset(n) { skip=Math.max(0,Number(n)||0);return q; },
+        async get() { return clone(records[name].find(predicate)); }, async all() { let rows=records[name].filter(predicate);if(sortColumn) rows.sort((a,b)=>a[sortColumn.key]-b[sortColumn.key]);return clone(rows.slice(skip,skip+take)); } };
       return q;
     },
     update(table) {
@@ -165,15 +169,20 @@ export async function harness({
     administrators: {},
     adminListErrors: {},
   };
-  const eq = (column, value) => row => row[column.key] === value;
-  const lt = (column, value) => row => row[column.key] < value;
+  const markDbCondition = predicate => {
+    predicate._sdkDbCondition = true;
+    return predicate;
+  };
+  const eq = (column, value) => markDbCondition(row => row[column.key] === value);
+  const lt = (column, value) => markDbCondition(row => row[column.key] < value);
   const sql = (parts, ...values) => {
     const column = values[0];
     const expected = values[1];
     if (column?.key === 'username' && typeof expected === 'string') {
-      return row => String(row[column.key] || '').toLowerCase() === expected.toLowerCase();
+      return markDbCondition(row =>
+        String(row[column.key] || '').toLowerCase() === expected.toLowerCase());
     }
-    return () => false;
+    return markDbCondition(() => false);
   };
   sql.raw = query => ({ query: String(query) });
   const sdkOverrides = moduleMocks.sdk || {};
@@ -190,16 +199,17 @@ export async function harness({
     },
     'sdk/db': {
       eq,
-      inArray: (column, values) => row => values.includes(row[column.key]),
+      inArray: (column, values) => markDbCondition(row => values.includes(row[column.key])),
       lt,
-      lte: (column,value) => row => row[column.key]<=value,
+      lte: (column,value) => markDbCondition(row => row[column.key]<=value),
       asc: column => column,
       desc: column => column,
-      gt: (column, value) => row => row[column.key] > value,
-      gte: (column, value) => row => row[column.key] >= value,
-      isNull: column => row => row[column.key] === null || row[column.key] === undefined,
+      gt: (column, value) => markDbCondition(row => row[column.key] > value),
+      gte: (column, value) => markDbCondition(row => row[column.key] >= value),
+      isNull: column => markDbCondition(row =>
+        row[column.key] === null || row[column.key] === undefined),
       sql,
-      and: (...parts) => row => parts.every(p => p(row)),
+      and: (...parts) => markDbCondition(row => parts.every(p => p(row))),
     },
     schema: tables,
   };

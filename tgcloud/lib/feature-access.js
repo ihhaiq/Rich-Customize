@@ -1,6 +1,6 @@
 import { api, db } from 'sdk';
-import { and, eq, lte } from 'sdk/db';
-import { featureBetaUsers, featureWaitlist } from 'schema';
+import { and, asc, eq, lte } from 'sdk/db';
+import { featureBetaUsers, featureWaitlist, legacyStates } from 'schema';
 import { resolveLanguage } from 'lib/i18n';
 import { isDefinitePublishRejection, normalizePublishError } from 'lib/publish-errors';
 
@@ -16,6 +16,8 @@ export const FEATURE_REGISTRY = Object.freeze([
 const RELEASE_BATCH_SIZE = 20;
 const RELEASE_LEASE_SECONDS = 120;
 const MAX_RELEASE_ATTEMPTS = 5;
+const FEATURE_STATUS_NAMESPACE_PREFIX = 'feature_status:v1:';
+const REGISTRATION_PAGE_SIZE = 10;
 
 const COPY = Object.freeze({
   ar: {
@@ -518,16 +520,37 @@ function positiveUserId(value) {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-function featureByKey(key) {
-  return FEATURE_REGISTRY.find((feature) => feature.key === String(key)) || null;
+async function currentFeatureRegistry() {
+  const registry = [];
+  for (const feature of FEATURE_REGISTRY) {
+    const row = await db.select({ payload: legacyStates.payload })
+      .from(legacyStates)
+      .where(eq(legacyStates.namespace, FEATURE_STATUS_NAMESPACE_PREFIX + feature.key))
+      .get();
+    const storedStatus = row?.payload?.status;
+    registry.push({
+      ...feature,
+      status: storedStatus === 'beta' || storedStatus === 'released'
+        ? storedStatus
+        : feature.status,
+    });
+  }
+  return registry;
+}
+
+async function featureByKey(key) {
+  const knownFeature = FEATURE_REGISTRY.find((feature) => feature.key === String(key));
+  if (!knownFeature) return null;
+  const registry = await currentFeatureRegistry();
+  return registry.find((feature) => feature.key === knownFeature.key) || null;
 }
 
 function waitlistKey(userId, featureKey) {
   return String(featureKey) + ':' + String(userId);
 }
 
-function buttonsForFeatures(user, betaUser) {
-  return FEATURE_REGISTRY.map((feature) => {
+function buttonsForFeatures(user, betaUser, registry) {
+  return registry.map((feature) => {
     const available = feature.status === 'released'
       || (feature.status === 'beta' && betaUser);
     const label = featureText(user?.language_code, feature.nameKey);
@@ -549,10 +572,82 @@ async function betaUser(userId) {
 }
 
 export async function isFeatureAvailable(userId, featureKey = 'auto_completion_signature') {
-  const feature = featureByKey(featureKey);
+  const feature = await featureByKey(featureKey);
   if (!feature) return false;
   if (feature.status === 'released') return true;
   return feature.status === 'beta' && await betaUser(userId);
+}
+
+export async function listFeatureControls() {
+  const registry = await currentFeatureRegistry();
+  return Promise.all(registry.map(async (feature) => ({
+    ...feature,
+    title: featureText('ar', feature.nameKey),
+    registrationCount: await db.$count(
+      featureWaitlist,
+      eq(featureWaitlist.featureKey, feature.key),
+    ),
+  })));
+}
+
+export async function listFeatureRegistrations(featureKey, requestedPage = 0) {
+  const feature = await featureByKey(featureKey);
+  if (!feature) return null;
+  const registrationCount = await db.$count(
+    featureWaitlist,
+    eq(featureWaitlist.featureKey, feature.key),
+  );
+  const pageCount = Math.max(1, Math.ceil(registrationCount / REGISTRATION_PAGE_SIZE));
+  const page = Math.min(Math.max(0, Number(requestedPage) || 0), pageCount - 1);
+  const registrations = await db.select().from(featureWaitlist)
+    .where(eq(featureWaitlist.featureKey, feature.key))
+    .orderBy(asc(featureWaitlist.userId))
+    .limit(REGISTRATION_PAGE_SIZE)
+    .offset(page * REGISTRATION_PAGE_SIZE)
+    .all();
+  return {
+    feature: { ...feature, title: featureText('ar', feature.nameKey) },
+    registrations,
+    registrationCount,
+    page,
+    pageCount,
+  };
+}
+
+export async function setFeatureReleaseStatus(featureKey, status, actorId) {
+  const knownFeature = FEATURE_REGISTRY.find((feature) => feature.key === String(featureKey));
+  const actor = positiveUserId(actorId);
+  if (!knownFeature || !actor || !['beta', 'released'].includes(status)) {
+    throw new Error('A valid feature, status, and developer ID are required.');
+  }
+  const namespace = FEATURE_STATUS_NAMESPACE_PREFIX + knownFeature.key;
+  const existing = await db.select().from(legacyStates)
+    .where(eq(legacyStates.namespace, namespace)).get();
+  const updatedAt = Math.max(
+    Math.floor(Date.now() / 1000),
+    Number(existing?.updatedAt || 0) + 1,
+  );
+  const payload = {
+    version: 1,
+    status,
+    updatedBy: actor,
+  };
+  if (existing) {
+    const updated = await db.update(legacyStates).set({ payload, updatedAt })
+      .where(and(
+        eq(legacyStates.namespace, namespace),
+        eq(legacyStates.updatedAt, Number(existing.updatedAt || 0)),
+      )).returning({ namespace: legacyStates.namespace }).run();
+    if (!updated?.length) throw new Error('Feature release state changed concurrently; reopen the panel and retry.');
+    return;
+  }
+  const inserted = await db.insert(legacyStates).values({
+    namespace,
+    payload,
+    updatedAt,
+  }).onConflictDoNothing({ target: legacyStates.namespace })
+    .returning({ namespace: legacyStates.namespace }).run();
+  if (!inserted?.length) throw new Error('Feature release state was created concurrently; reopen the panel and retry.');
 }
 
 export async function listBetaUsers() {
@@ -613,8 +708,9 @@ async function sendScreen(chatId, text, buttons, messageId = null) {
 export async function showFeatureMenu(chatId, user, messageId = null) {
   const id = positiveUserId(user?.id);
   const beta = id !== null && await betaUser(id);
+  const registry = await currentFeatureRegistry();
   const title = featureText(user?.language_code, 'features');
-  const buttons = buttonsForFeatures(user, beta);
+  const buttons = buttonsForFeatures(user, beta, registry);
   await sendScreen(
     chatId,
     title + (beta ? '\n' + featureText(user?.language_code, 'beta') : ''),
@@ -725,7 +821,7 @@ export async function handleFeatureCallback(query) {
   }
   const match = data.match(/^r:feature:(soon|signup):([a-z0-9_]{1,48})$/);
   if (!match) return false;
-  const feature = featureByKey(match[2]);
+  const feature = await featureByKey(match[2]);
   if (!feature) {
     await api.answerCallbackQuery({
       callback_query_id: query.id,
@@ -795,12 +891,33 @@ async function deliverReleaseNotice(row, now, registry = FEATURE_REGISTRY) {
 
 export async function runFeatureReleaseTick(
   now = Math.floor(Date.now() / 1000),
-  registry = FEATURE_REGISTRY,
+  registry = null,
 ) {
-  const released = registry.filter((feature) => feature.status === 'released');
+  const activeRegistry = registry || await currentFeatureRegistry();
+  const released = activeRegistry.filter((feature) => feature.status === 'released');
   if (!released.length) return 0;
   let delivered = 0;
   for (const feature of released) {
+    const expiredSends = await db.select().from(featureWaitlist)
+      .where(and(
+        eq(featureWaitlist.featureKey, feature.key),
+        eq(featureWaitlist.status, 'sending'),
+        lte(featureWaitlist.leaseUntil, now),
+      ))
+      .limit(RELEASE_BATCH_SIZE)
+      .all();
+    for (const row of expiredSends) {
+      await db.update(featureWaitlist).set({
+        status: 'uncertain',
+        leaseUntil: 0,
+        notifiedAt: null,
+        updatedAt: now,
+      }).where(and(
+        eq(featureWaitlist.key, row.key),
+        eq(featureWaitlist.status, 'sending'),
+        lte(featureWaitlist.leaseUntil, now),
+      )).run();
+    }
     if (delivered >= RELEASE_BATCH_SIZE) break;
     for (const status of ['waiting', 'retry']) {
       if (delivered >= RELEASE_BATCH_SIZE) break;
@@ -826,7 +943,11 @@ export async function runFeatureReleaseTick(
           lte(featureWaitlist.leaseUntil, now),
         )).returning().run();
         if (!claimed?.length) continue;
-        await deliverReleaseNotice({ ...row, attempts: Number(row.attempts || 0) }, now, registry);
+        await deliverReleaseNotice(
+          { ...row, attempts: Number(row.attempts || 0) },
+          now,
+          activeRegistry,
+        );
         delivered += 1;
       }
     }

@@ -357,7 +357,12 @@ export function buildEditorKeyboard(session, languageCode) {
   return { inline_keyboard: rows };
 }
 
-export function buildEditorToolsKeyboard(languageCode, { canManage = false, includeBranding = false } = {}) {
+export function buildEditorToolsKeyboard(languageCode, {
+  canManage = false,
+  includeBranding = false,
+  premiumEmojiEnabled = false,
+  includeManageButtons = false,
+} = {}) {
   const copy = editorCopy(languageCode);
   const locale=resolveLanguage(languageCode);
   const brandingAction = canManage
@@ -373,22 +378,26 @@ export function buildEditorToolsKeyboard(languageCode, { canManage = false, incl
           : tr(locale, 'Remove branding — 99 ⭐️'),
         url: 'https://t.me/richDonateBot?start=cart_branding',
       }];
-  return {
-    inline_keyboard: [
-      [{ text: t(resolveLanguage(languageCode), 'emoji.title'), callback_data: 'r:emoji:open' }],
-      [{
-        text: 'للقنوات',
-        icon_custom_emoji_id: '4967657001023701985',
-        callback_data: 'r:channels_soon',
-      }],
-      brandingAction,
-      [
-        { text: copy.pages, callback_data: 'r:pages' },
-        { text: copy.manageButtons, callback_data: 'r:buttons' },
-      ],
-      [{ text: copy.back, callback_data: 'r:back' }],
-    ],
-  };
+  const rows = [];
+  if (premiumEmojiEnabled) {
+    rows.push([{ text: t(locale, 'emoji.title'), callback_data: 'r:emoji:open' }]);
+  }
+  rows.push(
+    [{
+      text: 'للقنوات',
+      icon_custom_emoji_id: '4967657001023701985',
+      callback_data: 'r:channels_soon',
+    }],
+    brandingAction,
+  );
+  rows.push(includeManageButtons
+    ? [
+      { text: copy.pages, callback_data: 'r:pages' },
+      { text: copy.manageButtons, callback_data: 'r:buttons' },
+    ]
+    : [{ text: copy.pages, callback_data: 'r:pages' }]);
+  rows.push([{ text: copy.back, callback_data: 'r:back' }]);
+  return { inline_keyboard: rows };
 }
 
 export function buildAddBlockKeyboard(languageCode) {
