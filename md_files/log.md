@@ -2004,5 +2004,7 @@
 - **الملفات:** `app/miniapp_static/radial_block_menu.js`,
   `app/miniapp_static/editor.html`,
   `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
-- **التحقق:** يتطلب node --check والاختبارات والنشر.
-- **GitHub/النشر:** تغييرات محلية حتى اكتمال الفحص والدفع والنشر.
+- **التحقق:** نجح node --check واختبارات redesign/guards 19/19،
+  ونُشر Telegram Cloud Revision 286؛ تأكد الأصل المباشر من الإصدارين
+  `0.1.5` و`0.3.127` ومن رفع مركز القوس بمقدار 64px.
+- **GitHub/النشر:** رُفع commit `2a2502a5` ونُشر Telegram Cloud بنجاح.
