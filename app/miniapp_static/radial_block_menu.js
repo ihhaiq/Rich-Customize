@@ -164,7 +164,7 @@
     if(!plus) plus = document.getElementById("addToolsBtn");
     if(!container || !plus) return;
 
-    const bounds = container.getBoundingClientRect();
+    const bounds = layer?.getBoundingClientRect?.() || container.getBoundingClientRect();
     const plusBounds = plus.getBoundingClientRect();
     cx = plusBounds.left + plusBounds.width / 2 - bounds.left;
     cy = plusBounds.top + plusBounds.height / 2 - bounds.top;
@@ -402,7 +402,7 @@
     closeOnUp = event.target === layer;
     off0 = off;
     const rect = layer.getBoundingClientRect();
-    angle0 = angleAt(event.clientX - rect.left + cx - cx,event.clientY - rect.top);
+    angle0 = angleAt(event.clientX - rect.left,event.clientY - rect.top);
     prevRaw = off;
     prevTime = performance.now();
     lastMoveTime = prevTime;

@@ -1962,3 +1962,17 @@
 - **GitHub/النشر:** رُفع commit إصلاح الواجهة `2018a0d` إلى
   `serverless-cleanup` ونُشر Telegram Cloud. لا يُدّعى فحص تفاعلي داخل
   Telegram WebView بعد.
+## 2026-12-13 — تصحيح تموضع الدوائر فوق زر الإرسال
+
+- **التغيير:** غيّرت طبقة قائمة البلوكات الدائرية إلى تموضع fixed على كامل
+  viewport وحسّبت موقع الدوائر والفهرس المحدد نسبةً لمركز زر الإضافة الحقيقي،
+  وصححت حساب زاوية السحب وألغيت backdrop-filter خلف الدوائر.
+- **السبب:** الصورة أظهرت القوس يتموضع حول سياق المحرر بدل مركز الزر نفسه،
+  مع ظهور بلور خلف الدائرة وفصل بصري عن التوزيع المطلوب.
+- **الملفات:** `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح `node --check` واختبارات redesign/guards 19/19،
+  ونجح فحص الأصول. لم تُجرَ معاينة مرئية داخل Telegram WebView بعد.
+- **GitHub/النشر:** التغييرات جاهزة للدفع والنشر؛ لم تُنفّذ المنصتين بعد هذا التصحيح.
