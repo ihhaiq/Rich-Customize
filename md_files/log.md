@@ -1990,5 +1990,7 @@
   `app/miniapp_static/radial_block_menu.css`,
   `app/miniapp_static/editor.html`,
   `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
-- **التحقق:** تحتاج إعادة تشغيل node --check والاختبارات ثم النشر لـTelegram.
-- **GitHub/النشر:** تغييرات محلية حتى اكتمال الفحص والدفع والنشر.
+- **التحقق:** نجح `node --check` واختبارات redesign/guards 19/19،
+  ونُشر Telegram Cloud Revision 285. ظهرت قيم الظهور والإغلاق الأسرع
+  والتثبيت السلس في الأصل المباشر، ولم تُجرَ معاينة WebView تفاعلية بعد.
+- **GitHub/النشر:** رُفع commit `91a84532` ونُشر Telegram Cloud بنجاح.
