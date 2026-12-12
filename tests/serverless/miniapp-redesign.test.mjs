@@ -75,14 +75,15 @@ test('plus button opens the independent radial block menu from the real catalog'
   assert.match(app,/items: \(\) => BLOCKS\.map/);
   assert.match(app,/add: type => addBlock\(type\)/);
   assert.match(app,/window\.RadialBlockMenu\?\.isOpen/);
-  assert.match(script,/const R = 112/);
-  assert.match(script,/const STEP = 30/);
+  assert.match(script,/radial-block-track/);
+  assert.match(script,/function onTrackPointerDown/);
+  assert.match(script,/function onTrackPointerMove/);
   assert.match(script,/disableVerticalSwipes/);
   assert.match(script,/enableVerticalSwipes/);
   assert.match(script,/window\.RichEditorBlockCatalog\?\.add/);
   assert.match(script,/requestAnimationFrame/);
   assert.doesNotMatch(script,/Math\.pow\s*\(\s*-\s*d\s*\/24\s*,?|\-\(d\/24\)\*\*2/);
-  assert.match(styles,/touch-action:none/);
+  assert.match(styles,/touch-action:pan-x/);
   assert.match(styles,/prefers-reduced-motion:\s*reduce/);
   assert.match(styles,/width:48px/);
   assert.match(styles,/#editorView\{/);
@@ -91,13 +92,14 @@ test('plus button opens the independent radial block menu from the real catalog'
   assert.match(styles,/backdrop-filter:none/);
   assert.match(script,/radial-menu-open/);
   assert.match(script,/window\.addEventListener\("resize"/);
-  assert.match(script,/const D = 340/);
-  assert.match(script,/const D = 220/);
-  assert.match(script,/vel \*= 0\.925/);
-  assert.match(script,/off \+= \(raw - off\) \* 0\.32/);
-  assert.match(script,/bounds\.top - 64/);
+  assert.match(script,/elapsed \/ 180/);
+  assert.match(script,/elapsed \/ 140/);
+  assert.match(script,/trackOffset \+= \(target - trackOffset\)/);
   assert.match(script,/document\.body\.appendChild\(layer\)/);
   assert.match(script,/layer\.hidden = false;/);
+  assert.match(script,/radial-block-track/);
+  assert.match(script,/track\.addEventListener\("pointerdown"/);
+  assert.match(script,/onTrackPointerMove/);
 });
 
 test('Mini App radial errors report to the configured Telegram error channel path', () => {
@@ -264,7 +266,7 @@ test('redesigned save and anchor controls preserve existing editor services', ()
   assert.match(livePreview,/window\.RichMiniAppAccess\?\.redesignEnabled === true/);
   assert.match(inlineTools,/label: String\(data\.display_name \|\| name\)/);
   assert.match(features,/RichMiniAppAnchorDeleteBlocked\?\.\(\[\.\.\.state\.selected\]\)/);
-  assert.match(html,/app\.js\?v=0\.3\.128/);
+  assert.match(html,/app\.js\?v=0\.3\.129/);
   assert.match(html,/live_preview\.js\?v=0\.3\.105/);
   assert.match(html,/miniapp_i18n\.js\?v=0\.3\.84/);
   assert.match(html,/miniapp_i18n_coverage\.js\?v=0\.3\.52/);
