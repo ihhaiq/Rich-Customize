@@ -1872,5 +1872,6 @@
   اختبارات redesign المركزة، ونجح `git diff --check`. لم يُشغّل المتصفح
   أو Telegram WebView؛ لذلك لا يُدّعى تحقق بصري أو تفاعلي في الواجهة
   الحية.
-- **GitHub/النشر:** لا commit أو GitHub push أو نشر Telegram/Cloudflare
-  بعد. النشر يحتاج التفويض المتفق عليه في مشروع الصيانة.
+- **GitHub/النشر:** رُفع إلى GitHub على فرع `serverless-cleanup`
+  بالـcommit `da5e079`. لا يوجد نشر Telegram/Cloudflare مفعّل بهذا التغيير،
+  ولن يُنفّذ نشر `tgcloud push` ضمن هذا الطلب.
