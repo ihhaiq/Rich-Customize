@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" style="visibility:hidden">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta http-equiv="cache-control" content="no-store">
   <title>Rich Customize</title>
@@ -11,11 +11,19 @@
     *{box-sizing:border-box}
     html,body{margin:0;min-height:100%;background:#0b0d10;color:#f5f7fa;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
     body{min-height:100vh;display:grid;place-items:center;padding:24px}
-    .gate{width:min(360px,100%);text-align:center}
-    .spinner{width:34px;height:34px;margin:0 auto 16px;border:3px solid rgba(255,255,255,.16);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
-    h1{margin:0 0 8px;font-size:18px}
-    p{margin:0;color:#aeb6c2;font-size:14px;line-height:1.7}
-    @keyframes spin{to{transform:rotate(360deg)}}
+    .gate{position:relative;width:min(360px,calc(100vw - 32px));text-align:start}
+    .skeleton{display:grid;gap:12px;padding:16px;border:1px solid rgba(255,255,255,.10);border-radius:16px;background:#11151b}
+    .skeleton-head{display:flex;align-items:center;justify-content:space-between;height:24px}
+    .skeleton-toolbar,.skeleton-body{border:1px solid rgba(255,255,255,.08);border-radius:10px}
+    .skeleton-toolbar{display:flex;gap:8px;height:32px;padding:4px 8px}
+    .skeleton-body{display:flex;flex-direction:column;gap:8px;min-height:64px;padding:12px;background:#151a21}
+    .line{display:block;width:82%;height:8px;border-radius:999px;background:#252b34;background-image:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);background-size:160% 100%;animation:shimmer 1.2s ease-in-out infinite}
+    .line-title{width:58%;height:10px}
+    .line-action{width:44px;height:18px}
+    .line-wide{width:96%}.line-short{width:48%}
+    .bubble{position:absolute;inset-inline-start:16px;inset-block-end:-42px;width:max-content;max-width:calc(100vw - 32px);margin:0;padding:8px 12px;border:1px solid rgba(255,255,255,.10);border-radius:999px;background:#11151b;box-shadow:0 4px 16px rgba(0,0,0,.18);font-size:12px;line-height:16px;color:#f5f7fa}
+    @keyframes shimmer{from{background-position:140% 0}to{background-position:-140% 0}}
+    @media(prefers-reduced-motion:reduce){.line{animation:none}}
   </style>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="/miniapp/static/miniapp_serverless_api.js?v=0.3.83"></script>
@@ -65,9 +73,24 @@
 </head>
 <body>
   <main class="gate" aria-live="polite">
-    <div class="spinner" aria-hidden="true"></div>
-    <h1>جاري التحقق من جلسة تيليجرام</h1>
-    <p>لن يتم تحميل المحرر قبل اكتمال التحقق.</p>
+    <div class="skeleton" aria-hidden="true">
+      <div class="skeleton-head">
+        <span class="line line-title"></span>
+        <span class="line line-action"></span>
+      </div>
+      <div class="skeleton-toolbar">
+        <span class="line" style="width:20px"></span>
+        <span class="line" style="width:20px"></span>
+        <span class="line" style="width:20px"></span>
+        <span class="line" style="width:20px"></span>
+      </div>
+      <div class="skeleton-body">
+        <span class="line line-wide"></span>
+        <span class="line"></span>
+        <span class="line line-short"></span>
+      </div>
+    </div>
+    <p class="bubble">يتم التحقق من بعض الأشياء</p>
   </main>
 </body>
 </html>

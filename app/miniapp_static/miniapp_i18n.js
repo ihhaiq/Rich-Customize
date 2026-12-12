@@ -5,7 +5,7 @@
     ar: {
       "app.title":"Rich Customize Beta 0.3",
       "common.cancel":"إلغاء","common.save":"حفظ","common.delete":"حذف","common.done":"تم",
-      "common.all":"الكل","common.loading":"جاري التحميل…","common.unknown_error":"خطأ غير معروف","common.shortly":"بعد قليل",
+      "common.all":"الكل","common.loading":"جاري التحميل…","common.verifying":"يتم التحقق من بعض الأشياء","common.unknown_error":"خطأ غير معروف","common.shortly":"بعد قليل",
       "top.pages":"الصفحات المحفوظة","top.more":"المزيد","top.undo":"تراجع","top.redo":"إعادة",
       "top.text":"نص","top.list":"قائمة","top.table":"جدول","top.media":"مرفق","top.math":"معادلة","top.emoji":"الإيموجي",
       "toolbar.direction":"الاتجاه",
@@ -101,7 +101,7 @@
     en: {
       "app.title":"Rich Customize Beta 0.3",
       "common.cancel":"Cancel","common.save":"Save","common.delete":"Delete","common.done":"Done",
-      "common.all":"All","common.loading":"Loading…","common.unknown_error":"Unknown error","common.shortly":"shortly",
+      "common.all":"All","common.loading":"Loading…","common.verifying":"Checking a few things","common.unknown_error":"Unknown error","common.shortly":"shortly",
       "top.pages":"Saved pages","top.more":"More","top.undo":"Undo","top.redo":"Redo",
       "top.text":"Text","top.list":"List","top.table":"Table","top.media":"Media","top.math":"Equation","top.emoji":"Emoji",
       "toolbar.direction":"Direction",

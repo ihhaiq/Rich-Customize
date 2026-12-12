@@ -1,3 +1,113 @@
+## 2026-12-13 — إصلاح تفاعل البلوكات وقائمة النقاط الثلاث
+
+- **التغيير:** استُثني الضغط على حقول تحرير البلوك من مؤقت الضغط المطوّل حتى
+  لا يفقد النص تركيزه ولا تظهر قائمة الإجراءات أثناء الكتابة. قائمة أدوات
+  البلوك تتبع زر النقاط الثلاث نفسه، تفتح حوله من جهة مناسبة لمساحة الشاشة،
+  وتُغلق عند الضغط على الزر نفسه مرة ثانية؛ كما لا يمنع إلغاء نقرة الإصدار
+  بعد الضغط المطوّل نقرة زر الأدوات. أزيل تلوين خلفية/حدّ البلوك المحدد،
+  وخُفّضت حركة الضغط إلى أثر صغير وهادئ مع تعطيل تحريك سطح البلوك.
+- **السبب:** الفيديو أظهر أن محاولة وضع مؤشر الكتابة كانت تُعامل كضغط مطوّل،
+  فتُفتح القائمة من أسفل المحرر وتقطع التحرير؛ كما أن تمييز البلوك وحركة
+  الارتداد كانا مشتتين.
+- **الملفات:** `app/miniapp_static/interactions.js`,
+  `app/miniapp_static/block_quick_menu.js`,
+  `app/miniapp_static/popup_performance.js`,
+  `app/miniapp_static/live_preview.js`, `app/miniapp_static/app.js`,
+  `app/miniapp_static/editor_polish.css`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-block-interactions.test.mjs`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجحت الاختبارات المركزة (21/21) باستخدام
+  `node --experimental-vm-modules --test`، وفحص
+  `npm.cmd run check:miniapp` (62 أصلاً ثابتاً)، و`node --check` لملفات
+  JavaScript المتغيرة، و`git diff --check`. لم يُشغّل المتصفح أو Telegram
+  WebView؛ لذلك لا أدّعي تحققاً بصرياً تفاعلياً أو تحققاً على جهاز.
+- **GitHub/النشر:** لا commit أو GitHub push أو نشر جديد بعد؛ يلزم طلب/تفويض
+  منفصل لنشر هذه التعديلات إلى Telegram Cloud.
+
+## 2026-12-13 — جعل اختيار اقتراح `/` ينشئ البلوك مباشرة
+
+- **التغيير:** اختيار اقتراح بلوك مثل H3 صار ينفّذ الأمر وينشئ البلوك فوراً
+  بدلاً من نسخ تلميح `/h3 text` إلى حقل المؤلف وانتظار Enter. بقي تنفيذ
+  الأمر المكتوب يدوياً متاحاً، مع حفظ مستوى العنوان المحدد. عند الإنشاء
+  يُمسح حقل المؤلف وتُعاد أبعاده قبل تركيز محرر البلوك الجديد.
+- **السبب:** جعل اختيار النوع من القائمة يحقق توقع المستخدم: إنشاء بطاقة
+  البلوك داخل المحرر ثم الكتابة فيها مباشرة.
+- **الملفات:** `app/miniapp_static/app.js`,
+  `app/miniapp_static/editor_features.js`,
+  `tests/serverless/miniapp-slash-block-selection.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجحت الاختبارات المركزة (8/8)، و
+  `npm.cmd run check:miniapp` (62 أصلاً ثابتاً)، و`git diff --check`.
+  صفحة المعاينة المحلية كانت غير متاحة، ولم يُختبر التفاعل في Telegram
+  WebView.
+- **GitHub/النشر:** بعد طلب المالك في 2026-12-13، نُشرت الأصول إلى Telegram
+  Cloud بالإصدار 280. أكد `npm.cmd run status` تزامن 70 ملفاً وwebhook
+  متزامناً؛ أعادت `/app.js` و`/editor_features.js` وملفات CSS و`/editor`
+  HTTP 200، وتأكد وجود إصلاح اختيار الاقتراح في الملف المنشور. لا commit أو
+  GitHub push أو migrations أو تغييرات بيانات.
+
+## 2026-12-12 — إصلاح تحرير البلوك وتخطيط رأس المحرر
+
+- **التغيير:** حُوّل حجز مساحة مقبض السحب إلى خاصية منطقية حتى يبتعد النص
+  عنه في RTL وLTR. أُخرجت أدوات البلوك من التموضع المطلق المتراكب إلى صف
+  منفصل عند تحديد البلوك، مع محاذاتها إلى الطرف المقابل للمقبض. أصبح إدراج
+  بلوك نصي يركّز محرره فوراً. وعلى الشاشات الضيقة، صار العنوان والحفظ والحالة
+  وأدوات الرأس في صفوف واضحة، مع تمرير أفقي عند الحاجة.
+- **السبب:** منع تراكب المقبض وأزرار البلوك مع بداية النص، تسهيل بدء الكتابة
+  مباشرة بعد إضافة بلوك، ومعالجة تزاحم عناصر الرأس في لقطة الهاتف.
+- **الملفات:** `app/miniapp_static/app.js`,
+  `app/miniapp_static/editor_features.css`,
+  `app/miniapp_static/editor_polish.css`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح اختبار Mini App المركّز (13/13)، و
+  `npm.cmd run check:miniapp` (62 أصلاً ثابتاً)، و`git diff --check`.
+  لم تتوفر المعاينة المحلية على المنفذ 4174، ولم يُختبر التفاعل داخل
+  Telegram WebView.
+- **GitHub/النشر:** لا commit أو push أو نشر جديد؛ تعليمات هذه المهمة تمنع
+  `tgcloud push` رغم موافقة المالك على النشر. لم تُنفذ أي تغييرات backend
+  أو migrations.
+
+## 2026-12-12 — إنشاء سير عمل خبير تصميم الواجهات
+
+- **التغيير:** أضيف Agent وSkill محليان في VS Code، ونظام تصميم
+  `DESIGN.md` وقائمة فحص من 17 بنداً ودليل بحث/تعلم عملي. جُمعت إرشادات
+  ستة مصادر عامة بعد مراجعة ملفاتها المناسبة وتراخيصها؛ لم تُنسخ ملفاتها
+  ولم تثبّت أدوات أو حزم خارجية. أكدت التعليمات أن اتجاه Mini App يتبع
+  المستخدم واللغة ولا يُفرض RTL/LTR، وأن قواعد Open Graph لا تنطبق على
+  المسارات الخاصة `noindex`.
+- **تحسينات واجهة مرتبطة:** أعيد التكبير باللمس/المتصفح بعد إزالة قيود
+  viewport، وأعيد مؤشر تركيز لوحة المفاتيح لحقول المحرر، وأضيف `noindex`
+  لصفحة إدارة البوتات. عُدلت ألوان النص الخافت والنص فوق accent وحجم caption
+  token لتجاوز نسب التباين النصي المستهدفة؛ بقيت خطوط الحدود الخافتة مخصصة
+  للفصل لا لمؤشر التركيز أو الحالة الوحيد.
+- **السبب:** جعل قواعد التصميم قابلة للاستدعاء مستقبلاً، ومعالجة عيوب
+  وصول مثبتة أثناء فحص الواجهة الحقيقية دون تغيير وظائفها أو اتجاه المستخدم.
+- **الملفات:** `AGENTS.md`, `.github/agents/frontend-design.agent.md`,
+  `.github/skills/frontend-design/SKILL.md`, `DESIGN.md`,
+  `docs/README.md`, `app/miniapp_static/editor.html`,
+  `app/miniapp_static/index.html`, `app/miniapp_static/open-in-telegram.html`,
+  `app/miniapp_static/managed-bots.html`,
+  `app/miniapp_static/editor_polish.css`, `app/miniapp_static/tokens.css`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/docs/SKILL.md`,
+  `md_files/docs/design-polish-checklist.md`,
+  `md_files/docs/frontend-design-agent.md`, `md_files/log.md`.
+- **التحقق:** نجح اختبار Mini App المركّز (11/11)، واختبار اتجاه اللغة
+  المختار (1/1؛ الروسية LTR والعربية RTL)، و`npm.cmd run check:miniapp`
+  (62 ملفاً)، و`git diff --check`. اجتازت ثلاثة أزواج نص/خلفية قيم
+  4.5:1 في اختبار محسوب؛ هذا ليس تدقيق WCAG شاملاً. لم تُلتقط صور أو تُفحص
+  واجهة متصفح/Telegram فعلياً؛ لا يوجد preview server محلي جاهز، وتشغيل
+  المحرر يعتمد على Telegram `initData`. تبقى مراجعة خطوط الحدود والخطوط
+  القديمة الصغيرة، بقية اللغات، والتفاعل المرئي مطلوبة.
+- **GitHub/النشر:** نُشرت الأصول الثابتة الستة المتغيرة إلى Telegram Cloud
+  عبر `npm.cmd run deploy`؛ الإصدار 279 متزامن و`npm.cmd run status` أكد
+  70 ملفاً متزامناً. تحقق HTTP 200 من `/tokens.css` و
+  `/editor_polish.css` ومساري `/editor` و`/managed-bots`، وتأكدت قيمة
+  token ووسم noindex المنشوران. لا commit أو GitHub push أو نشر Cloudflare
+  Pages أو migrations. لم يتغير السلوك المالي ولا حاجة لتعديل Rich Donate.
+  عند اختبار مجموعة 22 اختباراً، نجح 21 وأخفق اختبار قديم واحد في
+  `miniapp-editor-library.test.mjs` لأنه يتوقع تعيين `pagesBtn.onclick`;
+  الفشل معروف وغير متعلق بتغييرات الوصول/التصميم المنشورة.
+
 ## 2026-12-12 — تحسين فصل سطح المحرر وإزالة حدود التركيز الداكنة
 
 - **التغيير:** أضيف token سماوي معتمد لخلفية مساحة المحرر فقط. أصبحت منطقة
@@ -1742,3 +1852,25 @@
 - **GitHub/النشر:** نُشرت النسخة 0.2.4 إلى Telegram Cloud revision 278 عبر
   `npm.cmd run deploy` في 2026-12-12؛ 70 ملفاً متزامنة وHTTP 200 لأصول
   app/editor_features/tokens/polish. لم يُنشأ GitHub push ولم تُنفذ migrations.
+## 2026-12-13 — استبدال المؤشر الدائري بسكيليتون صغير
+
+- **التغيير:** استبدلت شاشة التحقق الحالية بمخطط سكيليتون هادئ في شاشة
+  الدخول وداخل غطاء المحرر، وأضيفت فقّاعة صغيرة تقول
+  «يتم التحقق من بعض الأشياء». السكليتون يحافظ على اتجاه RTL/LTR، وتعمل
+  حركة الشيمر فقط عند السماح بالحركة وتُعطل مع reduced-motion.
+- **السبب:** استبدال تحميل المؤشر الدائري بحالة تحميل أقرب لتخطيط المحرر،
+  مع إبقاء حالة التحقق واضحة دون عنصر دوار كبير.
+- **الملفات:** `app/miniapp_static/index.html`,
+  `app/miniapp_static/editor.html`,
+  `app/miniapp_static/loading_overlay.css`,
+  `app/miniapp_static/loading_overlay.js`,
+  `app/miniapp_static/miniapp_i18n.js`,
+  `app/miniapp_static/app.js`,
+  `tests/serverless/miniapp-redesign.test.mjs`,
+  `md_files/log.md`.
+- **التحقق:** نجح `npm.cmd run check:miniapp` ونجحت 14/14
+  اختبارات redesign المركزة، ونجح `git diff --check`. لم يُشغّل المتصفح
+  أو Telegram WebView؛ لذلك لا يُدّعى تحقق بصري أو تفاعلي في الواجهة
+  الحية.
+- **GitHub/النشر:** لا commit أو GitHub push أو نشر Telegram/Cloudflare
+  بعد. النشر يحتاج التفويض المتفق عليه في مشروع الصيانة.

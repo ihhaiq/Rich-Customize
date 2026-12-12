@@ -17,7 +17,9 @@
   let previousFocus = null;
 
   function defaultText(){
-    return "انتظر شوية…";
+    const translated = window.MiniAppI18n?.t?.("common.verifying");
+    if (translated && translated !== "common.verifying") return translated;
+    return "يتم التحقق من بعض الأشياء";
   }
 
   function lockInterface(){

@@ -8,6 +8,18 @@ const root = new URL('../../app/miniapp_static/', import.meta.url);
 const read = name => readFileSync(new URL(name, root), 'utf8');
 const app = read('app.js');
 
+function contrastRatio(foreground, background) {
+  const luminance = color => {
+    const channels = color.match(/[a-f\d]{2}/gi).map(channel => parseInt(channel, 16) / 255);
+    const [red, green, blue] = channels.map(value =>
+      value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const first = luminance(foreground);
+  const second = luminance(background);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
 function anchorHelpers() {
   const start = app.indexOf('function uniqueMiniAppAnchorName(');
   const end = app.indexOf('\nfunction blockAnchorTargetDeletion(', start);
@@ -36,6 +48,51 @@ test('developer shortcut returns a regular shareable Mini App link', async () =>
     from:{id:developerId + 1},
   }),true);
   assert.equal(other.calls.some(call => call.method === 'sendMessage'),false);
+});
+
+test('Mini App entry pages preserve browser zoom and editor fields keep keyboard focus visible', () => {
+  for (const file of ['editor.html', 'index.html', 'open-in-telegram.html', 'managed-bots.html']) {
+    const html = read(file);
+    const viewport = html.match(/<meta name="viewport" content="([^"]+)"/)?.[1] || '';
+    assert.match(viewport, /width=device-width/);
+    assert.match(viewport, /initial-scale=1/);
+    assert.doesNotMatch(viewport, /maximum-scale|user-scalable\s*=\s*no/i);
+    assert.match(html, /<meta name="robots" content="noindex,nofollow,noarchive">/);
+  }
+
+  const styles = read('editor_polish.css');
+  assert.match(styles, /#editorView \.block-main :is\(input, textarea, select, \[contenteditable="true"\]\):focus-visible,[\s\S]*outline: 2px solid var\(--ink\) !important/);
+});
+
+test('startup verification uses a skeleton and small verification bubble', () => {
+  const editor = read('editor.html');
+  const entry = read('index.html');
+  const overlayStyles = read('loading_overlay.css');
+
+  assert.match(editor,/miniapp-wait-skeleton/);
+  assert.match(editor,/يتم التحقق من بعض الأشياء/);
+  assert.doesNotMatch(editor,/miniapp-wait-spinner/);
+  assert.match(entry,/class="bubble">يتم التحقق من بعض الأشياء<\/p>/);
+  assert.match(entry,/class="skeleton"/);
+  assert.doesNotMatch(entry,/class="spinner"/);
+  assert.match(overlayStyles,/prefers-reduced-motion:\s*reduce/);
+  assert.match(overlayStyles,/miniapp-wait-skeleton-body/);
+});
+
+test('editor text tokens meet AA contrast on their intended surfaces', () => {
+  const tokens = read('tokens.css');
+  const value = name => {
+    const match = tokens.match(new RegExp(`${name}:\\s*(#[a-f\\d]{6})`, 'i'));
+    assert.ok(match, `${name} token is a six-digit hex color`);
+    return match[1];
+  };
+  const accentText = value('--accentText');
+  const accent = value('--accent');
+  const muted = value('--ink-muted');
+
+  assert.ok(contrastRatio(accentText, accent) >= 4.5, 'text on the accent meets 4.5:1');
+  assert.ok(contrastRatio(muted, value('--surface')) >= 4.5, 'muted text on surface meets 4.5:1');
+  assert.ok(contrastRatio(muted, value('--panel2')) >= 4.5, 'muted text on the quiet surface meets 4.5:1');
 });
 
 test('redesigned UI activates for authenticated users without a developer or link flag', () => {
@@ -70,6 +127,23 @@ test('toolbar stays in one row and secondary blocks remain in their catalog cate
   assert.match(app,/menuButton\("add",mt\("page\.new"\)/);
   assert.match(read('toolbar_sections.js'),/openBlockCatalog\(""\)/);
   assert.match(styles,/html:root\.miniapp-redesign\.editor-input-focused \.bottom-actions\{\s*display:none!important/);
+});
+
+test('block editing controls reserve text space, stay at the opposite edge, and focus new text', () => {
+  const features = read('editor_features.css');
+  const styles = read('editor_polish.css');
+
+  assert.match(features, /\.block\{padding-inline-start:36px\}/);
+  assert.doesNotMatch(features, /\.block\{padding-left:36px\}/);
+  assert.match(styles, /\.block\.selected \.block-tools\s*\{[^}]*position: static !important;[^}]*justify-content: flex-end;/);
+  assert.match(app, /if\(\["paragraph","text","heading","footer","preformatted","blockquote","pullquote","mathematical_expression"\]\.includes\(type\)\)target\?\.focus\(\{preventScroll:true\}\)/);
+});
+
+test('small editor header gives page identity and action controls separate rows', () => {
+  const styles = read('editor_polish.css');
+
+  assert.match(styles, /@media \(max-width: 480px\)[\s\S]*grid-template-areas:\s*"title save"\s*"state state"\s*"more more"/);
+  assert.match(styles, /@media \(max-width: 480px\)[\s\S]*\.top-actions\s*\{[^}]*width: 100% !important;[^}]*overflow-x: auto !important/);
 });
 
 test('anchor data is uniquely named, linked to a real block and ordered before its target', () => {
@@ -128,9 +202,9 @@ test('redesigned save and anchor controls preserve existing editor services', ()
   assert.match(livePreview,/window\.RichMiniAppAccess\?\.redesignEnabled === true/);
   assert.match(inlineTools,/label: String\(data\.display_name \|\| name\)/);
   assert.match(features,/RichMiniAppAnchorDeleteBlocked\?\.\(\[\.\.\.state\.selected\]\)/);
-  assert.match(html,/app\.js\?v=0\.3\.120/);
-  assert.match(html,/live_preview\.js\?v=0\.3\.104/);
-  assert.match(html,/miniapp_i18n\.js\?v=0\.3\.83/);
+  assert.match(html,/app\.js\?v=0\.3\.122/);
+  assert.match(html,/live_preview\.js\?v=0\.3\.105/);
+  assert.match(html,/miniapp_i18n\.js\?v=0\.3\.84/);
   assert.match(html,/miniapp_i18n_coverage\.js\?v=0\.3\.52/);
   assert.match(html,/editor_features\.css\?v=0\.3\.36/);
   assert.match(html,/telegram_compact_layout\.css\?v=0\.3\.47/);
@@ -168,7 +242,7 @@ test('plus opens the block catalog and extra tools sit below preview', () => {
   const styles=read('editor_polish.css');
   const features=read('editor_features.js');
 
-  assert.match(html,/editor_polish\.css\?v=0\.2\.4/);
+  assert.match(html,/editor_polish\.css\?v=0\.2\.5/);
   assert.match(app,/openBlockCatalog\(""\)/);
   assert.match(features,/extraToolsModeBtn/);
   assert.match(features,/أدوات إضافية/);
@@ -193,10 +267,10 @@ test('editor surfaces float over the approved stage and keep save state beside t
   assert.match(styles,/html\[data-theme\] #editorView \.editor-main\s*\{[\s\S]*background: var\(--surface\) !important;[\s\S]*box-shadow: var\(--shadow-card\) !important/);
   assert.match(styles,/html\[data-theme\] #editorView \.save-state-row\s*\{[\s\S]*flex-direction: row !important;[\s\S]*direction: ltr !important/);
   assert.match(styles,/html\[data-theme\] #editorView \.save-page-btn,[\s\S]*border-radius: var\(--radius-pill\) !important;[\s\S]*min-height: 44px !important/);
-  assert.match(styles,/\.block-main :is\(input, textarea, select, \[contenteditable="true"\]\):focus-visible,[\s\S]*outline: none !important/);
+  assert.match(styles,/\.block-main :is\(input, textarea, select, \[contenteditable="true"\]\):focus-visible,[\s\S]*outline: 2px solid var\(--ink\) !important/);
   assert.match(docs,/owner approved one additional editor-only stage color on 2026-12-12/);
   assert.match(html,/tokens\.css\?v=0\.2\.4/);
-  assert.match(html,/editor_polish\.css\?v=0\.2\.4/);
+  assert.match(html,/editor_polish\.css\?v=0\.2\.5/);
 });
 
 test('refinement layer keeps sizes on the token scale and animates only transform and opacity', () => {

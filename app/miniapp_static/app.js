@@ -219,7 +219,7 @@ async function pollBridge(requestId){
     attempt+=1;
 
     if(Date.now()-started>8000){
-      waitOverlay?.setMessage("انتظر شوية…","بعدنا نجهز البيانات");
+      waitOverlay?.setMessage(mt("common.verifying"),"بعدنا نجهز البيانات");
     }
 
     let res;
@@ -262,7 +262,7 @@ async function api(path,options={}){
     const data=await parseApiResponse(res);
     if(res.status===202&&data?.request_id){
       const autoLock=Boolean(waitOverlay&&!waitOverlay.isActive());
-      if(autoLock)waitOverlay.show("انتظر شوية…","جاري تجهيز البيانات");
+      if(autoLock)waitOverlay.show(mt("common.verifying"),"جاري تجهيز البيانات");
       try{return await pollBridge(data.request_id)}
       finally{if(autoLock)waitOverlay.hide()}
     }
@@ -285,7 +285,7 @@ async function api(path,options={}){
   }
 }
 const waitOverlay=window.MiniAppWait;
-async function withWait(task,detail=""){if(!waitOverlay)return task();return waitOverlay.run(task,{message:"انتظر شوية…",detail})}
+async function withWait(task,detail=""){if(!waitOverlay)return task();return waitOverlay.run(task,{message:mt("common.verifying"),detail})}
 window.withMiniAppWait=withWait;
 function escapeHtml(s){return String(s??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]))}
 function stripHtml(s){return String(s??"").replace(/<[^>]*>/g,"").trim()}
@@ -963,14 +963,18 @@ function openAnchorSettings(anchor=null){
   nameInput.focus();
 }
 
-function addBlock(type,at=insertIndex,initialText=""){
+function addBlock(type,at=insertIndex,initialText="",options={}){
   if(!current||!canEditCurrent())return;
   if(type==="anchor"&&redesignEnabled){openAnchorSettings();return}
-  const block=defaultBlock(type);if(initialText&&["paragraph","heading","footer","preformatted","blockquote","pullquote","mathematical_expression"].includes(type))applyText(block,initialText);
+  const block=defaultBlock(type);
+  if(type==="heading"&&Number.isInteger(options.headingLevel))block.data.size=Math.max(1,Math.min(6,options.headingLevel));
+  if(initialText&&["paragraph","heading","footer","preformatted","blockquote","pullquote","mathematical_expression"].includes(type))applyText(block,initialText);
   const index=Number.isInteger(at)?Math.max(0,Math.min(at,current.blocks.length)):current.blocks.length;
   window.RichEditorPolish?.haptic?.("impactOccurred","light");
-  current.blocks.splice(index,0,block);normalizePositions();selectedBlockId=block.id;insertIndex=index+1;slashInput.value="";hideMenus();renderBlocks();animateBlockEntry(block.id);markDirty();pushHistory();
-  requestAnimationFrame(()=>{const target=blocksEl.querySelector(`[data-id="${block.id}"] textarea,[data-id="${block.id}"] input,[data-id="${block.id}"] [contenteditable="true"]`);target?.scrollIntoView({block:"center",behavior:"smooth"})});
+  current.blocks.splice(index,0,block);normalizePositions();selectedBlockId=block.id;insertIndex=index+1;slashInput.value="";autoGrow(slashInput);hideMenus();renderBlocks();animateBlockEntry(block.id);markDirty();pushHistory();
+  const target=blocksEl.querySelector(`[data-id="${block.id}"] textarea,[data-id="${block.id}"] input,[data-id="${block.id}"] [contenteditable="true"]`);
+  if(["paragraph","text","heading","footer","preformatted","blockquote","pullquote","mathematical_expression"].includes(type))target?.focus({preventScroll:true});
+  requestAnimationFrame(()=>target?.scrollIntoView({block:"center",behavior:"smooth"}));
 }
 function deleteBlock(id){if(!canEditCurrent()||blockAnchorTargetDeletion([id]))return;const i=current.blocks.findIndex(b=>b.id===id);if(i<0)return;window.RichEditorPolish?.haptic?.("impactOccurred","light");const previous=captureBlockLayout();animateBlockExit(id);current.blocks.splice(i,1);normalizePositions();selectedBlockId=null;renderBlocks();animateBlockLayout(previous);hideMenus();markDirty();pushHistory()}
 function moveBlock(id,delta){if(!canEditCurrent())return;const i=current.blocks.findIndex(b=>b.id===id),j=i+delta;if(i<0||j<0||j>=current.blocks.length)return;window.RichEditorPolish?.haptic?.("impactOccurred","light");const previous=captureBlockLayout();[current.blocks[i],current.blocks[j]]=[current.blocks[j],current.blocks[i]];normalizePositions();renderBlocks();animateBlockLayout(previous);markDirty();pushHistory()}
@@ -1238,13 +1242,13 @@ function renderBlocks(){
     }
     const tools=document.createElement("div");tools.className="block-tools";
     const controls=[
-      {icon:"more",label:mt("block.settings",{name:info(block.type).label}),action:()=>openBlockMenu(block)},
+      {icon:"more",label:mt("block.settings",{name:info(block.type).label}),action:anchor=>openBlockMenu(block,anchor)},
       {icon:"up",label:mt("action.move_up"),action:()=>moveBlock(block.id,-1),disabled:index===0},
       {icon:"down",label:mt("action.move_down"),action:()=>moveBlock(block.id,1),disabled:index===current.blocks.length-1},
       {icon:"delete",label:mt("action.delete_block"),action:()=>deleteBlock(block.id),danger:true},
     ];
     controls.forEach(control=>{
-      const button=document.createElement("button");button.type="button";button.className=`mini-btn${control.danger?" danger":""}`;button.disabled=Boolean(control.disabled);MiniAppIcons.mount(button,control.icon);button.setAttribute("aria-label",control.label);button.title=control.label;button.addEventListener("click",event=>{event.stopPropagation();selectBlock(block.id);control.action()});tools.appendChild(button);
+      const button=document.createElement("button");button.type="button";button.className=`mini-btn${control.danger?" danger":""}`;button.disabled=Boolean(control.disabled);MiniAppIcons.mount(button,control.icon);button.setAttribute("aria-label",control.label);button.title=control.label;button.addEventListener("click",event=>{event.stopPropagation();selectBlock(block.id);control.action(event.currentTarget)});tools.appendChild(button);
     });
     row.append(main,tools);article.appendChild(row);article.addEventListener("click",()=>selectBlock(block.id));blocksEl.appendChild(article);
   });
@@ -1824,7 +1828,7 @@ document.addEventListener("focusin",syncEditorFocusState,true);
 document.addEventListener("focusout",()=>requestAnimationFrame(syncEditorFocusState),true);
 
 async function boot(){
-  waitOverlay?.setMessage("انتظر شوية…","جاري تجهيز المحرر");
+  waitOverlay?.setMessage(mt("common.verifying"),"جاري تجهيز المحرر");
   if(!tg?.initData){
     updateSaveState(mt("save.open_in_telegram"));
     slashInput.disabled=true;
@@ -1869,7 +1873,7 @@ async function boot(){
   }
 
   try{
-    waitOverlay?.setMessage(mt("common.loading"),mt("pages.title"));
+    waitOverlay?.setMessage(mt("common.verifying"),mt("pages.title"));
     const pageData=await api("/miniapp/api/pages");
     window.RichMiniAppAccess.Golden_ticket=pageData?.Golden_ticket===true;
     window.RichMiniAppAccess.goldenGift=pageData?.golden_gift||null;
