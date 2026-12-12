@@ -1974,5 +1974,7 @@
   `app/miniapp_static/editor.html`,
   `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
 - **التحقق:** نجح `node --check` واختبارات redesign/guards 19/19،
-  ونجح فحص الأصول. لم تُجرَ معاينة مرئية داخل Telegram WebView بعد.
-- **GitHub/النشر:** التغييرات جاهزة للدفع والنشر؛ لم تُنفّذ المنصتين بعد هذا التصحيح.
+  ونجح فحص الأصول. نُشر Telegram Cloud Revision 284؛ تأكدت الملفات المباشرة
+  من الإصدارين `0.1.3` و`0.3.125` ومن `position:fixed` و`backdrop-filter:none`.
+  لم تُجرَ معاينة تفاعلية مرئية داخل Telegram WebView بعد.
+- **GitHub/النشر:** رُفع commit `03042ff1` ونُشر Telegram Cloud بنجاح.
