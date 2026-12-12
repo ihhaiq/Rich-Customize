@@ -2021,5 +2021,6 @@
   `app/miniapp_static/editor.html`,
   `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
 - **التحقق:** نجح node --check واختبارات redesign/guards 19/19،
-  ونجح فحص الأصول. يتطلب النشر واختبار Telegram WebView تأكيد الحركة بصرياً.
-- **GitHub/النشر:** تغييرات محلية حتى الفحص والدفع والنشر.
+  ونُشر Telegram Cloud Revision 287؛ تأكد الأصل المباشر من الإصدارين
+  `0.1.6` و`0.3.128` ومن وجود طبقة body وحلقة الافتتاح.
+- **GitHub/النشر:** رُفع commit `a7e0b08d` ونُشر Telegram Cloud بنجاح.
