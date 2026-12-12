@@ -38,7 +38,7 @@
 
   <!-- Theme and interaction layers -->
   <link rel="stylesheet" href="/miniapp/static/liquid_glass.css?v=0.3.19">
-  <link rel="stylesheet" href="/miniapp/static/loading_overlay.css?v=0.3.51">
+  <link rel="stylesheet" href="/miniapp/static/loading_overlay.css?v=0.3.52">
   <link rel="stylesheet" href="/miniapp/static/liquid_glass_dark.css?v=0.3.42">
   <link rel="stylesheet" href="/miniapp/static/interactions.css?v=0.3.21">
   <link rel="stylesheet" href="/miniapp/static/details_list_editor.css?v=0.3.41">
@@ -61,18 +61,29 @@
 </head>
 <body>
   <div id="miniappWaitOverlay" class="miniapp-wait-overlay" role="dialog" aria-modal="true" aria-hidden="false" aria-labelledby="miniappWaitText">
-    <div class="miniapp-wait-card">
+    <div class="miniapp-wait-card miniapp-editor-skeleton" aria-label="Loading editor" aria-busy="true">
       <div class="miniapp-wait-skeleton" aria-hidden="true">
-        <div class="miniapp-wait-skeleton-head">
-          <span></span>
-          <span></span>
-        </div>
-        <div class="miniapp-wait-skeleton-toolbar"><i></i><i></i><i></i><i></i></div>
-        <div class="miniapp-wait-skeleton-body">
-          <span class="line line-wide"></span>
-          <span class="line"></span>
-          <span class="line line-short"></span>
-        </div>
+        <header class="miniapp-wait-skeleton-topbar">
+          <div class="miniapp-wait-skeleton-title">
+            <span class="skeleton-line skeleton-title"></span>
+            <span class="skeleton-line skeleton-save"></span>
+          </div>
+          <span class="skeleton-action"></span>
+        </header>
+        <nav class="miniapp-wait-skeleton-toolbar" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </nav>
+        <main class="miniapp-wait-skeleton-canvas">
+          <section class="miniapp-wait-skeleton-block">
+            <span class="skeleton-line skeleton-wide"></span>
+            <span class="skeleton-line"></span>
+            <span class="skeleton-line skeleton-short"></span>
+          </section>
+        </main>
+        <footer class="miniapp-wait-skeleton-dock">
+          <span class="miniapp-wait-skeleton-add"></span>
+          <span class="miniapp-wait-skeleton-send"></span>
+        </footer>
       </div>
       <p id="miniappWaitText" class="miniapp-wait-text" dir="auto">يتم التحقق من بعض الأشياء</p>
       <p id="miniappWaitSubtext" class="miniapp-wait-subtext" dir="auto" hidden></p>

@@ -64,19 +64,28 @@ test('Mini App entry pages preserve browser zoom and editor fields keep keyboard
   assert.match(styles, /#editorView \.block-main :is\(input, textarea, select, \[contenteditable="true"\]\):focus-visible,[\s\S]*outline: 2px solid var\(--ink\) !important/);
 });
 
-test('startup verification uses a skeleton and small verification bubble', () => {
+test('startup verification uses the real editor skeleton and small verification bubble', () => {
   const editor = read('editor.html');
   const entry = read('index.html');
   const overlayStyles = read('loading_overlay.css');
 
   assert.match(editor,/miniapp-wait-skeleton/);
+  assert.match(editor,/miniapp-wait-skeleton-topbar/);
+  assert.match(editor,/miniapp-wait-skeleton-toolbar/);
+  assert.match(editor,/miniapp-wait-skeleton-canvas/);
+  assert.match(editor,/miniapp-wait-skeleton-dock/);
+  assert.match(editor,/miniapp-wait-skeleton-send/);
   assert.match(editor,/يتم التحقق من بعض الأشياء/);
   assert.doesNotMatch(editor,/miniapp-wait-spinner/);
   assert.match(entry,/class="bubble">يتم التحقق من بعض الأشياء<\/p>/);
   assert.match(entry,/class="skeleton"/);
+  assert.match(entry,/skeleton-canvas/);
+  assert.match(entry,/skeleton-dock/);
   assert.doesNotMatch(entry,/class="spinner"/);
   assert.match(overlayStyles,/prefers-reduced-motion:\s*reduce/);
-  assert.match(overlayStyles,/miniapp-wait-skeleton-body/);
+  assert.match(overlayStyles,/miniapp-wait-skeleton-canvas/);
+  assert.match(overlayStyles,/miniapp-wait-skeleton-block/);
+  assert.match(overlayStyles,/miniapp-wait-skeleton-dock/);
 });
 
 test('editor text tokens meet AA contrast on their intended surfaces', () => {

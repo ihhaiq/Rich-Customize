@@ -10,18 +10,20 @@
     :root{color-scheme:dark}
     *{box-sizing:border-box}
     html,body{margin:0;min-height:100%;background:#0b0d10;color:#f5f7fa;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-    body{min-height:100vh;display:grid;place-items:center;padding:24px}
-    .gate{position:relative;width:min(360px,calc(100vw - 32px));text-align:start}
-    .skeleton{display:grid;gap:12px;padding:16px;border:1px solid rgba(255,255,255,.10);border-radius:16px;background:#11151b}
-    .skeleton-head{display:flex;align-items:center;justify-content:space-between;height:24px}
-    .skeleton-toolbar,.skeleton-body{border:1px solid rgba(255,255,255,.08);border-radius:10px}
-    .skeleton-toolbar{display:flex;gap:8px;height:32px;padding:4px 8px}
-    .skeleton-body{display:flex;flex-direction:column;gap:8px;min-height:64px;padding:12px;background:#151a21}
-    .line{display:block;width:82%;height:8px;border-radius:999px;background:#252b34;background-image:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);background-size:160% 100%;animation:shimmer 1.2s ease-in-out infinite}
-    .line-title{width:58%;height:10px}
-    .line-action{width:44px;height:18px}
-    .line-wide{width:96%}.line-short{width:48%}
-    .bubble{position:absolute;inset-inline-start:16px;inset-block-end:-42px;width:max-content;max-width:calc(100vw - 32px);margin:0;padding:8px 12px;border:1px solid rgba(255,255,255,.10);border-radius:999px;background:#11151b;box-shadow:0 4px 16px rgba(0,0,0,.18);font-size:12px;line-height:16px;color:#f5f7fa}
+    body{min-height:100vh;display:grid;place-items:center;padding:16px;background:#E7F5FF;color:#1E2A44}
+    .gate{position:relative;width:min(760px,calc(100vw - 32px));height:min(620px,calc(100vh - 32px));height:min(620px,calc(100svh - 32px));min-height:320px;text-align:start}
+    .skeleton{position:relative;display:flex;flex-direction:column;width:100%;height:100%;border:1px solid #E3E6F0;border-radius:16px;background:#E7F5FF;box-shadow:0 1px 2px rgba(20,30,60,.06),0 4px 16px rgba(20,30,60,.06)}
+    .skeleton-head{display:flex;align-items:center;justify-content:space-between;height:64px;margin:16px 16px 8px;padding:12px 16px;border:1px solid #E3E6F0;border-radius:16px;background:#F8FAFD}
+    .skeleton-title{display:flex;flex-direction:column;gap:8px;width:58%}
+    .skeleton-toolbar{display:flex;align-items:center;gap:12px;height:44px;margin:0 16px 12px;padding:8px 12px;border:1px solid #E3E6F0;border-radius:10px;background:#F8FAFD}
+    .skeleton-canvas{flex:1;min-height:120px;margin:0 16px 88px;padding:12px;border:1px solid #E3E6F0;border-radius:16px;background:#F8FAFD}
+    .skeleton-block{display:flex;flex-direction:column;gap:12px;min-height:104px;padding:16px;border:1px solid #E3E6F0;border-radius:10px;background:#EFF4F8}
+    .skeleton-dock{position:absolute;inset-inline:16px;inset-block-end:16px;display:flex;align-items:center;justify-content:space-between;height:52px}
+    .line{display:block;width:82%;height:10px;border-radius:999px;background:#252b34;background-image:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);background-size:160% 100%;animation:shimmer 1.2s ease-in-out infinite}
+    .line-title{width:78%;height:10px}.line-save{width:42%;height:6px}.line-action{width:44px;height:44px;border:1px solid #E3E6F0;border-radius:10px;background:#EFF4F8}
+    .line-tool{width:24px;height:6px}.line-wide{width:96%}.line-short{width:48%}
+    .line-add{width:52px;height:52px;border:1px solid #E3E6F0;border-radius:999px;background:#F8FAFD}.line-send{width:calc(100% - 64px);height:52px;border:1px solid rgba(26,157,240,.32);border-radius:999px;background:rgba(26,157,240,.12)}
+    .bubble{position:absolute;inset-inline-start:16px;inset-block-end:-42px;width:max-content;max-width:calc(100vw - 32px);margin:0;padding:8px 12px;border:1px solid #E3E6F0;border-radius:999px;background:#F8FAFD;box-shadow:0 4px 16px rgba(20,30,60,.06);font-size:12px;line-height:16px;color:#1E2A44}
     @keyframes shimmer{from{background-position:140% 0}to{background-position:-140% 0}}
     @media(prefers-reduced-motion:reduce){.line{animation:none}}
   </style>
@@ -73,22 +75,30 @@
 </head>
 <body>
   <main class="gate" aria-live="polite">
-    <div class="skeleton" aria-hidden="true">
-      <div class="skeleton-head">
-        <span class="line line-title"></span>
+    <div class="skeleton" aria-label="Loading editor" aria-busy="true" aria-hidden="true">
+      <header class="skeleton-head">
+        <div class="skeleton-title">
+          <span class="line line-title"></span>
+          <span class="line line-save"></span>
+        </div>
         <span class="line line-action"></span>
-      </div>
-      <div class="skeleton-toolbar">
-        <span class="line" style="width:20px"></span>
-        <span class="line" style="width:20px"></span>
-        <span class="line" style="width:20px"></span>
-        <span class="line" style="width:20px"></span>
-      </div>
-      <div class="skeleton-body">
-        <span class="line line-wide"></span>
-        <span class="line"></span>
-        <span class="line line-short"></span>
-      </div>
+      </header>
+      <nav class="skeleton-toolbar">
+        <span class="line line-tool"></span><span class="line line-tool"></span>
+        <span class="line line-tool"></span><span class="line line-tool"></span>
+        <span class="line line-tool"></span><span class="line line-tool"></span>
+      </nav>
+      <main class="skeleton-canvas">
+        <section class="skeleton-block">
+          <span class="line line-wide"></span>
+          <span class="line"></span>
+          <span class="line line-short"></span>
+        </section>
+      </main>
+      <footer class="skeleton-dock">
+        <span class="line line-add"></span>
+        <span class="line line-send"></span>
+      </footer>
     </div>
     <p class="bubble">يتم التحقق من بعض الأشياء</p>
   </main>
