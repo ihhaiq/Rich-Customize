@@ -167,7 +167,7 @@
     const bounds = layer?.getBoundingClientRect?.() || container.getBoundingClientRect();
     const plusBounds = plus.getBoundingClientRect();
     cx = plusBounds.left + plusBounds.width / 2 - bounds.left;
-    cy = plusBounds.top + plusBounds.height / 2 - bounds.top;
+    cy = Math.max(136, plusBounds.top + plusBounds.height / 2 - bounds.top - 64);
     dir = cx > bounds.width / 2 ? -1 : 1;
 
     const viewportHeight = window.visualViewport?.height || window.innerHeight || bounds.height;
