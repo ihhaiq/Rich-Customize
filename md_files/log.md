@@ -1891,4 +1891,3 @@
 - **GitHub/النشر:** رُفع GitHub commits `da5e079` و`98f1350` مسبقاً إلى
   `serverless-cleanup`؛ Telegram Cloud نُشر حالياً، ولم يُنفّذ migration
   أو تغيير webhook أو schema أو `tgcloud migrate`.
-
