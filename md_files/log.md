@@ -1956,5 +1956,9 @@
   `app/miniapp_static/radial_block_menu.css`,
   `app/miniapp_static/editor.html`,
   `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
-- **التحقق:** يتطلب إعادة تشغيل node --check والاختبارات ثم النشر؛ لم يُنفذ النشر الحي بعد.
-- **GitHub/النشر:** تغييرات محلية حتى اكتمال الاختبارات والدفع والنشر.
+- **التحقق:** نجح `node --check`، نجحت 19/19 اختباراً مركزياً، نجح
+  `npm run check:miniapp`، ونُشر إلى Telegram Cloud Revision 283. تأكدت
+  الصفحة المباشرة من تحميل CSS وJS والإصدارين `0.1.2` و`0.3.124`.
+- **GitHub/النشر:** رُفع commit إصلاح الواجهة `2018a0d` إلى
+  `serverless-cleanup` ونُشر Telegram Cloud. لا يُدّعى فحص تفاعلي داخل
+  Telegram WebView بعد.

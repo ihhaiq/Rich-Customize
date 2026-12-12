@@ -111,7 +111,7 @@ export async function configureErrorLogChannel(target) {
   await api.sendMessage({
     chat_id: resolvedId,
     text: '✅ تم ربط قناة سجل أخطاء Rich Message Editor.\n\nراح توصل هنا الأخطاء غير المتوقعة بدون محتوى رسائل المستخدمين أو التوكنات.',
-    disable_notification: true,
+    disable_notification: false,
   });
 
   await writeConfig({
@@ -146,7 +146,7 @@ export async function testErrorLogChannel() {
   await api.sendMessage({
     chat_id: config.chatId,
     text: '✅ اختبار سجل الأخطاء ناجح.\n\nالقناة مربوطة وتستقبل التنبيهات.',
-    disable_notification: true,
+    disable_notification: false,
   });
   return true;
 }
@@ -314,7 +314,7 @@ export async function testErrorLogTemplate() {
   await api.sendRichMessage({
     chat_id: config.chatId,
     rich_message: buildEmptyErrorTestRichMessage(new Date().toISOString()),
-    disable_notification: true,
+    disable_notification: false,
   });
   return true;
 }
@@ -357,7 +357,7 @@ export async function logError(scope, error, context = {}) {
       await api.sendRichMessage({
         chat_id: config.chatId,
         rich_message: buildErrorRichMessage(scopeText, error, context, isoTime),
-        disable_notification: true,
+        disable_notification: false,
       });
     } catch (richError) {
       console.warn('Could not send rich error log; using text fallback', richError);
@@ -368,7 +368,7 @@ export async function logError(scope, error, context = {}) {
         await api.sendMessage({
           chat_id: config.chatId,
           text: fallbackText,
-          disable_notification: true,
+          disable_notification: false,
           ...(fallbackMarkup ? { reply_markup: fallbackMarkup } : {}),
         });
       } catch (buttonFallbackError) {
@@ -379,7 +379,7 @@ export async function logError(scope, error, context = {}) {
         await api.sendMessage({
           chat_id: config.chatId,
           text: fallbackText,
-          disable_notification: true,
+          disable_notification: false,
         });
       }
     }
