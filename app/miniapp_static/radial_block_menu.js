@@ -37,6 +37,7 @@
   let prevTime = 0;
   let lastMoveTime = 0;
   let closeTimer = 0;
+  let plusRestRect = null;
 
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
@@ -154,6 +155,8 @@
     dragZone.style.height = `${geometryR + 96}px`;
     dragZone.style.left = `${cx - zoneSize / 2}px`;
     dragZone.style.top = `${Math.max(12,cy - geometryR - 48)}px`;
+
+    if(!plusRestRect) plusRestRect = plus.getBoundingClientRect();
   }
 
   function rub(value){
@@ -194,7 +197,9 @@
 
     for(let i=0;i<buttons.length;i++){
       const button = buttons[i];
-      if(chosen === i) continue;
+      const zoneRect = dragZone.getBoundingClientRect();
+      const localCx = cx - zoneRect.left;
+      const localCy = cy - zoneRect.top;
       const p = BASE + i * geometryStep - displayOff;
       const visible = p >= MIN && p <= MAX;
       let opacity = 0;
@@ -213,8 +218,8 @@
         focusDistance = distance;
         focusIndex = i;
       }
-      button.style.left = `${cx - 24}px`;
-      button.style.top = `${cy - 24}px`;
+      button.style.left = `${localCx - 24}px`;
+      button.style.top = `${localCy - 24}px`;
       button.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
       button.style.opacity = String(opacity);
       button.style.pointerEvents = opacity > 0.5 ? "auto" : "none";
@@ -225,6 +230,7 @@
     }
 
     if(focusIndex >= 0){
+      const previousIndex = chosenIndex;
       chosen = focusIndex;
       chosenIndex = focusIndex;
       const button = buttons[focusIndex];
@@ -235,7 +241,7 @@
         nameBubble.style.left = `${cx}px`;
         nameBubble.style.top = `${Math.max(12,cy - 88)}px`;
       }
-      haptic("selectionChanged");
+      if(previousIndex >= 0 && previousIndex !== focusIndex) haptic("selectionChanged");
     }else{
       nameBubble.classList.remove("is-visible");
     }
@@ -249,6 +255,9 @@
 
     for(let i=0;i<buttons.length;i++){
       const button = buttons[i];
+      const zoneRect = dragZone.getBoundingClientRect();
+      const localCx = cx - zoneRect.left;
+      const localCy = cy - zoneRect.top;
       const p = BASE + i * geometryStep - off;
       const rk = clamp((p - MIN)/geometryStep,0,5);
       const progress = clamp((elapsed - rk * S)/D,0,1);
@@ -258,8 +267,8 @@
       const openingR = geometryR * (0.2 + 0.8 * a);
       const x = dir * openingR * Math.sin(radians);
       const y = -openingR * Math.cos(radians);
-      button.style.left = `${cx - 24}px`;
-      button.style.top = `${cy - 24}px`;
+      button.style.left = `${localCx - 24}px`;
+      button.style.top = `${localCy - 24}px`;
       button.style.transform = `translate3d(${x}px,${y}px,0) scale(${0.5 + 0.5 * a})`;
       button.style.opacity = String(clamp(a * 2,0,1) * (p >= MIN && p <= MAX ? 1 : 0));
       button.style.pointerEvents = "none";
@@ -290,6 +299,9 @@
       const elapsed = performance.now() - start;
       for(let i=0;i<buttons.length;i++){
         const button = buttons[i];
+        const zoneRect = dragZone.getBoundingClientRect();
+        const localCx = cx - zoneRect.left;
+        const localCy = cy - zoneRect.top;
         const p = BASE + i * geometryStep - off;
         const rk = clamp((p - MIN)/geometryStep,0,5);
         const progress = clamp((elapsed - (5 - rk) * S)/D,0,1);
@@ -297,6 +309,8 @@
         const radians = p * Math.PI / 180;
         const x = dir * geometryR * a * Math.sin(radians);
         const y = -geometryR * a * Math.cos(radians);
+        button.style.left = `${localCx - 24}px`;
+        button.style.top = `${localCy - 24}px`;
         button.style.transform = `translate3d(${x}px,${y}px,0) scale(${0.5 + 0.5 * a})`;
         button.style.opacity = String(clamp(a * 2,0,1));
         button.style.pointerEvents = "none";
@@ -330,13 +344,19 @@
     document.documentElement.classList.add("radial-menu-open");
     setVerticalSwipes(false);
 
+    plusRestRect = plus?.getBoundingClientRect?.() || plusRestRect;
     plus?.classList.add("radial-is-open");
     plus?.style.setProperty("position","fixed","important");
-    plus?.style.setProperty("left",`${cx - 26}px`,"important");
-    plus?.style.setProperty("top",`${cy - 26}px`,"important");
+    plus?.style.setProperty("left",`${plusRestRect.left}px`,"important");
+    plus?.style.setProperty("top",`${plusRestRect.top}px`,"important");
     plus?.style.setProperty("z-index","1202","important");
     plus?.setAttribute("aria-expanded","true");
     haptic("impactOccurred","light");
+
+    requestAnimationFrame(() => {
+      plus?.style.setProperty("left",`${cx - 26}px`,"important");
+      plus?.style.setProperty("top",`${cy - 26}px`,"important");
+    });
 
     if(reducedMotion()){
       isOpening = false;
@@ -351,6 +371,10 @@
     if(!isOpen) return;
     plus?.classList.remove("radial-is-open");
     plus?.classList.add("radial-is-closing");
+    if(plusRestRect){
+      plus?.style.setProperty("left",`${plusRestRect.left}px`,"important");
+      plus?.style.setProperty("top",`${plusRestRect.top}px`,"important");
+    }
     closeReverse();
   }
 

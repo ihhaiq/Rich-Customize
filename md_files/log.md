@@ -2057,3 +2057,19 @@
   وتأكد أصل `radial_block_menu.js` من وجود منطقة القوس ومركز الإرسال،
   ولا يحتوي الأصل المباشر على فئة الشريط الأفقي القديم.
 - **GitHub/النشر:** رُفع commit `8f9f1115` ونُشر Telegram Cloud بنجاح.
+## 2026-12-13 — تصحيح انتقال الزائد والدائرة فوق زر الإرسال
+
+- **التغيير:** أصلح انتقال زر الإضافة من مكانه بجانب زر الإرسال إلى X فوق
+  منتصفه عند الفتح، وأُصلحت إحداثيات دوائر القوس لتكون محلية لمنطقة القوس
+  ولا تنساب خارجها. عُلّق اسم البلوك فوق X واستُدعي اهتزاز التحديد عند تغيير
+  البلوك فقط لا في كل إطار.
+- **السبب:** لقطة WebView السابقة أظهرت X عند الموضع العام والقوس مشوهاً،
+  بسبب حساب دوائر بمواضع الصفحة داخل حاوية ذات offset مختلف.
+- **الملفات:** `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح node --check واختبارات redesign/static-guards 19/19،
+  ونجح `npm run check:miniapp`.
+- **GitHub/النشر:** pending حتى commit وpush وtgcloud push.
+
