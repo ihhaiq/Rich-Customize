@@ -137,7 +137,7 @@
     if(!layer || !plus || !send || !dragZone) return;
     const sendRect = send.getBoundingClientRect();
     cx = sendRect.left + sendRect.width / 2;
-    cy = sendRect.top - 54;
+    cy = sendRect.top - 96;
     dir = document.documentElement.dir === "rtl" ? -1 : 1;
 
     const viewportWidth = window.visualViewport?.width || window.innerWidth;
@@ -239,7 +239,7 @@
         nameBubble.textContent = items[focusIndex].label;
         nameBubble.classList.add("is-visible");
         nameBubble.style.left = `${cx}px`;
-        nameBubble.style.top = `${Math.max(12,cy - 106)}px`;
+        nameBubble.style.top = `${Math.max(12,cy - 88)}px`;
       }
       if(previousIndex >= 0 && previousIndex !== focusIndex) haptic("selectionChanged");
     }else{

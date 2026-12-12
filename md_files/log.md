@@ -2089,3 +2089,18 @@
   ونجح `npm run check:miniapp`. نُشر Telegram Cloud Revision 291،
   وتأكد الأصل المباشر من CSS وJS والإصدارات `0.1.10` و`0.3.132`.
 - **GitHub/النشر:** رُفع commit `134ef1d3` ونُشر Telegram Cloud بنجاح.
+## 2026-12-13 — مطابقة لوحة البلوكات للقوس المرجعي مع اسم فوق X
+
+- **التغيير:** رفعت مركز القوس إلى 96px فوق أعلى زر الإرسال ووضعت الاسم
+  أعلى زر X مباشرة، مع دائرة تحديد رئيسية وأفق محدود للدوائر حولها. بقيت
+  الدوائر داخل منطقة القوس والسحب لا يلتقط الشاشة كاملة.
+- **السبب:** الصورة المرجعية طلبت موضعاً محدداً مع اسم البلوك «عنوان»
+  فوق زر الإغلاق X، بينما نسخة السابقة كانت تضع الاسم على ارتفاع غير مضبوط
+  وتحافظ على مسافة أقل من المطلوبة.
+- **الملفات:** `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح node --check واختبارات redesign/static-guards 19/19،
+  ونجح `npm run check:miniapp`. يتطلب النشر واختبار Telegram WebView.
+- **GitHub/النشر:** تغييرات محلية حتى commit وpush وtgcloud push.
