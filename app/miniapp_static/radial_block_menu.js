@@ -89,7 +89,7 @@
     nameBubble.setAttribute("aria-live", "polite");
     layer.appendChild(nameBubble);
 
-    container.appendChild(layer);
+    document.body.appendChild(layer);
 
     layer.addEventListener("pointerdown", onPointerDown);
     layer.addEventListener("pointermove", onPointerMove);
@@ -348,6 +348,8 @@
     ensureLayer();
     if(!layer || isOpen) return;
     items = catalogItems();
+    layer.hidden = false;
+    layer.classList.remove("is-open","is-reduced");
     geometry();
     buildButtons();
     geometry();

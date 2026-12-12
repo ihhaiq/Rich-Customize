@@ -96,6 +96,8 @@ test('plus button opens the independent radial block menu from the real catalog'
   assert.match(script,/vel \*= 0\.925/);
   assert.match(script,/off \+= \(raw - off\) \* 0\.32/);
   assert.match(script,/bounds\.top - 64/);
+  assert.match(script,/document\.body\.appendChild\(layer\)/);
+  assert.match(script,/layer\.hidden = false;/);
 });
 
 test('Mini App radial errors report to the configured Telegram error channel path', () => {
@@ -262,7 +264,7 @@ test('redesigned save and anchor controls preserve existing editor services', ()
   assert.match(livePreview,/window\.RichMiniAppAccess\?\.redesignEnabled === true/);
   assert.match(inlineTools,/label: String\(data\.display_name \|\| name\)/);
   assert.match(features,/RichMiniAppAnchorDeleteBlocked\?\.\(\[\.\.\.state\.selected\]\)/);
-  assert.match(html,/app\.js\?v=0\.3\.127/);
+  assert.match(html,/app\.js\?v=0\.3\.128/);
   assert.match(html,/live_preview\.js\?v=0\.3\.105/);
   assert.match(html,/miniapp_i18n\.js\?v=0\.3\.84/);
   assert.match(html,/miniapp_i18n_coverage\.js\?v=0\.3\.52/);
