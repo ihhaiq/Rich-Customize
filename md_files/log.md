@@ -1910,3 +1910,51 @@
 - **GitHub/النشر:** رُفع commit `e8f36bb` إلى `serverless-cleanup`، ونُشر
   Telegram Cloud بنجاح. لا نشر واجهة مستقل إلى Cloudflare؛ Cloudflare يبقى
   لخدمات API/الجسر الداعمة.
+## 2026-12-13 — إضافة قائمة بلوكات دوارة حول زر الإضافة
+
+- **التغيير:** أضيف مكوّن مستقل `RadialBlockMenu` يستورد أنواع البلوكات
+  والأسماء والأيقونات من قائمة `BLOCKS` الحالية ويستدعي `addBlock(type)` عند
+  الاختيار. ضغط زر `+` يفتح دوّامة دوائر حول الزر، مع السحب والعتلّة وعجلة
+  الماوس والتثبيت وأحكام RTL/LTR والاهتزاز والإتاحة وتقليل الحركة.
+- **السبب:** تنفيذ طلب واجهة قائمة البلوكات الدائرية من البرومت المرفق دون
+  نسخ دالة الإضافة أو منطق الحفظ والإرسال والاشتراكات.
+- **الملفات:** `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/app.js`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح `node --check` لملف المكوّن وملف المحرر،
+  نجحت 15/15 اختبارات redesign،
+  نجح `npm run check:miniapp` و`git diff --check`.
+  لم يُجرَ فحص بصري داخل Telegram WebView ولم يُنفّذ نشر Telegram/Cloudflare
+  لهذه الميزة الجديدة بعد.
+- **GitHub/النشر:** تغييرات محلية حتى الدفع والنشر المطلوبين منفرداً.
+## 2026-12-13 — ربط أخطاء التطبيق المصغر بقناة التنبيهات
+
+- **التغيير:** فعّلت إشعارات Telegram الفعلية من قناة سجل الأخطاء عبر
+  `disable_notification: false` على القوالب الغنية والرجوع النصي، وأضفت تقريراً
+  صريحاً لأخطاء اختيار البلوك في المكوّن الدائري عبر `RichMiniAppErrors`.
+  الراصد العام يرسل أخطاء `window.error` و`unhandledrejection` عبر
+  `/miniapp/api/client-error` إلى جسر RCB1 ثم إلى قناة الأخطاء المربوطة.
+- **السبب:** كان الراصد موجوداً وقناة الأخطاء مفعّلة، لكن رسائل التنبيه كانت
+  صامتة وأخطاء المكوّن المعلومة لم تُرسل صراحة إلى الراصد.
+- **الملفات:** `tgcloud/lib/error-log.js`,
+  `app/miniapp_static/radial_block_menu.js`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** يتطلب تشغيل اختبارات Mini App وstatic-error-guards وnode --check،
+  ولا تثبت قناة Telegram الحية أو ظهور الإشعار حتى يتم الفحص الاختباري والاختبار
+  المباشر للقناة.
+- **GitHub/النشر:** تغييرات محلية حتى اكتمال الاختبارات والدفع والنشر.
+## 2026-12-13 — إصلاح عدم عمل زر إضافة البلوكات
+
+- **التغيير:** أصلحت تموضع طبقة الدائرة داخل `#editorView`، ورفعت دك
+  أزرار الإضافة فوق scrim حتى يبقى زر `+` قابلاً للضغط لإعادة الإغلاق،
+  وأعدت حساب هندسة القوس عند تغيير حجم النافذة أو visualViewport.
+- **السبب:** كان المكوّن الدائري موجوداً، لكن طبقة العرض وموضعها في سياق
+  تموضع غير صحيح يمكن أن تمنع التفاعل أو تجعل القوس ينطلق بنقاط غير محسوبة.
+- **الملفات:** `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** يتطلب إعادة تشغيل node --check والاختبارات ثم النشر؛ لم يُنفذ النشر الحي بعد.
+- **GitHub/النشر:** تغييرات محلية حتى اكتمال الاختبارات والدفع والنشر.

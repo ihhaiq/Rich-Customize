@@ -1,0 +1,149 @@
+:root{
+  --radial-menu-radius:112px;
+}
+
+#editorView{
+  position:relative;
+}
+
+.radial-block-layer{
+  position:absolute;
+  inset:0;
+  z-index:1200;
+  overflow:hidden;
+  touch-action:none;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+  background:transparent;
+  opacity:0;
+  transition:opacity 150ms ease;
+}
+
+.radial-block-layer.is-open{
+  pointer-events:auto;
+  opacity:1;
+  background:var(--scrim);
+}
+
+.radial-block-layer.is-reduced{
+  transition:opacity 150ms ease;
+}
+
+.radial-block-circle{
+  position:absolute;
+  left:0;
+  top:0;
+  width:48px;
+  height:48px;
+  margin:0;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--surface);
+  color:var(--ink);
+  box-shadow:0 1px 2px rgba(20,30,60,.06),0 4px 16px rgba(20,30,60,.06);
+  display:grid;
+  place-items:center;
+  transform-origin:center;
+  will-change:transform,opacity;
+  -webkit-tap-highlight-color:transparent;
+  opacity:0;
+  pointer-events:none;
+  outline:none;
+}
+
+.radial-block-circle.on{
+  border:2px solid var(--accent);
+  background:var(--accent-tint);
+  color:var(--ink);
+}
+
+.radial-block-circle:focus-visible{
+  outline:2px solid var(--ink);
+  outline-offset:4px;
+}
+
+.radial-block-circle.anim{
+  transition:transform 200ms var(--ease-enter),opacity 200ms ease;
+}
+
+.radial-block-circle .miniapp-svg-icon{
+  width:20px;
+  height:20px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.75;
+  transition:transform 100ms ease;
+  will-change:transform;
+}
+
+.radial-block-name{
+  position:absolute;
+  z-index:1201;
+  min-width:96px;
+  max-width:min(220px,calc(100vw - 32px));
+  height:32px;
+  margin:0;
+  padding:6px 12px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--surface);
+  color:var(--ink);
+  box-shadow:0 1px 2px rgba(20,30,60,.06),0 4px 16px rgba(20,30,60,.06);
+  font-size:12px;
+  line-height:18px;
+  font-weight:600;
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  pointer-events:none;
+  opacity:0;
+  transform:translate(-50%,8px);
+  transition:opacity 120ms ease,transform 120ms ease;
+}
+
+.radial-block-name.is-visible{
+  opacity:1;
+  transform:translate(-50%,0);
+}
+
+html[data-theme="dark"] .radial-block-circle,
+html[data-theme="dark"] .radial-block-name{
+  box-shadow:none;
+}
+
+#addToolsBtn.radial-is-open{
+  position:relative;
+  z-index:1202;
+  transform:rotate(45deg)!important;
+  transition:transform 200ms var(--ease-enter)!important;
+}
+
+#addToolsBtn.radial-is-closing{
+  transform:rotate(0deg)!important;
+  transition:transform 200ms var(--ease-enter)!important;
+}
+
+html.radial-menu-open #editorView .bottom-actions{
+  z-index:1202!important;
+  pointer-events:none;
+}
+
+html.radial-menu-open #editorView #addToolsBtn{
+  pointer-events:auto;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .radial-block-layer,
+  .radial-block-name,
+  #addToolsBtn.radial-is-open,
+  #addToolsBtn.radial-is-closing{
+    transition:opacity 150ms ease!important;
+  }
+  .radial-block-circle,
+  .radial-block-circle .miniapp-svg-icon{
+    transition:none!important;
+  }
+}
