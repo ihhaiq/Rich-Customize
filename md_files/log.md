@@ -1875,3 +1875,20 @@
 - **GitHub/النشر:** رُفع إلى GitHub على فرع `serverless-cleanup`
   بالـcommit `da5e079`. لا يوجد نشر Telegram/Cloudflare مفعّل بهذا التغيير،
   ولن يُنفّذ نشر `tgcloud push` ضمن هذا الطلب.
+## 2026-12-13 — نشر سكيليتون التحقق إلى Telegram Cloud وCloudflare
+
+- **التغيير:** نُشر تحديث شاشة التحقق والسكيليتون إلى Telegram Serverless،
+  وتحقق النشر من أصل `https://app8416656269.tgcloud.ai/` ومن أصول
+  السكيليتون المحملة بعد النسخ.
+- **السبب:** نفّذ المالك طلب النشر إلى المنصتين بعد نشر GitHub السابق.
+- **الملفات:** نفس ملفات التغيير المسجلة في commit `da5e079`.
+- **التحقق:** نجح `npm run check:miniapp` واختبار redesign المركّز 14/14،
+  نجح `tgcloud push` وحلّت مراجعة الحالة Local revision 281 مع 70 ملفاً،
+  وظهر السكيليتون والفقّاعة في أصل Telegram المباشر. استجاب
+  `https://rich-customize.pages.dev/` بـHTTP 200؛ Cloudflare Pages هو دعم
+  API هنا والواجهة الفعلية تُقدَّم من Telegram Cloud، فلا يُدّعى نشر
+  واجهة مستقلة على Cloudflare.
+- **GitHub/النشر:** رُفع GitHub commits `da5e079` و`98f1350` مسبقاً إلى
+  `serverless-cleanup`؛ Telegram Cloud نُشر حالياً، ولم يُنفّذ migration
+  أو تغيير webhook أو schema أو `tgcloud migrate`.
+
