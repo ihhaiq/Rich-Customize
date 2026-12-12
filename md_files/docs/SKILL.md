@@ -57,6 +57,7 @@ so nothing else in the project breaks. Never hard-code a color outside the token
 | Role | Token | Value |
 |---|---|---|
 | 60 main bg | --bg | #F3F1FA (optional tint to #F8EEF3, max 4% shift, top to bottom) |
+| Editor stage (approved exception) | --editor-stage | #E7F5FF |
 | 60 surface/card | --surface (--panel) | #FFFFFF |
 | quiet surface/field | --panel2 | #F7F6FC |
 | 30 ink (text, icons) | --ink | #1E2A44 |
@@ -70,18 +71,25 @@ so nothing else in the project breaks. Never hard-code a color outside the token
 ### Dark theme
 | Role | Token | Value |
 |---|---|---|
-| 60 main bg | --bg | #0F1420 |
-| 60 surface/card | --surface (--panel) | #171E2D |
-| quiet surface/field | --panel2 | #1D2536 |
-| 30 ink | --ink | #E9EDF5 |
-| 30 ink muted | --ink-muted (--muted) | #8A94AB |
-| outline | --line | #28324A |
-| 10 accent | --accent | #4DB2FF |
-| text on accent | --accentText | #0B1220 |
-| accent tint | --accent-tint | rgba(77,178,255,.16) |
-| danger | --danger | #FF6B76 |
+| Fixed main bg | --bg | #F3F1FA |
+| Fixed editor stage | --editor-stage | #E7F5FF |
+| Fixed surface/card | --surface (--panel) | #FFFFFF |
+| Fixed quiet surface/field | --panel2 | #F7F6FC |
+| Fixed ink | --ink | #1E2A44 |
+| Fixed ink muted | --ink-muted (--muted) | #6B7692 |
+| Fixed outline | --line | #E3E6F0 |
+| Fixed accent | --accent | #1A9DF0 |
+| Fixed text on accent | --accentText | #FFFFFF |
+| Fixed accent tint | --accent-tint | rgba(26,157,240,.12) |
+| Fixed danger | --danger | #D64550 |
 
 Use `color-mix()` only for weak derivatives of the accent (tint, soft border), never to invent new shades per element.
+
+The owner approved one additional editor-only stage color on 2026-12-12:
+`--editor-stage` is the calm blue field behind the floating editor surfaces.
+It is not a new accent and must not be used on buttons, icons or unrelated
+Mini App screens. The owner fixed the light presentation for both Telegram
+color schemes on 2026-12-12, so this value is shared in both themes.
 
 ### Contrast (measurable)
 - Body text and muted text on their surface: at least 4.5:1.

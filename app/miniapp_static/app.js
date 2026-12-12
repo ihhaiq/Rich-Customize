@@ -1695,7 +1695,15 @@ savePageBtn.onclick=async()=>{
 };
 $("sendBtn").onclick=openSendPanel;
 sendIssuesBtn.onclick=openPublishIssues;
-$("addToolsBtn").onclick=()=>showSheet(toolsPanel);
+function openBlockCatalogFromPlus(){
+  closeSheets();
+  hideMenus();
+  openBlockCatalog("");
+  slashMenu.classList.remove("hidden");
+  window.RichEditorPolish?.haptic?.("impactOccurred","light");
+}
+$("addToolsBtn").onclick=openBlockCatalogFromPlus;
+window.addEventListener("rich-editor-open-tools",()=>showSheet(toolsPanel));
 backdrop.onclick=closeSheets;
 $("startWritingBtn").onclick=()=>addBlock("paragraph");
 $("startPhotoBtn").onclick=()=>addBlock("photo");

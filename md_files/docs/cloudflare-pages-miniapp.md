@@ -53,10 +53,27 @@ and verify it in Telegram WebView.
 
 On compact screens, the editor toolbar is a single horizontally contained row;
 secondary block types remain in their searchable, categorized block catalog.
-The bottom actions use a rounded translucent dock, with the primary Send action
-floating above its center and validation issues positioned separately so they
-do not cover the side actions. Local viewport checks are visual checks only;
+The bottom Send action stays in a flat dock and validation issues stay
+separate from the send control. Local viewport checks are visual checks only;
 they do not replace verification in Telegram WebView.
+
+The visual refresh uses `tokens.css` and `editor_polish.css`. Its approved
+`--editor-stage` token supplies a calm sky-blue field behind two separate
+floating surfaces: the page title/save state with its attached formatting
+toolbar, and the white block editor card. The explicit Save button is an oval
+44px-or-larger target beside the save status; saving remains explicit. Focused
+blocks use a soft selected surface rather than a dark textarea outline. This
+stage color is editor-only and does not change plan colors, publication
+content, authorization or saved-page behavior. The color exception and values
+are recorded in [the editor design skill](./SKILL.md).
+
+The 2026-12-12 owner preference fixes this light presentation for both Telegram
+light and dark system states. Telegram `colorScheme` no longer selects an
+alternate Mini App palette; the fixed owner-approved light tokens remain
+active in both cases.
+
+These are source changes only. They are not active in Telegram until the
+separate Telegram Cloud deployment is performed and verified.
 
 ## Cloudflare D1
 

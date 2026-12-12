@@ -142,7 +142,8 @@ test('editor polish preserves tools while applying tokenized light and dark pres
   const styles=read('editor_polish.css');
   const presentation=read('editor_polish.js');
 
-  assert.match(html,/webApp\?\.colorScheme === "dark"/);
+  assert.match(html,/document\.documentElement\.dataset\.theme = "light"/);
+  assert.match(html,/document\.documentElement\.style\.colorScheme = "light"/);
   assert.match(html,/tokens\.css\?v=/);
   assert.match(html,/editor_polish\.css\?v=/);
   assert.match(html,/editor_polish\.js\?v=/);
@@ -150,7 +151,7 @@ test('editor polish preserves tools while applying tokenized light and dark pres
   for(const id of ['italicToolBtn','underlineToolBtn','strikeToolBtn','spoilerToolBtn','codeToolBtn','addToolsBtn','toolsPanel']) {
     assert.match(html,new RegExp(`id="${id}"`));
   }
-  for(const token of ['--bg: #F3F1FA','--accent: #1A9DF0','--bg: #0F1420','--accent: #4DB2FF','--space-1: 4px','--radius-card: 16px']) {
+  for(const token of ['--bg: #F3F1FA','--accent: #1A9DF0','--editor-stage: #E7F5FF','--space-1: 4px','--radius-card: 16px']) {
     assert.ok(tokens.includes(token),`${token} is defined in the design tokens`);
   }
   assert.match(presentation,/secondaryToolSelectors/);
@@ -160,4 +161,69 @@ test('editor polish preserves tools while applying tokenized light and dark pres
   assert.match(styles,/prefers-reduced-motion:\s*reduce/);
   assert.match(app,/send\.disabled=blocked/);
   assert.match(html,/id="sendIssuesBtn" class="send-issues-btn hidden"/);
+});
+
+test('plus opens the block catalog and extra tools sit below preview', () => {
+  const html=read('editor.html');
+  const styles=read('editor_polish.css');
+  const features=read('editor_features.js');
+
+  assert.match(html,/editor_polish\.css\?v=0\.2\.4/);
+  assert.match(app,/openBlockCatalog\(""\)/);
+  assert.match(features,/extraToolsModeBtn/);
+  assert.match(features,/أدوات إضافية/);
+  assert.match(features,/rich-editor-open-tools/);
+  assert.match(app,/rich-editor-open-tools/);
+  assert.match(app,/showSheet\(toolsPanel\)/);
+  assert.match(styles,/\.top-actions\s*\{[\s\S]*flex-flow: row nowrap !important/);
+  assert.match(styles,/#extraToolsModeBtn[\s\S]*white-space: nowrap/);
+  assert.match(styles,/inset-block-start: max\(var\(--space-3\)/);
+});
+
+test('editor surfaces float over the approved stage and keep save state beside the oval Save control', () => {
+  const html=read('editor.html');
+  const tokens=read('tokens.css');
+  const styles=read('editor_polish.css');
+  const docs=read('../../md_files/docs/SKILL.md');
+
+  assert.match(tokens,/--editor-stage:\s*#E7F5FF/);
+  assert.match(tokens,/:root\[data-theme="dark"\][\s\S]*--editor-stage:\s*#E7F5FF/);
+  assert.match(styles,/html\[data-theme\] #editorView \.editor-head\s*\{[\s\S]*background: var\(--surface\) !important;[\s\S]*box-shadow: var\(--shadow-card\) !important/);
+  assert.match(styles,/html\[data-theme\] #editorView \.composer-toolbar\.floating-toolbar\s*\{[\s\S]*border-block-start: 1px solid var\(--line\) !important/);
+  assert.match(styles,/html\[data-theme\] #editorView \.editor-main\s*\{[\s\S]*background: var\(--surface\) !important;[\s\S]*box-shadow: var\(--shadow-card\) !important/);
+  assert.match(styles,/html\[data-theme\] #editorView \.save-state-row\s*\{[\s\S]*flex-direction: row !important;[\s\S]*direction: ltr !important/);
+  assert.match(styles,/html\[data-theme\] #editorView \.save-page-btn,[\s\S]*border-radius: var\(--radius-pill\) !important;[\s\S]*min-height: 44px !important/);
+  assert.match(styles,/\.block-main :is\(input, textarea, select, \[contenteditable="true"\]\):focus-visible,[\s\S]*outline: none !important/);
+  assert.match(docs,/owner approved one additional editor-only stage color on 2026-12-12/);
+  assert.match(html,/tokens\.css\?v=0\.2\.4/);
+  assert.match(html,/editor_polish\.css\?v=0\.2\.4/);
+});
+
+test('refinement layer keeps sizes on the token scale and animates only transform and opacity', () => {
+  const tokens=read('tokens.css');
+  const styles=read('editor_polish.css');
+  const layer=styles.slice(styles.indexOf('0.2.2 refinement layer'));
+
+  assert.ok(layer.length>0,'the refinement layer exists');
+  for(const token of ['--size-control: 44px','--size-fab: 52px','--size-icon: 20px','--motion-sheet: 220ms','--accent-border:']) {
+    assert.ok(tokens.includes(token),`${token} is defined in the design tokens`);
+  }
+  assert.match(layer,/grid-template-areas:\s*"title save more"\s*"state state state"/);
+  assert.match(layer,/\.page-identity,\s*html\[data-theme\] #editorView \.save-state-row\s*\{\s*display: contents !important;\s*direction: inherit !important;/);
+  assert.match(layer,/#pageTitle\s*\{[^}]*height: var\(--size-control\) !important/);
+  assert.match(layer,/\.bottom-actions,\s*html\[data-theme="dark"\] #editorView \.bottom-actions\s*\{[\s\S]*height: auto !important[\s\S]*linear-gradient\(to top, var\(--editor-stage\)/);
+  assert.match(layer,/html\[data-theme\] \.sheet\s*\{[^}]*margin-inline: auto;[^}]*transform: none;/);
+  assert.match(layer,/\.block\.selected::before\s*\{\s*opacity: 1;/);
+  assert.match(layer,/\.slash-wrap textarea\s*\{[^}]*resize: none !important/);
+  assert.match(layer,/scroll-padding-block-end: calc\(var\(--dock-height\)/);
+  assert.match(layer,/@keyframes editorToolsEnter\s*\{\s*from \{ opacity: 0; transform: translateY\(-4px\); \}/);
+  assert.match(layer,/@keyframes editorDockEnter\s*\{\s*from \{ opacity: 0; transform: translateY\(8px\); \}/);
+  assert.match(layer,/prefers-reduced-motion: reduce[\s\S]*\.bottom-actions\s*\{\s*animation: editorFadeEnter 120ms ease-out both !important/);
+
+  const animatedProps=[...layer.matchAll(/transition(?:-property)?:\s*([^;]+);/g)].map(match=>match[1]);
+  assert.ok(animatedProps.length>0);
+  for(const value of animatedProps) {
+    assert.doesNotMatch(value,/\b(width|height|top|left|right|bottom|margin|padding)\b/,`transition "${value}" must not animate layout`);
+  }
+  assert.doesNotMatch(layer,/backdrop-filter:\s*blur/,'the refinement layer adds no new glass');
 });

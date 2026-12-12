@@ -1,9 +1,10 @@
 :root {
   color-scheme: light;
   --bg: #F3F1FA;
-  --surface: #FFFFFF;
+  --editor-stage: #E7F5FF;
+  --surface: #F8FAFD;
   --panel: var(--surface);
-  --panel2: #F7F6FC;
+  --panel2: #EFF4F8;
   --ink: #1E2A44;
   --text: var(--ink);
   --ink-muted: #6B7692;
@@ -15,6 +16,8 @@
   --danger: #D64550;
   --badge: var(--ink-muted);
   --scrim: rgba(15, 20, 32, .4);
+  --accent-border: color-mix(in srgb, var(--accent) 32%, var(--line));
+  --accent-ring: color-mix(in srgb, var(--accent) 52%, var(--line));
 
   --space-1: 4px;
   --space-2: 8px;
@@ -25,11 +28,20 @@
   --radius-control: 10px;
   --radius-card: 16px;
   --radius-pill: 999px;
+  --size-control: 44px;
+  --size-fab: 52px;
+  --size-icon: 20px;
+  --icon-stroke: 1.75;
+  --icon-stroke-active: 2.25;
+  --content-max: 760px;
+  --sheet-max: 620px;
+  --dock-height: 76px;
   --shadow-card: 0 1px 2px rgba(20, 30, 60, .06), 0 4px 16px rgba(20, 30, 60, .06);
   --motion-press: 100ms;
   --motion-active: 120ms;
   --motion-enter-duration: 180ms;
   --motion-exit-duration: 180ms;
+  --motion-sheet: 220ms;
   --ease-enter: cubic-bezier(.2, .8, .2, 1);
   --ease-exit: cubic-bezier(.4, 0, 1, 1);
   --font-size-body: 15px;
@@ -45,21 +57,22 @@
 }
 
 :root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0F1420;
-  --surface: #171E2D;
+  color-scheme: light;
+  --bg: #F3F1FA;
+  --editor-stage: #E7F5FF;
+  --surface: #F8FAFD;
   --panel: var(--surface);
-  --panel2: #1D2536;
-  --ink: #E9EDF5;
+  --panel2: #EFF4F8;
+  --ink: #1E2A44;
   --text: var(--ink);
-  --ink-muted: #8A94AB;
+  --ink-muted: #6B7692;
   --muted: var(--ink-muted);
-  --line: #28324A;
-  --accent: #4DB2FF;
-  --accentText: #0B1220;
-  --accent-tint: rgba(77, 178, 255, .16);
-  --danger: #FF6B76;
+  --line: #E3E6F0;
+  --accent: #1A9DF0;
+  --accentText: #FFFFFF;
+  --accent-tint: rgba(26, 157, 240, .12);
+  --danger: #D64550;
   --badge: var(--ink-muted);
-  --scrim: rgba(0, 0, 0, .4);
-  --shadow-card: none;
+  --scrim: rgba(15, 20, 32, .4);
+  --shadow-card: 0 1px 2px rgba(20, 30, 60, .06), 0 4px 16px rgba(20, 30, 60, .06);
 }
