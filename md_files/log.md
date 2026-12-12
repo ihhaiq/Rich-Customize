@@ -2053,5 +2053,7 @@
   `app/miniapp_static/editor.html`,
   `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
 - **التحقق:** نجح `node --check` واختبارات redesign/static-guards 19/19،
-  ونُفّذ `npm run check:miniapp` بنجاح قبل النشر.
-- **GitHub/النشر:** pending حتى اكتمال commit وpush و`tgcloud push`.
+  ونُفّذ `npm run check:miniapp` بنجاح؛ نُشر Telegram Cloud Revision 289،
+  وتأكد أصل `radial_block_menu.js` من وجود منطقة القوس ومركز الإرسال،
+  ولا يحتوي الأصل المباشر على فئة الشريط الأفقي القديم.
+- **GitHub/النشر:** رُفع commit `8f9f1115` ونُشر Telegram Cloud بنجاح.
