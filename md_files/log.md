@@ -1903,6 +1903,10 @@
   `app/miniapp_static/loading_overlay.css`,
   `app/miniapp_static/index.html`,
   `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
-- **التحقق:** يجب تشغيل `npm run check:miniapp` واختبار redesign المركّز،
-  وفحص `git diff --check` قبل النشر.
-- **GitHub/النشر:** تغييرات محلية حتى اكتمال التحقق والدفع والنشر للمنصتين.
+- **التحقق:** نجح `npm run check:miniapp` واختبار redesign المركّز 14/14،
+  ونجح `git diff --check`. نُشر إلى Telegram Cloud Revision 282، وتأكدت الصفحة
+  المباشرة من ظهور عناصر العنوان وشريط الأدوات ومنطقة البلوك ودك الإرسال.
+  لم تُنفّذ معاينة Telegram WebView مرئية.
+- **GitHub/النشر:** رُفع commit `e8f36bb` إلى `serverless-cleanup`، ونُشر
+  Telegram Cloud بنجاح. لا نشر واجهة مستقل إلى Cloudflare؛ Cloudflare يبقى
+  لخدمات API/الجسر الداعمة.
