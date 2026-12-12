@@ -2040,3 +2040,18 @@
   ونُشر Telegram Cloud Revision 288؛ تأكد الأصل المباشر من الإصدارين
   `0.1.7` و`0.3.129` ومن وجود نقاط السحب في الشريط.
 - **GitHub/النشر:** رُفع commit `ecfce333` ونُشر Telegram Cloud بنجاح.
+## 2026-12-13 — تصحيح نهائي لقائمة البلوكات حول X فوق الإرسال
+
+- **التغيير:** أزيل نموذج الشريط الأفقي وأُعيدت القائمة إلى قوس دوائر حول زر X.
+  زر الإضافة يبقى بجانب الإرسال قبل الفتح؛ عند الفتح ينتقل زر الإضافة نفسه
+  إلى المنتصف فوق زر الإرسال ويصير X، ويظهر اسم البلوك المحدد فوقه.
+  التمرير والسحب تقتصران على منطقة القوس الدائرية المحددة، ولا تُلتقط الشاشة كاملة.
+- **السبب:** رفض المالك عدة نتائج سابقة كانت شريطاً أفقيًا أو قوساً غير مرتبط بموضع
+  الإرسال؛ النسخة الجديدة تربط المركز بحساب `sendBtn.getBoundingClientRect()`.
+- **الملفات:** `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح `node --check` واختبارات redesign/static-guards 19/19،
+  ونُفّذ `npm run check:miniapp` بنجاح قبل النشر.
+- **GitHub/النشر:** pending حتى اكتمال commit وpush و`tgcloud push`.

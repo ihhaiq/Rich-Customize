@@ -2,61 +2,36 @@
   --radial-menu-radius:112px;
 }
 
-#editorView{
-  position:relative;
-}
-
 .radial-block-layer{
   position:fixed;
   inset:0;
   z-index:1200;
   overflow:hidden;
-  pointer-events:none;
+  touch-action:none;
+  pointer-events:auto;
   user-select:none;
   -webkit-user-select:none;
   background:transparent;
-  opacity:0;
-  transition:opacity 150ms ease;
+  opacity:1;
   backdrop-filter:none;
   -webkit-backdrop-filter:none;
 }
 
+.radial-block-layer[hidden]{
+  display:none!important;
+}
+
 .radial-block-layer.is-open{
-  pointer-events:none;
-  opacity:1;
   background:var(--scrim);
 }
 
-.radial-block-track{
+.radial-block-drag-zone{
   position:absolute;
   z-index:1201;
-  height:72px;
-  min-width:224px;
-  max-width:380px;
-  padding:12px 0;
-  overflow:hidden;
-  touch-action:pan-x;
+  overflow:visible;
+  touch-action:none;
   pointer-events:auto;
-  border:1px solid var(--line);
   border-radius:999px;
-  background:var(--surface);
-  box-shadow:0 1px 2px rgba(20,30,60,.06),0 4px 16px rgba(20,30,60,.06);
-  will-change:transform,opacity;
-  user-select:none;
-  -webkit-user-select:none;
-}
-
-.radial-block-track .radial-block-circle{
-  position:absolute;
-  left:0;
-  top:12px;
-  margin:0;
-  pointer-events:auto;
-  opacity:1;
-}
-
-.radial-block-layer.is-reduced{
-  transition:opacity 150ms ease;
 }
 
 .radial-block-circle{
@@ -78,7 +53,7 @@
   will-change:transform,opacity;
   -webkit-tap-highlight-color:transparent;
   opacity:0;
-  pointer-events:auto;
+  pointer-events:none;
   outline:none;
 }
 
@@ -93,10 +68,6 @@
   outline-offset:4px;
 }
 
-.radial-block-circle.anim{
-  transition:transform 200ms var(--ease-enter),opacity 200ms ease;
-}
-
 .radial-block-circle .miniapp-svg-icon{
   width:20px;
   height:20px;
@@ -109,7 +80,7 @@
 
 .radial-block-name{
   position:absolute;
-  z-index:1201;
+  z-index:1202;
   min-width:96px;
   max-width:min(220px,calc(100vw - 32px));
   height:32px;
@@ -144,15 +115,16 @@ html[data-theme="dark"] .radial-block-name{
 }
 
 #addToolsBtn.radial-is-open{
-  position:relative;
-  z-index:1202;
+  position:fixed!important;
+  z-index:1203!important;
   transform:rotate(45deg)!important;
-  transition:transform 200ms var(--ease-enter)!important;
+  transition:transform 180ms var(--ease-enter)!important;
+  pointer-events:auto!important;
 }
 
 #addToolsBtn.radial-is-closing{
   transform:rotate(0deg)!important;
-  transition:transform 200ms var(--ease-enter)!important;
+  transition:transform 180ms var(--ease-enter)!important;
 }
 
 html.radial-menu-open #editorView .bottom-actions{
@@ -160,16 +132,15 @@ html.radial-menu-open #editorView .bottom-actions{
   pointer-events:none;
 }
 
-html.radial-menu-open #editorView #addToolsBtn{
+html.radial-menu-open #editorView #sendBtn{
   pointer-events:auto;
 }
 
 @media (prefers-reduced-motion:reduce){
-  .radial-block-layer,
   .radial-block-name,
   #addToolsBtn.radial-is-open,
   #addToolsBtn.radial-is-closing{
-    transition:opacity 150ms ease!important;
+    transition:opacity 120ms ease!important;
   }
   .radial-block-circle,
   .radial-block-circle .miniapp-svg-icon{

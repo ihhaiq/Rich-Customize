@@ -1,34 +1,50 @@
 (() => {
   "use strict";
 
+  const R = 112;
+  const STEP = 30;
+  const BASE = 10;
+  const FOCUS = 50;
+  const MIN = -12;
+  const MAX = 102;
+
   let isOpen = false;
   let isOpening = false;
-  let chosen = 0;
+  let off = 0;
+  let raw = 0;
+  let vel = 0;
+  let chosen = -1;
+  let chosenIndex = -1;
   let layer = null;
-  let track = null;
+  let dragZone = null;
   let nameBubble = null;
   let plus = null;
-  let container = null;
+  let send = null;
   let buttons = [];
   let items = [];
+  let cx = 0;
+  let cy = 0;
+  let dir = 1;
+  let geometryR = R;
+  let geometryStep = STEP;
+  let maxOff = 0;
   let rafId = 0;
-  let trackOffset = 0;
-  let rawOffset = 0;
-  let velocity = 0;
   let dragPointer = null;
-  let dragStartX = 0;
-  let dragStartOffset = 0;
-  let lastDragX = 0;
-  let lastDragTime = 0;
-  let moved = false;
+  let dragMoved = false;
+  let off0 = 0;
+  let angle0 = 0;
+  let prevRaw = 0;
+  let prevTime = 0;
+  let lastMoveTime = 0;
   let closeTimer = 0;
 
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-  const cancelLoop = () => {
+
+  function cancelLoop(){
     if(rafId) cancelAnimationFrame(rafId);
     rafId = 0;
-  };
+  }
 
   function catalogItems(){
     const catalog = window.RichEditorBlockCatalog;
@@ -54,33 +70,32 @@
 
   function ensureLayer(){
     if(layer) return;
-    container = document.getElementById("editorView");
     plus = document.getElementById("addToolsBtn");
-    if(!container || !plus) return;
+    send = document.getElementById("sendBtn");
+    if(!plus || !send) return;
 
     layer = document.createElement("div");
     layer.className = "radial-block-layer";
     layer.hidden = true;
-    layer.setAttribute("role", "dialog");
-    layer.setAttribute("aria-modal", "true");
-    layer.setAttribute("aria-label", "Add block");
+    layer.setAttribute("aria-hidden","true");
+
+    dragZone = document.createElement("div");
+    dragZone.className = "radial-block-drag-zone";
+    dragZone.setAttribute("aria-hidden","true");
 
     nameBubble = document.createElement("div");
     nameBubble.className = "radial-block-name";
-    nameBubble.setAttribute("aria-live", "polite");
+    nameBubble.setAttribute("aria-live","polite");
 
-    track = document.createElement("div");
-    track.className = "radial-block-track";
-    track.setAttribute("aria-label", "Block types");
-
-    layer.append(nameBubble, track);
+    layer.append(dragZone,nameBubble);
     document.body.appendChild(layer);
 
-    track.addEventListener("pointerdown", onTrackPointerDown);
-    track.addEventListener("pointermove", onTrackPointerMove);
-    track.addEventListener("pointerup", onTrackPointerUp);
-    track.addEventListener("pointercancel", onTrackPointerUp);
-    track.addEventListener("wheel", onWheel, {passive:false});
+    layer.addEventListener("pointerdown", onBackdropPointerDown);
+    dragZone.addEventListener("pointerdown", onDragPointerDown);
+    dragZone.addEventListener("pointermove", onDragPointerMove);
+    dragZone.addEventListener("pointerup", onDragPointerUp);
+    dragZone.addEventListener("pointercancel", onDragPointerUp);
+    dragZone.addEventListener("wheel", onWheel, {passive:false});
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", onGeometryChange, {passive:true});
     window.visualViewport?.addEventListener("resize", onGeometryChange, {passive:true});
@@ -89,26 +104,11 @@
   function onGeometryChange(){
     if(!isOpen) return;
     geometry();
-  }
-
-  function geometry(){
-    if(!plus || !track || !nameBubble) return;
-    const plusRect = plus.getBoundingRect?.() || plus.getBoundingClientRect();
-    const viewportWidth = window.visualViewport?.width || window.innerWidth;
-    const trackWidth = Math.min(380, Math.max(224, viewportWidth - 32));
-    const plusCenterX = plusRect.left + plusRect.width / 2;
-    const trackLeft = clamp(plusCenterX - trackWidth / 2,16,Math.max(16,viewportWidth - trackWidth - 16));
-    const trackTop = Math.max(96,plusRect.top - 92);
-
-    track.style.width = `${trackWidth}px`;
-    track.style.left = `${trackLeft}px`;
-    track.style.top = `${trackTop}px`;
-    nameBubble.style.left = `${plusCenterX}px`;
-    nameBubble.style.top = `${Math.max(44,plusRect.top - 48)}px`;
+    if(!isOpening) render(off);
   }
 
   function buildButtons(){
-    if(!track) return;
+    if(!dragZone) return;
     for(const button of buttons) button.remove();
     buttons = [];
     items = catalogItems();
@@ -118,155 +118,240 @@
       button.type = "button";
       button.className = "radial-block-circle";
       button.dataset.index = String(index);
-      button.setAttribute("aria-label", item.label);
+      button.setAttribute("aria-label",item.label);
       button.innerHTML = window.MiniAppIcons?.markup?.(item.icon) || "";
+      button.addEventListener("pointerdown", event => event.stopPropagation());
       button.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
-        if(moved || isOpening) return;
+        if(dragMoved || isOpening) return;
         selectItem(index);
       });
-      track.appendChild(button);
+      dragZone.appendChild(button);
       buttons.push(button);
     });
-
-    chosen = clamp(chosen,0,Math.max(0,items.length - 1));
-    rawOffset = chosen * -60;
-    trackOffset = rawOffset;
   }
 
-  function nearestIndex(offset){
+  function geometry(){
+    if(!layer || !plus || !send || !dragZone) return;
+    const sendRect = send.getBoundingClientRect();
+    cx = sendRect.left + sendRect.width / 2;
+    cy = sendRect.top - 54;
+    dir = document.documentElement.dir === "rtl" ? -1 : 1;
+
+    const viewportWidth = window.visualViewport?.width || window.innerWidth;
+    const viewportHeight = window.visualViewport?.height || window.innerHeight;
+    const availableAbove = cy - 24;
+    const availableSide = cx;
+    geometryR = R;
+    if(viewportHeight < 540 || availableAbove < R + 24 || availableSide < R + 24) geometryR = 88;
+    geometryR = clamp(geometryR,88,R);
+    geometryStep = geometryR < R ? 26 : STEP;
+    maxOff = items.length > 0 ? Math.max(0,(items.length - 1) * geometryStep - 80) : 0;
+
+    const zoneSize = Math.min(viewportWidth - 24, geometryR * 2 + 128);
+    dragZone.style.width = `${zoneSize}px`;
+    dragZone.style.height = `${geometryR + 96}px`;
+    dragZone.style.left = `${cx - zoneSize / 2}px`;
+    dragZone.style.top = `${Math.max(12,cy - geometryR - 48)}px`;
+  }
+
+  function rub(value){
+    if(value < 0) return value * 0.35;
+    if(value > maxOff) return maxOff + (value - maxOff) * 0.35;
+    return value;
+  }
+
+  function snapOff(index){
+    return clamp(index * geometryStep + BASE - FOCUS,0,maxOff);
+  }
+
+  function nearest(value){
     if(!items.length) return 0;
-    return clamp(Math.round(-offset / 60),0,items.length - 1);
+    let best = 0;
+    let distance = Infinity;
+    for(let i=0;i<items.length;i++){
+      const candidate = snapOff(i);
+      const next = Math.abs(candidate - value);
+      if(next < distance){
+        distance = next;
+        best = i;
+      }
+    }
+    return best;
   }
 
-  function render(){
-    if(!track) return;
-    const visibleWidth = track.clientWidth;
-    const center = visibleWidth / 2;
+  function angleAt(x,y){
+    const dx = dir * (x - cx);
+    const dy = -(y - cy);
+    return Math.atan2(dx,dy) * 180 / Math.PI;
+  }
+
+  function render(displayOff){
+    if(!layer) return;
+    let focusIndex = -1;
+    let focusDistance = Infinity;
+
     for(let i=0;i<buttons.length;i++){
-      const x = center - 24 + i * 60 + trackOffset;
-      const distance = Math.abs(x + 24 - center);
-      const scale = clamp(1.18 - distance / 520,0.88,1.18);
-      const opacity = distance > visibleWidth * 0.48 ? 0 : 1;
       const button = buttons[i];
-      button.style.transform = `translate3d(${x - (center - 24)}px,0,0) scale(${scale})`;
+      if(chosen === i) continue;
+      const p = BASE + i * geometryStep - displayOff;
+      const visible = p >= MIN && p <= MAX;
+      let opacity = 0;
+      if(visible){
+        const edge = p < MIN + 18 ? (p - MIN) / 18 :
+          p > MAX - 18 ? (MAX - p) / 18 : 1;
+        opacity = clamp(edge,0,1);
+      }
+      const g = Math.exp(-Math.pow((p - FOCUS)/24,2));
+      const scale = 0.88 + 0.3 * g;
+      const radians = p * Math.PI / 180;
+      const x = dir * geometryR * Math.sin(radians);
+      const y = -geometryR * Math.cos(radians);
+      const distance = Math.abs(p - FOCUS);
+      if(visible && distance < focusDistance){
+        focusDistance = distance;
+        focusIndex = i;
+      }
+      button.style.left = `${cx - 24}px`;
+      button.style.top = `${cy - 24}px`;
+      button.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
       button.style.opacity = String(opacity);
-      button.style.pointerEvents = opacity ? "auto" : "none";
-      button.setAttribute("aria-hidden", opacity ? "false" : "true");
-      button.classList.toggle("on",i === chosen);
+      button.style.pointerEvents = opacity > 0.5 ? "auto" : "none";
+      button.setAttribute("aria-hidden",opacity > 0.5 ? "false" : "true");
+      button.classList.remove("on");
       const icon = button.querySelector(".miniapp-svg-icon");
-      if(icon) icon.style.transform = `rotate(${clamp(-velocity * 30,-18,18)}deg)`;
+      if(icon) icon.style.transform = `rotate(${clamp(-vel * 90,-18,18)}deg)`;
     }
-    if(items[chosen]){
-      nameBubble.textContent = items[chosen].label;
-      nameBubble.classList.add("is-visible");
+
+    if(focusIndex >= 0){
+      chosen = focusIndex;
+      chosenIndex = focusIndex;
+      const button = buttons[focusIndex];
+      button.classList.add("on");
+      if(items[focusIndex]){
+        nameBubble.textContent = items[focusIndex].label;
+        nameBubble.classList.add("is-visible");
+        nameBubble.style.left = `${cx}px`;
+        nameBubble.style.top = `${Math.max(12,cy - 88)}px`;
+      }
+      haptic("selectionChanged");
     }else{
       nameBubble.classList.remove("is-visible");
     }
   }
 
-  function settle(){
-    cancelLoop();
-    function frame(){
-      const target = nearestIndex(trackOffset) * -60;
-      trackOffset += (target - trackOffset) * (reducedMotion() ? 1 : 0.28);
-      rawOffset = trackOffset;
-      if(Math.abs(target - trackOffset) < 0.5){
-        trackOffset = target;
-        chosen = nearestIndex(trackOffset);
-        render();
-        rafId = 0;
-        return;
-      }
-      chosen = nearestIndex(trackOffset);
-      render();
-      rafId = requestAnimationFrame(frame);
+  function openingLoop(start){
+    const elapsed = performance.now() - start;
+    const D = 240;
+    const S = 24;
+    isOpening = true;
+
+    for(let i=0;i<buttons.length;i++){
+      const button = buttons[i];
+      const p = BASE + i * geometryStep - off;
+      const rk = clamp((p - MIN)/geometryStep,0,5);
+      const progress = clamp((elapsed - rk * S)/D,0,1);
+      const a = 1 - Math.pow(1 - progress,3);
+      const spiral = p - (1 - a) * 112;
+      const radians = spiral * Math.PI / 180;
+      const openingR = geometryR * (0.2 + 0.8 * a);
+      const x = dir * openingR * Math.sin(radians);
+      const y = -openingR * Math.cos(radians);
+      button.style.left = `${cx - 24}px`;
+      button.style.top = `${cy - 24}px`;
+      button.style.transform = `translate3d(${x}px,${y}px,0) scale(${0.5 + 0.5 * a})`;
+      button.style.opacity = String(clamp(a * 2,0,1) * (p >= MIN && p <= MAX ? 1 : 0));
+      button.style.pointerEvents = "none";
     }
-    if(reducedMotion()){
-      chosen = nearestIndex(trackOffset);
-      trackOffset = chosen * -60;
-      render();
+
+    if(elapsed < D + 5 * S){
+      rafId = requestAnimationFrame(() => openingLoop(start));
     }else{
-      rafId = requestAnimationFrame(frame);
+      rafId = 0;
+      isOpening = false;
+      render(off);
     }
+  }
+
+  function closeReverse(){
+    cancelLoop();
+    clearTimeout(closeTimer);
+    const start = performance.now();
+    const D = 160;
+    const S = 18;
+
+    if(reducedMotion()){
+      finishClose();
+      return;
+    }
+
+    function loop(){
+      const elapsed = performance.now() - start;
+      for(let i=0;i<buttons.length;i++){
+        const button = buttons[i];
+        const p = BASE + i * geometryStep - off;
+        const rk = clamp((p - MIN)/geometryStep,0,5);
+        const progress = clamp((elapsed - (5 - rk) * S)/D,0,1);
+        const a = 1 - Math.pow(progress,3);
+        const radians = p * Math.PI / 180;
+        const x = dir * geometryR * a * Math.sin(radians);
+        const y = -geometryR * a * Math.cos(radians);
+        button.style.transform = `translate3d(${x}px,${y}px,0) scale(${0.5 + 0.5 * a})`;
+        button.style.opacity = String(clamp(a * 2,0,1));
+        button.style.pointerEvents = "none";
+      }
+      if(elapsed < D + 5 * S){
+        rafId = requestAnimationFrame(loop);
+      }else{
+        finishClose();
+      }
+    }
+    rafId = requestAnimationFrame(loop);
   }
 
   function open(){
     ensureLayer();
     if(!layer || isOpen) return;
     items = catalogItems();
-    chosen = 0;
     buildButtons();
-    layer.hidden = false;
+    geometry();
+    off = 0;
+    raw = 0;
+    vel = 0;
+    chosen = -1;
+    chosenIndex = -1;
     isOpen = true;
     isOpening = true;
-    geometry();
-    render();
-    document.documentElement.classList.add("radial-menu-open");
+    layer.hidden = false;
+    layer.setAttribute("aria-hidden","false");
     layer.classList.remove("is-closing");
     layer.classList.add("is-open");
-    plus?.classList.remove("radial-is-closing");
-    plus?.classList.add("radial-is-open");
-    plus?.setAttribute("aria-expanded","true");
+    document.documentElement.classList.add("radial-menu-open");
     setVerticalSwipes(false);
+
+    plus?.classList.add("radial-is-open");
+    plus?.style.setProperty("position","fixed","important");
+    plus?.style.setProperty("left",`${cx - 26}px`,"important");
+    plus?.style.setProperty("top",`${cy - 26}px`,"important");
+    plus?.style.setProperty("z-index","1202","important");
+    plus?.setAttribute("aria-expanded","true");
     haptic("impactOccurred","light");
 
     if(reducedMotion()){
       isOpening = false;
-      return;
+      render(off);
+    }else{
+      cancelLoop();
+      openingLoop(performance.now());
     }
-    const start = performance.now();
-    function fadeIn(){
-      const elapsed = performance.now() - start;
-      const progress = clamp(elapsed / 180,0,1);
-      const eased = 1 - Math.pow(1 - progress,3);
-      track.style.opacity = String(eased);
-      track.style.transform = `translate3d(0,${16 * (1 - eased)}px,0) scale(${0.94 + eased * 0.06})`;
-      for(let i=0;i<buttons.length;i++){
-        const delay = i * 24;
-        const local = clamp((elapsed - delay) / 180,0,1);
-        buttons[i].style.opacity = String(local);
-        if(items[i]) buttons[i].style.pointerEvents = local > 0.55 ? "auto" : "none";
-      }
-      if(progress < 1){
-        rafId = requestAnimationFrame(fadeIn);
-      }else{
-        isOpening = false;
-        render();
-      }
-    }
-    fadeIn();
   }
 
   function close(){
     if(!isOpen) return;
-    cancelLoop();
-    clearTimeout(closeTimer);
-    isOpening = false;
-    layer?.classList.remove("is-open");
-    layer?.classList.add("is-closing");
     plus?.classList.remove("radial-is-open");
     plus?.classList.add("radial-is-closing");
-
-    if(reducedMotion()){
-      finishClose();
-      return;
-    }
-    const start = performance.now();
-    function fadeOut(){
-      const elapsed = performance.now() - start;
-      const progress = clamp(elapsed / 140,0,1);
-      const eased = 1 - Math.pow(progress,3);
-      track.style.opacity = String(eased);
-      track.style.transform = `translate3d(0,${12 * progress}px,0) scale(${1 - progress * 0.06})`;
-      if(progress < 1){
-        rafId = requestAnimationFrame(fadeOut);
-      }else{
-        finishClose();
-      }
-    }
-    fadeOut();
+    closeReverse();
   }
 
   function finishClose(){
@@ -275,65 +360,121 @@
     isOpen = false;
     isOpening = false;
     dragPointer = null;
-    velocity = 0;
-    track.style.opacity = "0";
-    track.style.transform = "none";
+    off = 0;
+    raw = 0;
+    vel = 0;
+    chosen = -1;
+    chosenIndex = -1;
+    for(const button of buttons){
+      button.style.opacity = "0";
+      button.style.pointerEvents = "none";
+      button.classList.remove("on");
+    }
     nameBubble?.classList.remove("is-visible");
-    layer.hidden = true;
     layer.classList.remove("is-open","is-closing");
+    layer.setAttribute("aria-hidden","true");
+    layer.hidden = true;
     plus?.classList.remove("radial-is-open","radial-is-closing");
     plus?.setAttribute("aria-expanded","false");
+    plus?.style.removeProperty("position");
+    plus?.style.removeProperty("left");
+    plus?.style.removeProperty("top");
+    plus?.style.removeProperty("z-index");
     document.documentElement.classList.remove("radial-menu-open");
     setVerticalSwipes(true);
   }
 
-  function onTrackPointerDown(event){
+  function onBackdropPointerDown(event){
+    if(event.target !== layer) return;
+    close();
+  }
+
+  function onDragPointerDown(event){
     if(!isOpen || isOpening) return;
-    if(event.target.closest?.("button") && event.target.closest("button") !== track) {
-      if(Math.abs(event.clientX - dragStartX) < 6) return;
-    }
     dragPointer = event.pointerId;
-    moved = false;
-    dragStartX = event.clientX;
-    dragStartOffset = trackOffset;
-    lastDragX = event.clientX;
-    lastDragTime = performance.now();
-    cancelLoop();
-    try{track.setPointerCapture?.(event.pointerId);}catch(_){}
+    dragMoved = false;
+    angle0 = angleAt(event.clientX,event.clientY);
+    off0 = off;
+    prevRaw = off;
+    prevTime = performance.now();
+    lastMoveTime = prevTime;
+    try{dragZone.setPointerCapture?.(event.pointerId);}catch(_){}
   }
 
-  function onTrackPointerMove(event){
+  function onDragPointerMove(event){
     if(dragPointer !== event.pointerId || isOpening) return;
+    const x = event.clientX;
+    const y = event.clientY;
     const now = performance.now();
-    const dx = event.clientX - dragStartX;
-    if(Math.abs(dx) >= 6) moved = true;
-    trackOffset = dragStartOffset + dx;
-    rawOffset = trackOffset;
-    const dt = Math.max(1,now - lastDragTime);
-    velocity = velocity * 0.35 + ((event.clientX - lastDragX)/dt) * 0.65;
-    lastDragX = event.clientX;
-    lastDragTime = now;
-    chosen = nearestIndex(trackOffset);
-    render();
+    const angle = angleAt(x,y);
+    const delta = angle - angle0;
+    if(Math.abs(delta) >= 6) dragMoved = true;
+    raw = off0 - delta;
+    off = rub(raw);
+    const dt = Math.max(1,now - prevTime);
+    vel = vel * 0.42 + ((raw - prevRaw)/dt) * 0.58;
+    prevRaw = raw;
+    prevTime = now;
+    lastMoveTime = now;
+    render(off);
   }
 
-  function onTrackPointerUp(event){
+  function onDragPointerUp(event){
     if(dragPointer !== event.pointerId) return;
-    try{track.releasePointerCapture?.(event.pointerId);}catch(_){}
+    try{dragZone.releasePointerCapture?.(event.pointerId);}catch(_){}
     dragPointer = null;
-    if(performance.now() - lastDragTime > 80) velocity = 0;
-    if(!moved){
+    if(performance.now() - lastMoveTime > 80) vel = 0;
+    if(reducedMotion()){
+      off = snapOff(nearest(clamp(raw,0,maxOff)));
+      raw = off;
+      render(off);
+      dragMoved = false;
       return;
     }
-    const target = nearestIndex(trackOffset);
-    trackOffset = target * -60;
-    chosen = target;
-    if(reducedMotion()){
-      render();
+    if(dragMoved){
+      startFling();
+      setTimeout(() => {dragMoved = false;},0);
     }else{
-      settle();
+      dragMoved = false;
     }
-    setTimeout(() => {moved = false;},0);
+  }
+
+  function startFling(){
+    cancelLoop();
+    function frame(){
+      raw += vel * 16;
+      vel *= 0.925;
+      if(raw < 0 || raw > maxOff){
+        vel *= 0.8;
+        raw += (clamp(raw,0,maxOff) - raw) * 0.2;
+      }
+      off = rub(raw);
+      render(off);
+      if(Math.abs(vel) < 0.008){
+        vel = 0;
+        raw = snapOff(nearest(clamp(raw,0,maxOff)));
+        settle();
+        return;
+      }
+      rafId = requestAnimationFrame(frame);
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function settle(){
+    cancelLoop();
+    function frame(){
+      off += (raw - off) * 0.32;
+      if(Math.abs(raw - off) < 0.04){
+        off = raw;
+        render(off);
+        rafId = 0;
+        return;
+      }
+      render(off);
+      rafId = requestAnimationFrame(frame);
+    }
+    rafId = requestAnimationFrame(frame);
   }
 
   function onWheel(event){
@@ -341,13 +482,11 @@
     event.preventDefault();
     cancelLoop();
     const direction = event.deltaY > 0 ? 1 : -1;
-    chosen = clamp(chosen + direction,0,items.length - 1);
-    trackOffset = chosen * -60;
-    if(reducedMotion()){
-      render();
-    }else{
-      settle();
-    }
+    const index = clamp(nearest(clamp(raw,0,maxOff)) + direction,0,items.length - 1);
+    raw = snapOff(index);
+    off = raw;
+    if(reducedMotion()) render(off);
+    else settle();
   }
 
   function selectItem(index){
@@ -356,9 +495,9 @@
     haptic("impactOccurred","light");
     const button = buttons[index];
     if(button){
-      button.style.transform = "translate3d(" + ((track.clientWidth / 2 - 24) - (index * 60 + trackOffset)) + "px,0,0) scale(1.32)";
       button.style.opacity = "0";
       button.style.pointerEvents = "none";
+      button.style.transform += " scale(1.32)";
     }
     try{
       window.RichEditorBlockCatalog?.add?.(items[index].type);
@@ -371,7 +510,7 @@
         });
       }catch(_){}
     }
-    closeTimer = setTimeout(close,140);
+    closeTimer = setTimeout(closeReverse,140);
   }
 
   function onKeyDown(event){
@@ -381,18 +520,22 @@
       close();
       return;
     }
-    if(event.key === "Enter"){
+    if(event.key === "Enter" && chosenIndex >= 0){
       event.preventDefault();
-      selectItem(chosen);
+      selectItem(chosenIndex);
       return;
     }
     if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key)) return;
     event.preventDefault();
+    const current = chosenIndex >= 0 ? chosenIndex : nearest(clamp(off,0,maxOff));
     const delta = ["ArrowRight","ArrowDown"].includes(event.key) ? 1 : -1;
-    chosen = clamp(chosen + delta,0,items.length - 1);
-    trackOffset = chosen * -60;
-    settle();
+    const next = clamp(current + delta,0,items.length - 1);
+    raw = snapOff(next);
+    off = raw;
+    render(off);
   }
+
+  plus?.setAttribute?.("aria-expanded","false");
 
   window.RadialBlockMenu = Object.freeze({
     open,
