@@ -243,8 +243,8 @@
   function openingLoop(start){
     const now = performance.now();
     const elapsed = now - start;
-    const D = 560;
-    const S = 70;
+    const D = 340;
+    const S = 38;
     isOpening = true;
     for(let i=0;i<buttons.length;i++){
       const button = buttons[i];
@@ -255,9 +255,9 @@
       const xProgress = clamp((elapsed - delay)/D,0,1);
       const a = 1 - Math.pow(1 - xProgress,3);
       const radians = p * Math.PI / 180;
-      const spiral = p - (1 - a) * 160;
+      const spiral = p - (1 - a) * 112;
       const spiralRadians = spiral * Math.PI / 180;
-      const openingR = geometryR * (0.3 + 0.7 * a);
+      const openingR = geometryR * (0.18 + 0.82 * a);
       const x = dir * openingR * Math.sin(spiralRadians);
       const y = -openingR * Math.cos(spiralRadians);
       const opacity = clamp(a * 2,0,1) * (p >= MIN && p <= MAX ? 1 : 0);
@@ -281,8 +281,8 @@
     cancelLoop();
     clearTimeout(closeTimer);
     const start = performance.now();
-    const D = 392;
-    const S = 42;
+    const D = 220;
+    const S = 24;
     if(reducedMotion()){
       finishClose();
       return;
@@ -303,7 +303,7 @@
         const xProgress = clamp((elapsed - delay)/D,0,1);
         const a = 1 - Math.pow(xProgress,3);
         const radians = p * Math.PI / 180;
-        const openingR = geometryR * (0.3 + 0.7 * a);
+        const openingR = geometryR * (0.18 + 0.82 * a);
         const x = dir * openingR * Math.sin(radians);
         const y = -openingR * Math.cos(radians);
         button.style.transform = `translate3d(${x}px,${y}px,0) scale(${0.5 + 0.5 * a})`;
@@ -423,7 +423,7 @@
     if(Math.abs(delta) >= 6) moved = true;
     off = rub(raw);
     const dt = Math.max(1,now - prevTime);
-    vel = vel * 0.6 + ((raw - prevRaw)/dt) * 0.4;
+    vel = vel * 0.42 + ((raw - prevRaw)/dt) * 0.58;
     prevRaw = raw;
     prevTime = now;
     lastMoveTime = now;
@@ -461,16 +461,17 @@
     cancelLoop();
 
     function frame(){
-      raw += vel * 16;
-      vel *= 0.955;
+      const dt = 16;
+      raw += vel * dt;
+      vel *= 0.925;
       if(raw < 0 || raw > maxOff){
         vel *= 0.8;
         const bounded = clamp(raw,0,maxOff);
-        raw += (bounded - raw) * 0.12;
+        raw += (bounded - raw) * 0.2;
       }
       off = rub(raw);
       render(off);
-      if(Math.abs(vel) < 0.012){
+      if(Math.abs(vel) < 0.008){
         vel = 0;
         raw = snapOff(nearest(clamp(raw,0,maxOff)));
         off = rub(raw);
@@ -486,8 +487,8 @@
     if(!isOpen) return;
     cancelLoop();
     function frame(){
-      off += (raw - off) * 0.2;
-      if(Math.abs(raw - off) < 0.05){
+      off += (raw - off) * 0.32;
+      if(Math.abs(raw - off) < 0.04){
         off = raw;
         render(off);
         rafId = 0;
