@@ -2074,3 +2074,17 @@
   وأصل HTML المباشر يحمل الإصدارات `0.1.9` و`0.3.131`.
 - **GitHub/النشر:** رُفع commit `ceeb6917` ونُشر Telegram Cloud بنجاح.
 
+## 2026-12-13 — جعل زر الإضافة يظهر كـX واضح فوق الإرسال
+
+- **التغيير:** أُضيفت علامتا X مستقلة عبر CSS فوق أيقونة الإضافة عند فتح
+  القوس، ونُقل اسم البلوك إلى موقع أعلى X مباشرة. بُقيت الدوائر في موقعها
+  المحلي حول مركز زر الإرسال، وأُلغي دوران الزائد كسلاح وحيد للشكل.
+- **السبب:** لقطة المستخدم أظهرت أن الزائد المنتقل يبدو كحرف I أو T بسبب
+  تدوير الأيقونة فقط؛ المطلوب X بصري واضح فوق المنتصف للإرسال.
+- **الملفات:** `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح node --check واختبارات redesign/static-guards 19/19،
+  ونجح `npm run check:miniapp`. لم تُجر معاينة Telegram WebView مرئية بعد.
+- **GitHub/النشر:** pending حتى commit وpush وtgcloud push.

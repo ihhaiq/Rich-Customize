@@ -239,7 +239,7 @@
         nameBubble.textContent = items[focusIndex].label;
         nameBubble.classList.add("is-visible");
         nameBubble.style.left = `${cx}px`;
-        nameBubble.style.top = `${Math.max(12,cy - 88)}px`;
+        nameBubble.style.top = `${Math.max(12,cy - 106)}px`;
       }
       if(previousIndex >= 0 && previousIndex !== focusIndex) haptic("selectionChanged");
     }else{

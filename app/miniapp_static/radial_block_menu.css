@@ -117,7 +117,7 @@ html[data-theme="dark"] .radial-block-name{
 #addToolsBtn.radial-is-open{
   position:fixed!important;
   z-index:1203!important;
-  transform:rotate(45deg)!important;
+  transform:none!important;
   transition:left 180ms var(--ease-enter),top 180ms var(--ease-enter),transform 180ms var(--ease-enter)!important;
   pointer-events:auto!important;
 }
@@ -125,6 +125,28 @@ html[data-theme="dark"] .radial-block-name{
 #addToolsBtn.radial-is-closing{
   transform:rotate(0deg)!important;
   transition:transform 180ms var(--ease-enter)!important;
+}
+
+#addToolsBtn.radial-is-open .miniapp-svg-icon{
+  opacity:0!important;
+}
+
+#addToolsBtn.radial-is-open::before,
+#addToolsBtn.radial-is-open::after{
+  content:"";
+  position:absolute;
+  inset-inline-start:50%;
+  top:50%;
+  width:20px;
+  height:2px;
+  border-radius:2px;
+  background:var(--accentText);
+  transform:translate(-50%,-50%) rotate(45deg);
+  pointer-events:none;
+}
+
+#addToolsBtn.radial-is-open::after{
+  transform:translate(-50%,-50%) rotate(-45deg);
 }
 
 html.radial-menu-open #editorView .bottom-actions{
