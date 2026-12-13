@@ -18,6 +18,7 @@
   let layer = null;
   let dragZone = null;
   let nameBubble = null;
+  let closeButton = null;
   let plus = null;
   let send = null;
   let buttons = [];
@@ -88,7 +89,19 @@
     nameBubble.className = "radial-block-name";
     nameBubble.setAttribute("aria-live","polite");
 
-    layer.append(dragZone,nameBubble);
+    closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "radial-block-close";
+    closeButton.setAttribute("aria-label","Close block menu");
+    closeButton.innerHTML = "<span aria-hidden=\"true\"></span>";
+    closeButton.addEventListener("pointerdown", event => event.stopPropagation());
+    closeButton.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    });
+
+    layer.append(dragZone,nameBubble,closeButton);
     document.body.appendChild(layer);
 
     layer.addEventListener("pointerdown", onBackdropPointerDown);
@@ -134,7 +147,7 @@
   }
 
   function geometry(){
-    if(!layer || !plus || !send || !dragZone) return;
+    if(!layer || !plus || !send || !dragZone || !closeButton) return;
     const sendRect = send.getBoundingClientRect();
     cx = sendRect.left + sendRect.width / 2;
     cy = sendRect.top - 96;
@@ -155,6 +168,8 @@
     dragZone.style.height = `${geometryR + 96}px`;
     dragZone.style.left = `${cx - zoneSize / 2}px`;
     dragZone.style.top = `${Math.max(12,cy - geometryR - 48)}px`;
+    closeButton.style.left = `${cx - 26}px`;
+    closeButton.style.top = `${cy - 26}px`;
 
     if(!plusRestRect) plusRestRect = plus.getBoundingClientRect();
   }
@@ -346,17 +361,10 @@
 
     plusRestRect = plus?.getBoundingClientRect?.() || plusRestRect;
     plus?.classList.add("radial-is-open");
-    plus?.style.setProperty("position","fixed","important");
-    plus?.style.setProperty("left",`${plusRestRect.left}px`,"important");
-    plus?.style.setProperty("top",`${plusRestRect.top}px`,"important");
-    plus?.style.setProperty("z-index","1202","important");
     plus?.setAttribute("aria-expanded","true");
     haptic("impactOccurred","light");
 
-    requestAnimationFrame(() => {
-      plus?.style.setProperty("left",`${cx - 26}px`,"important");
-      plus?.style.setProperty("top",`${cy - 26}px`,"important");
-    });
+    closeButton?.classList.add("is-open");
 
     if(reducedMotion()){
       isOpening = false;
@@ -371,10 +379,7 @@
     if(!isOpen) return;
     plus?.classList.remove("radial-is-open");
     plus?.classList.add("radial-is-closing");
-    if(plusRestRect){
-      plus?.style.setProperty("left",`${plusRestRect.left}px`,"important");
-      plus?.style.setProperty("top",`${plusRestRect.top}px`,"important");
-    }
+    closeButton?.classList.remove("is-open");
     closeReverse();
   }
 
@@ -400,10 +405,7 @@
     layer.hidden = true;
     plus?.classList.remove("radial-is-open","radial-is-closing");
     plus?.setAttribute("aria-expanded","false");
-    plus?.style.removeProperty("position");
-    plus?.style.removeProperty("left");
-    plus?.style.removeProperty("top");
-    plus?.style.removeProperty("z-index");
+    closeButton?.classList.remove("is-open");
     document.documentElement.classList.remove("radial-menu-open");
     setVerticalSwipes(true);
   }
