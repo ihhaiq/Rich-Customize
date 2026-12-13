@@ -1,0 +1,97 @@
+.radial-layout-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: none;
+  background: var(--scrim);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.radial-layout-layer.is-open {
+  display: block;
+}
+
+.radial-layout-close,
+.radial-layout-name,
+.radial-layout-block {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(20,30,60,.06),0 4px 16px rgba(20,30,60,.06);
+  touch-action: none;
+  cursor: grab;
+  z-index: 1202;
+}
+
+.radial-layout-block {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+}
+
+.radial-layout-block.on {
+  border: 2px solid var(--accent);
+  background: var(--accent-tint);
+}
+
+.radial-layout-block .miniapp-svg-icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+
+.radial-layout-close {
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+}
+
+.radial-layout-close::before,
+.radial-layout-close::after {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+  transform: rotate(45deg);
+}
+
+.radial-layout-close::after {
+  transform: rotate(-45deg);
+}
+
+.radial-layout-name {
+  width: max-content;
+  min-width: 88px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.radial-layout-block:active,
+.radial-layout-close:active,
+.radial-layout-name:active {
+  cursor: grabbing;
+}
+
+.radial-layout-dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}

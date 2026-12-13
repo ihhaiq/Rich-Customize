@@ -145,15 +145,6 @@ const CATEGORIES = {
   media:["photo","video","animation","audio","voice","document","collage","slideshow","map"]
 };
 
-window.RichEditorBlockCatalog = Object.freeze({
-  items: () => BLOCKS.map(item => ({
-    type: item.type,
-    label: item.label,
-    icon: item.icon,
-  })),
-  add: type => addBlock(type),
-});
-
 function toast(text,duration=1900,forceSupport=false){const el=$("toast");const message=window.MiniAppI18n?.withSupportContact?.(text,forceSupport)??text;el.textContent=message;el.classList.add("show");clearTimeout(el._timer);const minimum=String(message).includes("@Rlchsupportbot")?4500:1200;const ms=Math.max(minimum,Number(duration)||1900);el._timer=setTimeout(()=>el.classList.remove("show"),ms)}
 function headers(){return {"X-Telegram-Init-Data":tg?.initData||"","Content-Type":"application/json"}}
 function apiError(data,fallback){const duplicate=data?.error?.code==="PAGE_NAME_EXISTS";const nameMessage=String(document.documentElement.lang||"ar").startsWith("ar")?"عندك صفحة ثانية بنفس الاسم. اختار اسم مختلف.":"You already have another page with this name. Choose a different name.";const error=new Error(duplicate?nameMessage:(data?.error?.message||fallback||"Request failed"));error.message=window.MiniAppI18n?.withSupportContact?.(error.message,true)||error.message;if(data?.error?.code)error.code=data.error.code;return error}
@@ -1711,16 +1702,13 @@ sendIssuesBtn.onclick=openPublishIssues;
 function openBlockCatalogFromPlus(){
   closeSheets();
   hideMenus();
-  if(window.RadialBlockMenu?.isOpen?.()) {
-    window.RadialBlockMenu.close();
+  if(new URLSearchParams(location.search).get("layout_editor")==="1" && window.RadialLayoutEditor?.open){
+    window.RadialLayoutEditor.open();
+    window.RichEditorPolish?.haptic?.("impactOccurred","light");
     return;
   }
-  if(window.RadialBlockMenu?.open) {
-    window.RadialBlockMenu.open();
-  } else {
-    openBlockCatalog("");
-    slashMenu.classList.remove("hidden");
-  }
+  openBlockCatalog("");
+  slashMenu.classList.remove("hidden");
   window.RichEditorPolish?.haptic?.("impactOccurred","light");
 }
 $("addToolsBtn").onclick=openBlockCatalogFromPlus;

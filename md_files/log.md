@@ -2136,3 +2136,35 @@
   ونجح `npm run check:miniapp`. نُشر Telegram Cloud Revision 294،
   وتأكد الأصل المباشر من الإصدارات `0.1.13` و`0.3.135`.
 - **GitHub/النشر:** رُفع commit `868be4e7` ونُشر Telegram Cloud بنجاح.
+## 2026-12-13 — إزالة المعاينات الدائرية غير المعتمدة
+
+- **التغيير:** أُزيلت معاينات الشريط والقوس المؤقتة من جلسة المتصفح، وحُذفت
+  ملفات `radial_block_menu.js` و`radial_block_menu.css` وارتباطهما من المحرر،
+  وأُعيد زر `+` إلى قائمة أنواع البلوكات الأصلية.
+- **السبب:** المالك طلب تنظيف التجارب المتراكمة وعدم نشر واجهة غير مؤكدة،
+  وتحديد الشكل نهائياً عبر مستند Word مرئي وموافقة مرجعية قبل إعادة التنفيذ.
+- **الملفات:** `app/miniapp_static/app.js`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`,
+  حذف `app/miniapp_static/radial_block_menu.js` و
+  `app/miniapp_static/radial_block_menu.css`, `md_files/log.md`.
+- **التحقق:** نجح `npm run check:miniapp` (62 أصلاً ثابتاً)، ونجحت
+  اختبارات `miniapp-redesign.test.mjs` 14/14، ونظف diff من أخطاء whitespace
+  الخاصة بالتنفيذ.
+- **GitHub/النشر:** لم يُنفذ commit/push أو نشر Telegram/Cloudflare بعد.
+## 2026-12-13 — إضافة محرر مواضع مرئي للبلوكات الدائرية
+
+- **التغيير:** أُضيف وضع معاينة مرئي يتم تفعيله فقط بالعنوان
+  `?layout_editor=1`، ويحوّل الضغط على زر `+` إلى طبقة قابلة للسحب تحتوي
+  زر الإغلاق واسم البلوك وجميع البلوكات الـ16. المواضع تُحفظ في localStorage
+  ولا تؤثر في منطق الإضافة أو الحفظ أو الإرسال خارج وضع المعاينة.
+- **السبب:** بدلاً من مستند Word أو معاينات منفصلة، يحتاج المالك إلى عناصر
+  حية قابلة لتحريك الموضع والمقاس مباشرة داخل واجهة المحرر.
+- **الملفات:** `app/miniapp_static/radial_layout_editor.js`,
+  `app/miniapp_static/radial_layout_editor.css`,
+  `app/miniapp_static/app.js`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجحت اختبارات 18/18 و`npm run check:miniapp`. لم تُجر معاينة
+  Telegram WebView مرئية بعد، لذلك لا يُدّعى اكتمال الاختبار الحي.
+- **GitHub/النشر:** pending حتى commit وpush وtgcloud push.

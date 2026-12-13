@@ -64,62 +64,19 @@ test('Mini App entry pages preserve browser zoom and editor fields keep keyboard
   assert.match(styles, /#editorView \.block-main :is\(input, textarea, select, \[contenteditable="true"\]\):focus-visible,[\s\S]*outline: 2px solid var\(--ink\) !important/);
 });
 
-test('plus button opens the independent radial block menu from the real catalog', () => {
+test('layout editor is opt-in and keeps normal plus behavior', () => {
   const html = read('editor.html');
-  const script = read('radial_block_menu.js');
-  const styles = read('radial_block_menu.css');
+  const styles = read('radial_layout_editor.css');
+  const script = read('radial_layout_editor.js');
 
-  assert.match(html,/radial_block_menu\.css\?v=/);
-  assert.match(html,/radial_block_menu\.js\?v=/);
-  assert.match(app,/window\.RichEditorBlockCatalog = Object\.freeze/);
-  assert.match(app,/items: \(\) => BLOCKS\.map/);
-  assert.match(app,/add: type => addBlock\(type\)/);
-  assert.match(app,/window\.RadialBlockMenu\?\.isOpen/);
-  assert.match(script,/radial-block-drag-zone/);
-  assert.match(script,/function onDragPointerDown/);
-  assert.match(script,/function onDragPointerMove/);
-  assert.match(script,/disableVerticalSwipes/);
-  assert.match(script,/enableVerticalSwipes/);
-  assert.match(script,/window\.RichEditorBlockCatalog\?\.add/);
-  assert.match(script,/requestAnimationFrame/);
-  assert.doesNotMatch(script,/Math\.pow\s*\(\s*-\s*d\s*\/24\s*,?|\-\(d\/24\)\*\*2/);
-  assert.match(styles,/touch-action:none/);
-  assert.match(styles,/prefers-reduced-motion:\s*reduce/);
-  assert.match(styles,/width:48px/);
-  assert.match(styles,/radial-menu-open/);
-  assert.match(styles,/position:fixed/);
-  assert.match(styles,/backdrop-filter:none/);
-  assert.match(script,/radial-menu-open/);
-  assert.match(script,/window\.addEventListener\("resize"/);
-  assert.match(script,/const sendRect = send\.getBoundingClientRect\(\)/);
-  assert.match(script,/cy = sendRect\.top - 58/);
-  assert.match(script,/localCx = cx - zoneRect\.left/);
-  assert.match(script,/button\.style\.left = `\$\{localCx - 24\}px`/);
-  assert.match(script,/closeButton/);
-  assert.match(styles,/radial-block-close/);
-  assert.match(styles,/visibility:hidden!important/);
-  assert.match(script,/document\.body\.appendChild\(layer\)/);
-  assert.match(script,/layer\.hidden = false;/);
-  assert.match(script,/radial-block-drag-zone/);
-  assert.match(script,/dragZone\.addEventListener\("pointerdown"/);
-  assert.match(script,/onDragPointerMove/);
-});
-
-test('Mini App radial errors report to the configured Telegram error channel path', () => {
-  const script = read('radial_block_menu.js');
-  const reporter = read('error_reporter.js');
-  const errorLog = readFileSync(new URL('../../tgcloud/lib/error-log.js', import.meta.url), 'utf8');
-  const bridge = readFileSync(new URL('../../tgcloud/lib/miniapp-bridge.js', import.meta.url), 'utf8');
-
-  assert.match(script,/radial_block_menu\.select/);
-  assert.match(script,/RichMiniAppErrors\?\.report/);
-  assert.match(reporter,/window\.addEventListener\("error"/);
-  assert.match(reporter,/window\.addEventListener\("unhandledrejection"/);
-  assert.match(reporter,/\/miniapp\/api\/client-error/);
-  assert.match(errorLog,/miniapp\.client/);
-  assert.match(errorLog,/disable_notification:\s*false/);
-  assert.match(bridge,/rcb_client_error:\s*'client_error'/);
-  assert.match(bridge,/async function handleClientError/);
+  assert.match(html,/radial_layout_editor\.css\?v=0\.1\.0/);
+  assert.match(html,/radial_layout_editor\.js\?v=0\.1\.0/);
+  assert.match(app,/layout_editor.*"1"/);
+  assert.match(app,/openBlockCatalog\(""\)/);
+  assert.match(script,/localStorage\.getItem/);
+  assert.match(script,/pointermove/);
+  assert.match(script,/radial-layout-block/);
+  assert.match(styles,/touch-action:\s*none/);
 });
 
 test('startup verification uses the real editor skeleton and small verification bubble', () => {
@@ -269,7 +226,7 @@ test('redesigned save and anchor controls preserve existing editor services', ()
   assert.match(livePreview,/window\.RichMiniAppAccess\?\.redesignEnabled === true/);
   assert.match(inlineTools,/label: String\(data\.display_name \|\| name\)/);
   assert.match(features,/RichMiniAppAnchorDeleteBlocked\?\.\(\[\.\.\.state\.selected\]\)/);
-  assert.match(html,/app\.js\?v=0\.3\.135/);
+  assert.match(html,/app\.js\?v=0\.3\.122/);
   assert.match(html,/live_preview\.js\?v=0\.3\.105/);
   assert.match(html,/miniapp_i18n\.js\?v=0\.3\.84/);
   assert.match(html,/miniapp_i18n_coverage\.js\?v=0\.3\.52/);
