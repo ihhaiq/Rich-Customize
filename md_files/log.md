@@ -2133,5 +2133,6 @@
   `app/miniapp_static/editor.html`,
   `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
 - **التحقق:** نجح node --check واختبارات redesign/static-guards 19/19،
-  ونجح `npm run check:miniapp`. يتطلب النشر واختبار Telegram WebView.
-- **GitHub/النشر:** pending حتى commit وpush وtgcloud push.
+  ونجح `npm run check:miniapp`. نُشر Telegram Cloud Revision 294،
+  وتأكد الأصل المباشر من الإصدارات `0.1.13` و`0.3.135`.
+- **GitHub/النشر:** رُفع commit `868be4e7` ونُشر Telegram Cloud بنجاح.
