@@ -2165,6 +2165,7 @@
   `app/miniapp_static/app.js`,
   `app/miniapp_static/editor.html`,
   `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
-- **التحقق:** نجحت اختبارات 18/18 و`npm run check:miniapp`. لم تُجر معاينة
-  Telegram WebView مرئية بعد، لذلك لا يُدّعى اكتمال الاختبار الحي.
-- **GitHub/النشر:** pending حتى commit وpush وtgcloud push.
+- **التحقق:** نجحت اختبارات 18/18 و`npm run check:miniapp`.
+  نُشر Telegram Cloud Revision 295؛ تأكدت الصفحة والأصول المباشرة من
+  التحميل ووجود محرر السحب بصيغة opt-in.
+- **GitHub/النشر:** رُفع commit `cbac18fb` ونُشر Telegram Cloud بنجاح.
