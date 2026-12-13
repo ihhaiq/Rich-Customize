@@ -6,7 +6,7 @@
   const BASE = 10;
   const FOCUS = 50;
   const MIN = -12;
-  const MAX = 102;
+  const MAX = 72;
 
   let isOpen = false;
   let isOpening = false;
@@ -38,7 +38,6 @@
   let prevTime = 0;
   let lastMoveTime = 0;
   let closeTimer = 0;
-  let plusRestRect = null;
 
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
@@ -150,7 +149,7 @@
     if(!layer || !plus || !send || !dragZone || !closeButton) return;
     const sendRect = send.getBoundingClientRect();
     cx = sendRect.left + sendRect.width / 2;
-    cy = sendRect.top - 96;
+    cy = sendRect.top - 58;
     dir = document.documentElement.dir === "rtl" ? -1 : 1;
 
     const viewportWidth = window.visualViewport?.width || window.innerWidth;
@@ -163,15 +162,15 @@
     geometryStep = geometryR < R ? 26 : STEP;
     maxOff = items.length > 0 ? Math.max(0,(items.length - 1) * geometryStep - 80) : 0;
 
-    const zoneSize = Math.min(viewportWidth - 24, geometryR * 2 + 128);
-    dragZone.style.width = `${zoneSize}px`;
-    dragZone.style.height = `${geometryR + 96}px`;
-    dragZone.style.left = `${cx - zoneSize / 2}px`;
-    dragZone.style.top = `${Math.max(12,cy - geometryR - 48)}px`;
+    const zoneWidth = Math.min(viewportWidth - 24, Math.max(280, geometryR * 2 + 64));
+    const zoneHeight = 220;
+    dragZone.style.width = `${zoneWidth}px`;
+    dragZone.style.height = `${zoneHeight}px`;
+    dragZone.style.left = `${cx - zoneWidth / 2}px`;
+    dragZone.style.top = `${Math.max(16,cy - zoneHeight + 76)}px`;
     closeButton.style.left = `${cx - 26}px`;
     closeButton.style.top = `${cy - 26}px`;
 
-    if(!plusRestRect) plusRestRect = plus.getBoundingClientRect();
   }
 
   function rub(value){
@@ -254,7 +253,7 @@
         nameBubble.textContent = items[focusIndex].label;
         nameBubble.classList.add("is-visible");
         nameBubble.style.left = `${cx}px`;
-        nameBubble.style.top = `${Math.max(12,cy - 88)}px`;
+        nameBubble.style.top = `${Math.max(12,cy - 76)}px`;
       }
       if(previousIndex >= 0 && previousIndex !== focusIndex) haptic("selectionChanged");
     }else{
@@ -359,7 +358,6 @@
     document.documentElement.classList.add("radial-menu-open");
     setVerticalSwipes(false);
 
-    plusRestRect = plus?.getBoundingClientRect?.() || plusRestRect;
     plus?.classList.add("radial-is-open");
     plus?.setAttribute("aria-expanded","true");
     haptic("impactOccurred","light");

@@ -2121,3 +2121,17 @@
   ونجح `npm run check:miniapp`. نُشر Telegram Cloud Revision 293،
   وتأكد الأصل المباشر من X المستقل والإصدارات `0.1.12` و`0.3.134`.
 - **GitHub/النشر:** رُفع commit `feb955e4` ونُشر Telegram Cloud بنجاح.
+## 2026-12-13 — تصحيح العرض المعطل لقوس البلوكات
+
+- **التغيير:** عُدل مركز القوس ليكون فوق زر الإرسال من دون تغيير موقع زر الإرسال،
+  وأضيف زر إغلاق X مستقل ب52px فوق مركز الإرسال، وأصبحت ثلاثة بلوقات مرئية
+  على القوس فقط. لا ينتقل الزائد ولا يتغير layout دك الإرسال عند الفتح.
+- **السبب:** لقطة المستخدم أظهرت أن زر الإرسال امتد وعرضه اتغير وأن X اختفي
+  بسبب تموضع الزائد نفسه كزر الإغلاق ونقل CSS للعناصر خارج grid.
+- **الملفات:** `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/editor.html`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح node --check واختبارات redesign/static-guards 19/19،
+  ونجح `npm run check:miniapp`. يتطلب النشر واختبار Telegram WebView.
+- **GitHub/النشر:** pending حتى commit وpush وtgcloud push.

@@ -92,10 +92,9 @@ test('plus button opens the independent radial block menu from the real catalog'
   assert.match(script,/radial-menu-open/);
   assert.match(script,/window\.addEventListener\("resize"/);
   assert.match(script,/const sendRect = send\.getBoundingClientRect\(\)/);
-  assert.match(script,/cy = sendRect\.top - 96/);
+  assert.match(script,/cy = sendRect\.top - 58/);
   assert.match(script,/localCx = cx - zoneRect\.left/);
   assert.match(script,/button\.style\.left = `\$\{localCx - 24\}px`/);
-  assert.match(script,/plusRestRect/);
   assert.match(script,/closeButton/);
   assert.match(styles,/radial-block-close/);
   assert.match(styles,/visibility:hidden!important/);
@@ -270,7 +269,7 @@ test('redesigned save and anchor controls preserve existing editor services', ()
   assert.match(livePreview,/window\.RichMiniAppAccess\?\.redesignEnabled === true/);
   assert.match(inlineTools,/label: String\(data\.display_name \|\| name\)/);
   assert.match(features,/RichMiniAppAnchorDeleteBlocked\?\.\(\[\.\.\.state\.selected\]\)/);
-  assert.match(html,/app\.js\?v=0\.3\.134/);
+  assert.match(html,/app\.js\?v=0\.3\.135/);
   assert.match(html,/live_preview\.js\?v=0\.3\.105/);
   assert.match(html,/miniapp_i18n\.js\?v=0\.3\.84/);
   assert.match(html,/miniapp_i18n_coverage\.js\?v=0\.3\.52/);
