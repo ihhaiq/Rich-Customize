@@ -10,8 +10,10 @@
   المشروع `app8416656269`، وأكد `tgcloud status` revision 301 وتزامن
   72 أصلاً. أعادت `/editor` و`/app.js` و`/math_live_preview.js` وملفات
   CSS والترجمة HTTP 200، وتأكد وجود إصلاحي الحوار وإغلاق المعادلة في
-  الملفات المخدومة. لم تُختبر Telegram WebView أو Cloudflare Pages. لا
-  تغييرات schema أو migrations.
+  الملفات المخدومة. نجح `npm.cmd run test:ci` محلياً؛ فشل GitHub Actions
+  run 250 بعد ثوانٍ قليلة، وتعذر جلب سجله (HTTP 404)، لذلك لا يتوفر دليل
+  على خطوة الفشل. لم تُختبر Telegram WebView أو Cloudflare Pages. لا تغييرات
+  schema أو migrations.
 - **GitHub/النشر:** نُشر Telegram Serverless revision 301، ودُفع commit
   `712c1ebc` إلى `origin/serverless-cleanup`. لم أتحقق من نشر Cloudflare
   Pages الناتج عن تكامل Git.
