@@ -53,17 +53,77 @@ test('saved-page search matches titles while keeping page identifiers out of row
 
 test('saving stays explicit and the redesigned save control stays visible', () => {
   assert.match(html, /id="savePageBtn" class="save-page-btn hidden"/);
-  assert.match(app, /savePageBtn\.classList\.toggle\("hidden",!dirty&&!redesignEnabled\)/);
-  assert.match(app, /savePageBtn\.disabled=Boolean\(saving\|\|\(!dirty&&redesignEnabled\)\)/);
+  assert.match(app, /savePageBtn\.classList\.toggle\("hidden",!dirty\)/);
+  assert.match(app, /savePageBtn\.disabled=Boolean\(saving\|\|!dirty\)/);
   assert.match(read('telegram_compact_layout.css'), /save-page-btn\.hidden\{[\s\S]*display:inline-flex!important/);
   assert.match(app, /savePageBtn\.onclick=async\(\)=>\{[\s\S]*await flushSave\(\)/);
   assert.doesNotMatch(app, /if\(dirty&&hasSavablePageContent\(\)\)\{[\s\S]*queueSave\(\)/);
   assert.doesNotMatch(read('page_menu.js'), /page\.save_now/);
 });
 
+test('new and saved page navigation protects unsaved editor work with save, discard, and cancel choices', async () => {
+  const guardStart = app.indexOf('function hasUnsavedEditorWork(){');
+  const guardEnd = app.indexOf('\nfunction confirmUnsavedNavigation()', guardStart);
+  assert.ok(guardStart >= 0 && guardEnd > guardStart);
+  const hasUnsavedEditorWork = new Function(
+    'dirty','slashInput','current','hasSavablePageContent',
+    `${app.slice(guardStart,guardEnd)};return hasUnsavedEditorWork;`,
+  );
+  assert.equal(hasUnsavedEditorWork(true,{value:''},{page_id:'saved'},()=>false)(),true);
+  assert.equal(hasUnsavedEditorWork(false,{value:'pending text'},{page_id:'saved'},()=>false)(),true);
+  assert.equal(hasUnsavedEditorWork(false,{value:''},{page_id:null},()=>true)(),true);
+  assert.equal(hasUnsavedEditorWork(false,{value:''},{page_id:null},()=>false)(),false);
+
+  const choiceStart = app.indexOf('async function resolveUnsavedNavigationChoice(){');
+  const choiceEnd = app.indexOf('\nfunction discardCurrentSessionForPageOpen()', choiceStart);
+  assert.ok(choiceStart >= 0 && choiceEnd > choiceStart);
+  const createChoiceResolver = (confirmChoice, events) => new Function(
+    'hasUnsavedEditorWork','confirmUnsavedNavigation','commitPendingComposerText',
+    'current','dirty','hasSavablePageContent','markDirty','flushSave',
+    `${app.slice(choiceStart,choiceEnd)};return resolveUnsavedNavigationChoice;`,
+  )(
+    () => true,
+    async () => confirmChoice,
+    () => events.push('commit'),
+    {page_id:null},
+    false,
+    () => true,
+    () => events.push('mark-dirty'),
+    async () => events.push('save'),
+  );
+
+  const saveEvents = [];
+  assert.equal(await createChoiceResolver('save',saveEvents)(),'save');
+  assert.deepEqual(saveEvents,['commit','mark-dirty','save']);
+
+  const cancelEvents = [];
+  assert.equal(await createChoiceResolver('cancel',cancelEvents)(),'cancel');
+  assert.deepEqual(cancelEvents,[]);
+
+  const pageOpenStart = app.indexOf('async function openPage(pageId){');
+  const pageOpenEnd = app.indexOf('\nasync function startNewPage()',pageOpenStart);
+  const newPageStart = pageOpenEnd;
+  const newPageEnd = app.indexOf('\nfunction commitPendingComposerText()',newPageStart);
+  assert.match(app.slice(pageOpenStart,pageOpenEnd),/resolveUnsavedNavigationChoice\(\)/);
+  assert.match(app.slice(pageOpenStart,pageOpenEnd),/navigationChoice==="discard"\)discardCurrentSessionForPageOpen\(\)/);
+  assert.match(app.slice(newPageStart,newPageEnd),/resolveUnsavedNavigationChoice\(\)/);
+  assert.match(app,/newPageBtn"\)\.onclick=startNewPage/);
+});
+
 test('adding a block keeps the existing editor flow and brings its block into view', () => {
-  assert.match(app, /function addBlock\(type,at=insertIndex,initialText=""\)/);
+  assert.match(app, /function addBlock\(type,at=insertIndex,initialText="",options=\{\}\)/);
   assert.ok(app.includes('target?.scrollIntoView({block:"center",behavior:"smooth"})'));
+});
+
+test('editor chrome is compact and block actions use an anchored floating card', () => {
+  const styles = read('editor_polish.css');
+  assert.match(html,/id="unsavedChangesDialog"[^>]*aria-modal="true"/);
+  assert.match(html,/value="save"[^>]*data-i18n="common\.save"/);
+  assert.match(html,/value="discard"[^>]*data-i18n="pages\.discard_changes"/);
+  assert.match(html,/value="cancel"[^>]*data-i18n="common\.cancel"/);
+  assert.match(styles,/composer-toolbar\.floating-toolbar\s*\{\s*min-height:\s*48px\s*!important;[\s\S]*background:\s*transparent\s*!important/);
+  assert.match(styles,/#blockMenu\.block-quick-menu\.popup-floating\s*\{\s*position:\s*fixed\s*!important;[\s\S]*inset:\s*auto\s*!important;[\s\S]*background:\s*color-mix\([\s\S]*box-shadow:\s*var\(--shadow-card\)\s*!important/);
+  assert.match(styles,/\.unsaved-changes-dialog::backdrop/);
 });
 
 test('mobile editor header and popup menus stay clear of overlapping controls', () => {
@@ -132,7 +192,7 @@ test('mobile editor toolbar stays in one row and exposes secondary blocks by cat
   assert.match(html,/data-i18n="send\.action"/);
   assert.match(html,/data-i18n="toolbar\.direction"/);
   assert.match(app, /\$\("boldToolBtn"\)\.onclick/);
-  assert.match(app, /\$\("pagesBtn"\)\.onclick=loadPages/);
+  assert.match(app, /\$\("pagesBtn"\)\.onclick=\(\)=>\{hideMenus\(\);loadPages\(\)\}/);
   assert.match(app,/menuButton\("add",mt\("page\.new"\)/);
   assert.match(app,/list:\["list","details"\]/);
   assert.match(app,/table:\["table"\]/);

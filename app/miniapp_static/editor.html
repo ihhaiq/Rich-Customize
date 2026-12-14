@@ -64,7 +64,7 @@
   <!-- Loaded after legacy glass and compact rules to preserve table touch scrolling. -->
   <link rel="stylesheet" href="/miniapp/static/table_touch_scroll.css?v=0.3.96">
   <link rel="stylesheet" href="/miniapp/static/tokens.css?v=0.3.2">
-  <link rel="stylesheet" href="/miniapp/static/editor_polish.css?v=0.3.1">
+  <link rel="stylesheet" href="/miniapp/static/editor_polish.css?v=0.3.2">
   <link rel="stylesheet" href="/miniapp/static/radial_block_menu.css?v=0.3.2">
 </head>
 <body>
@@ -181,11 +181,24 @@
     <div class="sheet-header"><div><strong data-i18n="editor.add_block">More tools</strong><small data-i18n="editor.text_tools">Undo, redo, blocks and emoji</small></div></div>
     <div id="toolsGrid" class="tools-grid"></div>
   </aside>
+  <dialog id="unsavedChangesDialog" class="unsaved-changes-dialog" aria-modal="true" aria-labelledby="unsavedChangesTitle" aria-describedby="unsavedChangesMessage">
+    <form method="dialog">
+      <h2 id="unsavedChangesTitle" data-i18n="pages.unsaved_changes_title">Unsaved changes</h2>
+      <p id="unsavedChangesMessage" data-i18n="pages.unsaved_changes_message">You have unsaved changes. Save them before continuing, or discard them?</p>
+      <div class="unsaved-changes-actions">
+        <button class="unsaved-save" type="submit" value="save" data-i18n="common.save">Save</button>
+        <div class="unsaved-changes-secondary">
+          <button class="unsaved-discard" type="submit" value="discard" data-i18n="pages.discard_changes">Discard changes</button>
+          <button class="unsaved-cancel" type="submit" value="cancel" data-i18n="common.cancel">Cancel</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
   <div id="toast" class="toast" role="status"></div>
 
   <!-- Core runtime -->
-  <script src="/miniapp/static/miniapp_i18n_locales.js?v=0.3.83"></script>
-  <script src="/miniapp/static/miniapp_i18n.js?v=0.3.84"></script>
+  <script src="/miniapp/static/miniapp_i18n_locales.js?v=0.3.84"></script>
+  <script src="/miniapp/static/miniapp_i18n.js?v=0.3.85"></script>
   <script src="/miniapp/static/plan_catalog.generated.js?v=0.3.98"></script>
   <script src="/miniapp/static/subscription_offers.js?v=0.3.98"></script>
   <script src="/miniapp/static/miniapp_i18n_coverage.js?v=0.3.52"></script>
@@ -193,7 +206,7 @@
   <script src="/miniapp/static/loading_overlay.js?v=0.3.47"></script>
   <script src="/miniapp/static/error_reporter.js?v=0.3.48"></script>
   <script src="/miniapp/static/publish_validation.js?v=0.3.81"></script>
-  <script src="/miniapp/static/app.js?v=0.3.125"></script>
+  <script src="/miniapp/static/app.js?v=0.3.126"></script>
   <script src="/miniapp/static/radial_block_menu.js?v=0.2.2"></script>
   <script src="/miniapp/static/resume_session.js?v=0.3.45"></script>
   <script src="/miniapp/static/session_guard.js?v=0.3.52"></script>
@@ -203,7 +216,7 @@
   <script src="/miniapp/static/media_upload.js?v=0.3.58"></script>
   <script src="/miniapp/static/custom_emoji_code.js?v=0.1.2"></script>
   <script src="/miniapp/static/live_preview.js?v=0.3.105"></script>
-  <script src="/miniapp/static/math_live_preview.js?v=0.3.36"></script>
+  <script src="/miniapp/static/math_live_preview.js?v=0.3.37"></script>
   <script src="/miniapp/static/details_list_editor.js?v=0.3.69"></script>
   <script src="/miniapp/static/details_list_state.js?v=0.3.41"></script>
   <script src="/miniapp/static/details_nested_editor.js?v=0.3.45"></script>

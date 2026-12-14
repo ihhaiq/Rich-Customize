@@ -63,6 +63,7 @@ function evaluateSendButtonState(blocks) {
   const issueBtn={textContent:'',classes:new Set(),classList:{
     toggle(name,on){if(on)issueBtn.classes.add(name);else issueBtn.classes.delete(name)},
   }};
+  const issueCount={textContent:''};
   const scope=new Function(
     'window','current','sendIssuesBtn','blocksEl','$','mt','BLOCKS','issueLabel',
     'let publishIssues=[];'+appSource.slice(start,end)
@@ -72,13 +73,13 @@ function evaluateSendButtonState(blocks) {
     {blocks},
     issueBtn,
     {querySelectorAll:()=>[]},
-    id=>id==='sendBtn'?send:null,
+    id=>id==='sendBtn'?send:id==='sendIssuesCount'?issueCount:null,
     (key,args)=>key==='send.issues_button'?args.count+' مشكلة في الرسالة':key,
     [{type:'animation',label:'GIF'},{type:'paragraph',label:'نص'}],
     issue=>'البلوك '+String(issue.index+1),
   );
   scope.updatePublishValidity();
-  return {send,issueBtn,issues:scope.issues()};
+  return {send,issueBtn,issueCount,issues:scope.issues()};
 }
 
 test('a saved page with a valid GIF enables the previously disabled send button',()=>{
@@ -91,16 +92,18 @@ test('a saved page with a valid GIF enables the previously disabled send button'
   assert.equal(issueBtn.classes.has('hidden'),true);
 });
 
-test('an invalid companion block never silently disables send; issues stay accessible',()=>{
-  const {send,issues,issueBtn}=evaluateSendButtonState([
+test('an invalid companion block disables send and keeps issues accessible',()=>{
+  const {send,issues,issueBtn,issueCount}=evaluateSendButtonState([
     {id:'empty',type:'paragraph',data:{text:''}},
     {id:'gif',type:'animation',data:{file:{file_id:'telegram-file-123'}}},
   ]);
   assert.equal(issues.length,1);
   assert.equal(issues[0].code,'missing_text');
-  assert.equal(send.disabled,false,'the user can tap send to read what is wrong');
+  assert.equal(send.disabled,true);
+  assert.equal(send.attributes['aria-disabled'],'true');
   assert.equal(send.classes.has('has-publish-issues'),true);
   assert.equal(issueBtn.classes.has('hidden'),false,'issues control is visible');
+  assert.equal(issueCount.textContent,'1 مشكلة في الرسالة');
   assert.match(send.title,/missing_text/);
 });
 

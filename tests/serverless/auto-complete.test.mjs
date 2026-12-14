@@ -666,6 +666,65 @@ test('reaction buttons toggle one user vote and update the displayed count', asy
     .args.reply_markup.inline_keyboard[0][0].text, '👍 0');
 });
 
+test('existing reaction buttons keep recording votes after their source group is deleted', async () => {
+  const h = await autoHarness();
+  const group = {
+    id: 'group01',
+    name: 'Reactions',
+    enabled: true,
+    header: { pageId: null, blocks: [] },
+    signature: { pageId: null, blocks: [] },
+    buttons: { pageId: null, items: [], perRow: 1 },
+    stickerFileId: null,
+    reactions: ['👍', '🔥'],
+    filters: {
+      triggerWords: [],
+      blockWords: [],
+      triggerCommand: '',
+      mediaTypes: ['text'],
+    },
+  };
+  const config = {
+    chatId: channelId,
+    ownerId: userId,
+    sourcePageId: null,
+    blocks: [],
+    groups: [group],
+    pendingInput: null,
+    enabled: 1,
+    updatedAt: 1,
+  };
+  h.records.autoCompletionConfigs.push(config);
+  const post = {
+    chat: { id: channelId, type: 'channel' },
+    message_id: 94,
+    text: 'Post with reactions',
+  };
+  assert.equal(await h.auto.applyAutoCompletionToChannelPost(post), true);
+
+  let markup = h.calls.find(call => call.method === 'editMessageText').args.reply_markup;
+  const buttons = markup.inline_keyboard.flat();
+  assert.deepEqual(buttons.map(button => button.text), ['👍 0', '🔥 0']);
+
+  config.groups = [];
+  config.enabled = 0;
+  for (const [index, button] of buttons.entries()) {
+    await h.auto.handleAutoCompletionCallback({
+      ...callback(button.callback_data, 'after-delete-' + index),
+      message: {
+        chat: { id: channelId, type: 'channel' },
+        message_id: post.message_id,
+        reply_markup: markup,
+      },
+    });
+    markup = h.calls.filter(call => call.method === 'editMessageReplyMarkup').at(-1)
+      .args.reply_markup;
+  }
+
+  assert.deepEqual(markup.inline_keyboard.flat().map(button => button.text), ['👍 1', '🔥 1']);
+  assert.deepEqual(h.records.autoCompletionReactions.map(reaction => reaction.active), [1, 1]);
+});
+
 test('parallel auto-completion editor offers rich blocks without changing the main editor session', async () => {
   const h = await autoHarness();
   const group = {

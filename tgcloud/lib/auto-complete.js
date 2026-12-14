@@ -142,6 +142,19 @@ function reactionKey(chatId, messageId, userId, groupId, reactionIndex) {
   return [chatId, messageId, userId, groupId, reactionIndex].join(':');
 }
 
+function reactionButtonData(button) {
+  const callbackData = String(button?.callback_data || '');
+  const callbackMatch = callbackData.match(/^r:acr:([a-z0-9]{1,10}):([0-7])$/);
+  const labelMatch = String(button?.text || '').match(/^(.+?)\s+(\d+)$/u);
+  if (!callbackMatch || !labelMatch) return null;
+  return {
+    callbackData,
+    groupId: callbackMatch[1],
+    reactionIndex: Number(callbackMatch[2]),
+    emoji: labelMatch[1],
+  };
+}
+
 async function handleReactionCallback(query) {
   const match = String(query?.data || '').match(/^r:acr:([a-z0-9]{1,10}):([0-7])$/);
   const chatId = Number(query?.message?.chat?.id);
@@ -153,15 +166,13 @@ async function handleReactionCallback(query) {
     await api.answerCallbackQuery({ callback_query_id: query.id });
     return true;
   }
-  const config = await configFor(chatId);
-  const group = config && config.enabled ? groupsFor(config).find((item) => item.id === match[1]) : null;
-  const reactionIndex = Number(match[2]);
-  const emoji = group?.enabled && Array.isArray(group.reactions)
-    ? group.reactions[reactionIndex]
-    : null;
+  const markup = clone(query.message.reply_markup || { inline_keyboard: [] });
+  const buttons = Array.isArray(markup.inline_keyboard) ? markup.inline_keyboard.flat() : [];
+  const reaction = buttons.map(reactionButtonData)
+    .find((button) => button?.callbackData === String(query.data));
   const postEvent = await db.select().from(autoCompletionPostEvents)
     .where(eq(autoCompletionPostEvents.key, channelEventKey(chatId, messageId))).get();
-  if (!group || !emoji || !postEvent || postEvent.status !== 'applied') {
+  if (!reaction || !postEvent || postEvent.status !== 'applied') {
     await api.answerCallbackQuery({
       callback_query_id: query.id,
       text: 'هذا التفاعل لم يعد متاحاً.',
@@ -170,7 +181,8 @@ async function handleReactionCallback(query) {
     return true;
   }
 
-  const key = reactionKey(chatId, messageId, userId, group.id, reactionIndex);
+  const { groupId, reactionIndex } = reaction;
+  const key = reactionKey(chatId, messageId, userId, groupId, reactionIndex);
   const now = Math.floor(Date.now() / 1000);
   await db.delete(autoCompletionReactions)
     .where(lt(autoCompletionReactions.expiresAt, now)).run();
@@ -179,7 +191,7 @@ async function handleReactionCallback(query) {
     chatId,
     messageId,
     userId,
-    groupId: group.id,
+    groupId,
     reactionIndex,
     active: 0,
     expiresAt: now + REACTION_TTL_SECONDS,
@@ -206,27 +218,21 @@ async function handleReactionCallback(query) {
   }
   if (newActive === null) throw new Error('Could not update reaction after repeated concurrent changes.');
 
-  const markup = clone(query.message.reply_markup || { inline_keyboard: [] });
-  const buttons = (markup.inline_keyboard || []).flat();
   const counts = new Map();
   for (const button of buttons) {
-    const buttonMatch = String(button?.callback_data || '')
-      .match(/^r:acr:([a-z0-9]{1,10}):([0-7])$/);
-    if (!buttonMatch) continue;
-    const buttonGroup = groupsFor(config).find((item) => item.id === buttonMatch[1]);
-    const buttonEmoji = buttonGroup?.reactions?.[Number(buttonMatch[2])];
-    if (!buttonEmoji) continue;
-    const countKey = buttonMatch[1] + ':' + buttonMatch[2];
+    const buttonData = reactionButtonData(button);
+    if (!buttonData) continue;
+    const countKey = buttonData.groupId + ':' + buttonData.reactionIndex;
     if (!counts.has(countKey)) {
       counts.set(countKey, await db.$count(autoCompletionReactions, and(
         eq(autoCompletionReactions.chatId, chatId),
         eq(autoCompletionReactions.messageId, messageId),
-        eq(autoCompletionReactions.groupId, buttonMatch[1]),
-        eq(autoCompletionReactions.reactionIndex, Number(buttonMatch[2])),
+        eq(autoCompletionReactions.groupId, buttonData.groupId),
+        eq(autoCompletionReactions.reactionIndex, buttonData.reactionIndex),
         eq(autoCompletionReactions.active, 1),
       )));
     }
-    button.text = buttonEmoji + ' ' + counts.get(countKey);
+    button.text = buttonData.emoji + ' ' + counts.get(countKey);
   }
   await api.editMessageReplyMarkup({
     chat_id: chatId,

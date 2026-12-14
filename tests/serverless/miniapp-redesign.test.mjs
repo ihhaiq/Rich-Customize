@@ -323,7 +323,7 @@ test('plus opens the block catalog and the overflow menu retains secondary edito
   const styles=read('editor_polish.css');
   const features=read('editor_features.js');
 
-  assert.match(html,/editor_polish\.css\?v=0\.3\.1/);
+  assert.match(html,/editor_polish\.css\?v=0\.3\.2/);
   assert.match(app,/openBlockCatalog\(""\)/);
   assert.match(features,/top\.prepend\(preview\)/);
   assert.doesNotMatch(features,/extraToolsModeBtn|svgButton\(\s*"multiSelectModeBtn"/);
@@ -357,7 +357,7 @@ test('radial block menu is loaded after the core editor and stays above the scri
   assert.match(css,/#editorView #addToolsBtn svg,[\s\S]*transition: transform var\(--motion-active\)/);
   assert.match(html,/tokens\.css\?v=0\.3\.2/);
   assert.match(html,/radial_block_menu\.css\?v=0\.3\.2/);
-  assert.match(html,/app\.js\?v=0\.3\.125/);
+  assert.match(html,/app\.js\?v=0\.3\.126/);
   assert.match(html,/radial_block_menu\.js\?v=0\.2\.2/);
 });
 
@@ -377,7 +377,7 @@ test('editor surfaces use the tokenized stage and keep secondary Save visually q
   assert.match(styles,/html\[data-theme\] body\s*\{\s*background: var\(--bg\) !important;/);
   assert.match(docs,/Read only `Telegram\.WebApp\.colorScheme`/);
   assert.match(html,/tokens\.css\?v=0\.3\.2/);
-  assert.match(html,/editor_polish\.css\?v=0\.3\.1/);
+  assert.match(html,/editor_polish\.css\?v=0\.3\.2/);
 });
 
 test('refinement layer keeps sizes on the token scale and animates only transform and opacity', () => {

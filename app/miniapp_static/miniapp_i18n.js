@@ -4,6 +4,7 @@
   const dictionaries = {
     ar: {
       "app.title":"Rich Customize Beta 0.3",
+      "pages.unsaved_changes_title":"تغييرات غير محفوظة","pages.unsaved_changes_message":"عندك تغييرات غير محفوظة. تريد تحفظها قبل ما تكمل لو تتجاهلها؟","pages.discard_changes":"تجاهل التغييرات",
       "common.cancel":"إلغاء","common.save":"حفظ","common.delete":"حذف","common.done":"تم",
       "common.all":"الكل","common.loading":"جاري التحميل…","common.verifying":"يتم التحقق من بعض الأشياء","common.unknown_error":"خطأ غير معروف","common.shortly":"بعد قليل",
       "top.pages":"الصفحات المحفوظة","top.more":"المزيد","top.undo":"تراجع","top.redo":"إعادة",
@@ -100,6 +101,7 @@
     },
     en: {
       "app.title":"Rich Customize Beta 0.3",
+      "pages.unsaved_changes_title":"Unsaved changes","pages.unsaved_changes_message":"You have unsaved changes. Save them before continuing, or discard them?","pages.discard_changes":"Discard changes",
       "common.cancel":"Cancel","common.save":"Save","common.delete":"Delete","common.done":"Done",
       "common.all":"All","common.loading":"Loading…","common.verifying":"Checking a few things","common.unknown_error":"Unknown error","common.shortly":"shortly",
       "top.pages":"Saved pages","top.more":"More","top.undo":"Undo","top.redo":"Redo",
@@ -197,6 +199,7 @@
     },
     ru: {
       "app.title":"Rich Customize Beta 0.3","common.cancel":"Отмена","common.save":"Сохранить","common.delete":"Удалить","common.done":"Готово","common.all":"Все","common.loading":"Загрузка…","common.unknown_error":"Неизвестная ошибка",
+      "pages.unsaved_changes_title":"Несохранённые изменения","pages.unsaved_changes_message":"Есть несохранённые изменения. Сохранить их перед продолжением или отменить?","pages.discard_changes":"Отменить изменения",
       "top.pages":"Сохранённые страницы","top.more":"Ещё","top.undo":"Отменить","top.redo":"Повторить","top.text":"Текст","top.list":"Список","top.table":"Таблица","top.media":"Медиа","top.math":"Формула","top.emoji":"Эмодзи","toolbar.direction":"Направление",
       "editor.canvas":"Редактор сообщения","editor.untitled":"Без названия","editor.unsaved":"Не сохранено","editor.start_title":"Начните с сообщения","editor.start_hint":"Пишите сразу или добавьте блок. Введите /, чтобы открыть все блоки.","editor.start_writing":"Начать писать","editor.add_photo":"Добавить фото","editor.input_placeholder":"Введите текст или / для команд","editor.add_block":"Добавить блок","editor.block_actions":"Действия с блоком","editor.close":"Отменить изменения и закрыть редактор","editor.send":"Отправить через Telegram",
       "pages.title":"Сохранённые страницы","pages.subtitle":"Откройте страницу или создайте новую","pages.new":"Новая","pages.empty":"Сохранённых страниц пока нет.","pages.search_empty":"Нет сохранённых страниц, соответствующих запросу.","pages.block_count":"Блоков: {count}","pages.search_placeholder":"Поиск сохранённых страниц","pages.discard_unsaved_confirm":"Есть несохранённые изменения. Если продолжить, они будут безвозвратно удалены. Открыть другую страницу?","pages.open_too_fast":"Подождите немного перед открытием другой страницы.","send.title":"Отправить сообщение","send.subtitle":"Выберите место публикации",
@@ -221,6 +224,7 @@
     },
     "zh-hans": {
       "app.title":"Rich Customize 测试版 0.3","common.cancel":"取消","common.save":"保存","common.delete":"删除","common.done":"完成","common.all":"全部","common.loading":"正在加载…",
+      "pages.unsaved_changes_title":"未保存的更改","pages.unsaved_changes_message":"有未保存的更改。继续前要保存还是放弃？","pages.discard_changes":"放弃更改",
       "top.pages":"已保存页面","top.more":"更多","top.undo":"撤销","top.redo":"重做","top.text":"文本","top.list":"列表","top.table":"表格","top.media":"媒体","top.math":"公式","top.emoji":"表情",
       "editor.canvas":"消息编辑器","editor.untitled":"未命名","editor.unsaved":"未保存","editor.start_title":"开始编写消息","editor.start_hint":"直接输入或添加区块。输入 / 可打开全部区块。","editor.start_writing":"开始输入","editor.add_photo":"添加图片","editor.input_placeholder":"输入文本，或输入 / 使用命令","editor.add_block":"添加区块","editor.block_actions":"区块操作","editor.close":"放弃更改并关闭","editor.send":"通过 Telegram 发送",
       "pages.title":"已保存页面","pages.subtitle":"打开页面或新建页面","pages.new":"新建","pages.empty":"暂无已保存页面。","pages.discard_unsaved_confirm":"存在未保存的更改。继续将永久丢弃这些更改。要打开另一个页面吗？","pages.open_too_fast":"请稍等片刻再打开其他页面。","send.title":"发送消息","send.subtitle":"选择发布位置",
@@ -231,6 +235,7 @@
     },
     "zh-hant": {
       "app.title":"Rich Customize 測試版 0.3","common.cancel":"取消","common.save":"儲存","common.delete":"刪除","common.done":"完成","common.all":"全部","common.loading":"載入中…",
+      "pages.unsaved_changes_title":"未儲存的變更","pages.unsaved_changes_message":"有未儲存的變更。繼續前要儲存還是捨棄？","pages.discard_changes":"捨棄變更",
       "top.pages":"已儲存頁面","top.more":"更多","top.undo":"復原","top.redo":"重做","top.text":"文字","top.list":"清單","top.table":"表格","top.media":"媒體","top.math":"公式","top.emoji":"表情符號",
       "editor.canvas":"訊息編輯器","editor.untitled":"未命名","editor.unsaved":"未儲存","editor.start_title":"開始編寫訊息","editor.start_hint":"直接輸入或新增區塊。輸入 / 可開啟全部區塊。","editor.start_writing":"開始輸入","editor.add_photo":"新增圖片","editor.input_placeholder":"輸入文字，或輸入 / 使用命令","editor.add_block":"新增區塊","editor.block_actions":"區塊操作","editor.close":"放棄變更並關閉","editor.send":"透過 Telegram 傳送",
       "pages.title":"已儲存頁面","pages.subtitle":"開啟頁面或建立新頁面","pages.new":"新增","pages.empty":"尚無已儲存頁面。","pages.discard_unsaved_confirm":"目前有未儲存的變更。繼續會永久捨棄這些變更。要開啟另一個頁面嗎？","pages.open_too_fast":"請稍候再開啟其他頁面。","send.title":"傳送訊息","send.subtitle":"選擇發佈位置",

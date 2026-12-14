@@ -1534,16 +1534,43 @@ function applyOpenedPage(page,pageId){
   renderBlocks();updateSaveState(current.legacy_read_only?legacyPageNotice():mt("save.saved"));pushHistory();closeSheets();
 }
 function hasUnsavedEditorWork(){
-  return Boolean(dirty||String(slashInput?.value||"").trim());
+  return Boolean(
+    dirty
+    ||String(slashInput?.value||"").trim()
+    ||(current&&!current.page_id&&hasSavablePageContent()),
+  );
 }
-function confirmDiscardForPageOpen(){
-  const message=mt("pages.discard_unsaved_confirm");
-  return new Promise(resolve=>{
-    if(tg?.showConfirm){
-      try{tg.showConfirm(message,value=>resolve(Boolean(value)));return}catch(_){}
+function confirmUnsavedNavigation(){
+  const dialog=$("unsavedChangesDialog");
+  if(typeof dialog?.showModal!=="function"){
+    if(typeof tg?.showPopup==="function"){
+      return new Promise(resolve=>tg.showPopup({
+        message:mt("pages.unsaved_changes_message"),
+        buttons:[
+          {id:"save",type:"default",text:mt("common.save")},
+          {id:"discard",type:"destructive",text:mt("pages.discard_changes")},
+          {type:"cancel"},
+        ],
+      },id=>resolve(id==="save"||id==="discard"?id:"cancel")));
     }
-    resolve(window.confirm(message));
+    return Promise.resolve(window.confirm(mt("pages.discard_unsaved_confirm"))?"discard":"cancel");
+  }
+  dialog.returnValue="";
+  return new Promise(resolve=>{
+    dialog.addEventListener("close",()=>resolve(
+      ["save","discard"].includes(dialog.returnValue)?dialog.returnValue:"cancel",
+    ),{once:true});
+    dialog.showModal();
   });
+}
+async function resolveUnsavedNavigationChoice(){
+  if(!hasUnsavedEditorWork())return "continue";
+  const choice=await confirmUnsavedNavigation();
+  if(choice!=="save")return choice;
+  commitPendingComposerText();
+  if(current&&!current.page_id&&!dirty&&hasSavablePageContent())markDirty();
+  await flushSave();
+  return "save";
 }
 function discardCurrentSessionForPageOpen(){
   clearOfflineDraft();
@@ -1579,15 +1606,13 @@ async function openPage(pageId){
   pageOpenRunning=true;
   const perfStarted=performance.now();
   try{
-    if(hasUnsavedEditorWork()){
-      const approved=await confirmDiscardForPageOpen();
-      if(!approved)return false;
-      discardCurrentSessionForPageOpen();
-    }
+    const navigationChoice=await resolveUnsavedNavigationChoice();
+    if(navigationChoice==="cancel")return false;
 
     lastPageOpenAt=Date.now();
     const local=cachedPage(id);
     if(local){
+      if(navigationChoice==="discard")discardCurrentSessionForPageOpen();
       applyOpenedPage(local,id);
       recordPerf("page_open_cache",performance.now()-perfStarted);
       return true;
@@ -1595,6 +1620,7 @@ async function openPage(pageId){
     await withWait(async()=>{
       const data=await api(`/miniapp/api/pages/${encodeURIComponent(id)}`);
       cacheSavedPage(data.page);
+      if(navigationChoice==="discard")discardCurrentSessionForPageOpen();
       applyOpenedPage(data.page,id);
     },"جاري تحميل الصفحة");
     recordPerf("page_open_network",performance.now()-perfStarted);
@@ -1602,6 +1628,22 @@ async function openPage(pageId){
   }catch(error){
     recordPerf("page_open_failed",performance.now()-perfStarted);
     toast(error.status===429?mt("pages.open_too_fast"):error.message,1900,true);
+    return false;
+  }finally{
+    pageOpenRunning=false;
+  }
+}
+async function startNewPage(){
+  if(pageOpenRunning)return false;
+  pageOpenRunning=true;
+  try{
+    const navigationChoice=await resolveUnsavedNavigationChoice();
+    if(navigationChoice==="cancel")return false;
+    if(navigationChoice==="discard")discardCurrentSessionForPageOpen();
+    newDraft();
+    return true;
+  }catch(error){
+    toast(error.message,1900,true);
     return false;
   }finally{
     pageOpenRunning=false;
@@ -1796,7 +1838,7 @@ async function sendTo(dest,button){
 pageTitle.addEventListener("input",()=>{if(!current)return;current.title=pageTitle.value;markDirty()});
 undoBtn.onclick=undo;redoBtn.onclick=redo;
 $("pagesBtn").onclick=()=>{hideMenus();loadPages()};
-$("newPageBtn").onclick=async()=>{if(dirty){toast(mt("editor.unsaved"));return}newDraft()};
+$("newPageBtn").onclick=startNewPage;
 savePageBtn.onclick=async()=>{
   if(!dirty)return;
   if(!hasSavablePageContent()){toast(mt("send.add_content"));return}
