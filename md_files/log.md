@@ -12,8 +12,9 @@
   CSS والترجمة HTTP 200، وتأكد وجود إصلاحي الحوار وإغلاق المعادلة في
   الملفات المخدومة. لم تُختبر Telegram WebView أو Cloudflare Pages. لا
   تغييرات schema أو migrations.
-- **GitHub/النشر:** نُشر Telegram Serverless revision 301؛ GitHub push
-  إلى `origin/serverless-cleanup` جارٍ ضمن هذه المهمة.
+- **GitHub/النشر:** نُشر Telegram Serverless revision 301، ودُفع commit
+  `712c1ebc` إلى `origin/serverless-cleanup`. لم أتحقق من نشر Cloudflare
+  Pages الناتج عن تكامل Git.
 
 ## 2026-12-14 — إصلاح بقاء محرر المعادلة الفارغ مفتوحاً
 
