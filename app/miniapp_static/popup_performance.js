@@ -136,15 +136,36 @@
 
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(top)}px`;
+    const anchorCenter = (anchorRect.left + anchorRect.right) / 2;
+    const originX = Math.max(8, Math.min(menuRect.width - 8, anchorCenter - left));
+    menu.style.transformOrigin = `${Math.round(originX)}px ${top >= anchorRect.bottom ? "0px" : "100%"}`;
     menu.style.visibility = "visible";
   }
 
   const baseOpenBlockMenu = typeof openBlockMenu === "function" ? openBlockMenu : null;
+  let blockMenuAnchor = null;
   if (baseOpenBlockMenu) {
-    openBlockMenu = function(block) {
-      const result = baseOpenBlockMenu(block);
-      const anchor = blockAnchor(block?.id) || lastToolbarAnchor;
-      requestAnimationFrame(() => placePopup(blockMenu, anchor));
+    openBlockMenu = function(block, requestedAnchor = null) {
+      if (!block) return baseOpenBlockMenu(block, requestedAnchor);
+      const closing = !blockMenu.classList.contains("hidden")
+        && blockMenu.dataset.blockId === String(block.id);
+      if (!closing) {
+        blockMenu.classList.add("popup-pending");
+        blockMenu.style.visibility = "hidden";
+      }
+      const result = baseOpenBlockMenu(block, requestedAnchor);
+      if (blockMenu.classList.contains("hidden")) {
+        blockMenuAnchor = null;
+        blockMenu.classList.remove("popup-pending");
+        blockMenu.style.removeProperty("visibility");
+        return result;
+      }
+      blockMenuAnchor = requestedAnchor || blockAnchor(block.id) || lastToolbarAnchor;
+      requestAnimationFrame(() => {
+        placePopup(blockMenu, blockMenuAnchor);
+        blockMenu.classList.remove("popup-pending");
+        blockMenu.style.removeProperty("visibility");
+      });
       return result;
     };
   }
@@ -165,8 +186,10 @@
     repositionFrame = requestAnimationFrame(() => {
       syncViewportVars();
       if (!blockMenu?.classList.contains("hidden")) {
-        const selected = blocksEl?.querySelector?.(".block.selected");
-        placePopup(blockMenu, selected || lastToolbarAnchor);
+        const anchor = blockMenuAnchor?.isConnected
+          ? blockMenuAnchor
+          : blockAnchor(blockMenu.dataset.blockId) || lastToolbarAnchor;
+        placePopup(blockMenu, anchor);
       }
       if (!slashMenu?.classList.contains("hidden")) {
         placePopup(slashMenu, document.activeElement === slashInput ? slashInput : (lastToolbarAnchor || slashInput));

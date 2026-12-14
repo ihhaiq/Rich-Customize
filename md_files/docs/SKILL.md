@@ -42,7 +42,7 @@ Matches the reference video: the 60 is a calm light base, the 30 is a clearly *d
 
 - **60% main:** screen background and large surfaces (cards, sheets, text area).
 - **30% secondary:** must be visibly different from the background, not a near-gray of it. It is the ink color: text, icons, headings, outlines, toolbar glyphs, selected-state borders. Quiet surfaces (fields, inactive chips) sit between 60 and 30 using the line/muted tokens.
-- **10% accent:** one loud color, used ONLY on: the primary send/save button, the "+" button, the text caret / focus ring, and the active tool tint. Nothing else. No second accent, no gradients on buttons, no neon glow.
+- **10% accent:** one loud color, used ONLY on: the primary send button, the "+" button, the text caret / focus ring, and the active tool tint. Nothing else. No second accent, no gradients on buttons, no neon glow.
 - Danger red is semantic only: delete icon and error helper text, never a large fill.
 - The ratios are a visual balance rule per main screen, not pixel measurements. Blur a screenshot: it should read as mostly calm base, some ink, a tiny accent.
 
@@ -57,51 +57,49 @@ so nothing else in the project breaks. Never hard-code a color outside the token
 | Role | Token | Value |
 |---|---|---|
 | 60 main bg | --bg | #F3F1FA (optional tint to #F8EEF3, max 4% shift, top to bottom) |
-| Editor stage (approved exception) | --editor-stage | #E7F5FF |
-| 60 surface/card | --surface (--panel) | #FFFFFF |
-| quiet surface/field | --panel2 | #F7F6FC |
+| Editor stage | --editor-stage | #E7F5FF |
+| 60 surface/card | --surface (--panel) | #F8FAFD |
+| quiet surface/field | --panel2 | #EFF4F8 |
 | 30 ink (text, icons) | --ink | #1E2A44 |
-| 30 ink muted | --ink-muted (--muted) | #6B7692 |
+| 30 ink muted | --ink-muted (--muted) | #5C6783 |
 | outline/divider | --line | #E3E6F0 |
-| 10 accent | --accent | #1A9DF0 |
+| 10 accent | --accent | #0B74BE |
 | text on accent | --accentText | #FFFFFF |
-| accent tint (active tool) | --accent-tint | rgba(26,157,240,.12) |
-| danger | --danger | #D64550 |
+| accent tint (active tool) | --accent-tint | rgba(11,116,190,.12) |
+| danger | --danger | #C0343F |
 
 ### Dark theme
 | Role | Token | Value |
 |---|---|---|
-| Fixed main bg | --bg | #F3F1FA |
-| Fixed editor stage | --editor-stage | #E7F5FF |
-| Fixed surface/card | --surface (--panel) | #FFFFFF |
-| Fixed quiet surface/field | --panel2 | #F7F6FC |
-| Fixed ink | --ink | #1E2A44 |
-| Fixed ink muted | --ink-muted (--muted) | #6B7692 |
-| Fixed outline | --line | #E3E6F0 |
-| Fixed accent | --accent | #1A9DF0 |
-| Fixed text on accent | --accentText | #FFFFFF |
-| Fixed accent tint | --accent-tint | rgba(26,157,240,.12) |
-| Fixed danger | --danger | #D64550 |
+| Background | --bg | #0F1420 |
+| Editor stage | --editor-stage | #0F1420 |
+| Surface/card | --surface (--panel) | #171E2D |
+| Quiet surface/field | --panel2 | #1D2536 |
+| Ink | --ink | #E9EDF5 |
+| Ink muted | --ink-muted (--muted) | #8A94AB |
+| Outline/divider | --line | #28324A |
+| Accent | --accent | #4DB2FF |
+| Text on accent | --accentText | #0B1220 |
+| Accent tint | --accent-tint | rgba(77,178,255,.16) |
+| Danger | --danger | #FF6B76 |
 
 Use `color-mix()` only for weak derivatives of the accent (tint, soft border), never to invent new shades per element.
 
-The owner approved one additional editor-only stage color on 2026-12-12:
-`--editor-stage` is the calm blue field behind the floating editor surfaces.
-It is not a new accent and must not be used on buttons, icons or unrelated
-Mini App screens. The owner fixed the light presentation for both Telegram
-color schemes on 2026-12-12, so this value is shared in both themes.
+Read only `Telegram.WebApp.colorScheme` to choose between these palettes. Do
+not inherit `tg-theme-*` colors or add per-user color storage.
 
 ### Contrast (measurable)
 - Body text and muted text on their surface: at least 4.5:1.
 - Icons and control borders: at least 3:1.
-- In dark mode never fade secondary text to a gray that falls below 4.5:1.
+- Check both palettes; do not claim contrast compliance without measuring the actual pairs.
 - Never express state by color alone: selected/active also gets a border, check mark or weight change; error also gets an icon and text.
 
 ### State colors
 | State | Treatment |
 |---|---|
 | Normal | `--ink` on `--surface` |
-| Active / selected | `--accent` or `--accent-tint` plus a visible border or mark |
+| Active tool | `--accent` or `--accent-tint` plus a visible border or mark |
+| Selected block | `--ink-muted` border; do not use the accent |
 | Pending / partly saved | `--ink-muted` text with a clear status label; never red |
 | Error / delete | `--danger` only when there is an error or a destructive action, with icon + text |
 | Badge / star | limited use, never as a general background |

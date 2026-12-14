@@ -39,28 +39,8 @@
       tr("preview.message", "Preview message"),
       '<path d="M2.8 12s3.4-5.3 9.2-5.3S21.2 12 21.2 12 17.8 17.3 12 17.3 2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="2.5"/>'
     );
-    const extraTools = svgButton(
-      "extraToolsModeBtn",
-      tr("editor.extra_tools", "Additional tools"),
-      '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
-    );
-    extraTools.innerHTML =
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>' +
-      '<span class="extra-tools-label">أدوات إضافية</span>';
-    extraTools.setAttribute("aria-label", "أدوات إضافية");
-    const multi = svgButton(
-      "multiSelectModeBtn",
-      tr("multi.select_blocks", "Select multiple blocks"),
-      '<rect x="5" y="5" width="6" height="6" rx="1.4"/><rect x="13" y="5" width="6" height="6" rx="1.4"/><rect x="5" y="13" width="6" height="6" rx="1.4"/><path d="m14.2 16 1.7 1.7 3.3-4"/>'
-    );
-    top.prepend(multi);
     top.prepend(preview);
-    top.append(extraTools);
     preview.addEventListener("click", () => togglePreview());
-    extraTools.addEventListener("click", () => {
-      window.dispatchEvent(new CustomEvent("rich-editor-open-tools"));
-    });
-    multi.addEventListener("click", () => toggleMulti());
   }
 
   function ensureMultiBar() {
@@ -509,14 +489,7 @@
     const args = firstSpace < 0 ? "" : text.slice(firstSpace + 1).trim();
 
     if (/^h[1-6]$/.test(name)) {
-      addBlock("heading", insertIndex, args);
-      const block = current?.blocks?.find(item => String(item.id) === String(selectedBlockId));
-      if (block) {
-        block.data.size = Number(name.slice(1));
-        applyText(block, blockText(block));
-        renderBlocks();
-        markDirty();
-      }
+      addBlock("heading", insertIndex, args, {headingLevel:Number(name.slice(1))});
       return true;
     }
     if (name === "table") {
@@ -565,14 +538,10 @@
     const commandMatches = COMMANDS.filter(command => !q || `${command.name} ${command.label} ${command.hint}`.toLowerCase().includes(q));
     commandMatches.forEach(command => {
       slashItems.appendChild(menuButton(command.name.startsWith("h")?"heading":command.name==="math"?"math":command.name==="select"?"multi":command.name, command.label, command.hint, () => {
-        if (["preview","select","button"].includes(command.name)) {
-          slashInput.value = "";
-          slashMenu.classList.add("hidden");
-          executeCommand(command.name);
-        } else {
-          slashInput.value = `${command.hint} `;
-          autoGrow(slashInput);
-        }
+        slashInput.value = "";
+        autoGrow(slashInput);
+        slashMenu.classList.add("hidden");
+        executeCommand(command.name);
       }));
     });
     const firstToken = q.split(/\s+/, 1)[0];
@@ -621,6 +590,7 @@
   window.RichEditorFeatures = {
     preview:togglePreview,
     multiSelect:toggleMulti,
+    isMultiSelect:() => state.multi,
     openButtonDialog,
     executeCommand,
   };

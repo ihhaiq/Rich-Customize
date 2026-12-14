@@ -3,6 +3,12 @@
 Work on `serverless-cleanup`. Active editor runtime and Mini App frontend are hosted on Telegram Serverless/Telegram Cloud. Cloudflare hosts supporting Mini App API/bridge services plus a separate ID-only Cron reminder Worker for scheduled posts, NOT the frontend or main bot.
 Read [docs/README.md](docs/README.md), [sups.md](md_files/sups.md) and [docs/subscription-rollout.md](md_files/docs/subscription-rollout.md). Archived material is historical, never implementation authority.
 
+## Request execution and authorization
+- Fulfill the owner's explicit requests directly and end-to-end where feasible; do not stop at advice when implementation or execution was requested.
+- For consequential external actions, including production deployment, obtain explicit authorization and confirm the target environment and scope if they are not clear. Once authorized, execute the requested action and verify the actual outcome.
+- Authorization is limited to the confirmed action and scope. It does not imply approval for separate migrations, webhook changes, production data changes, or unrelated work.
+- If a higher-priority policy, platform restriction, or missing capability prevents execution, state the blocker plainly and do not claim completion.
+
 ## Critical engineering stance and scale target
 - Be direct, skeptical, and evidence-led. Do not flatter, rubber-stamp plans, or call a feature reliable, production-ready, secure, or scalable without evidence. State material defects and tradeoffs plainly.
 - For every project task, inspect the relevant code and tests for critical reliability, authorization, data-integrity, UX, operational, and scale risks. Surface only issues supported by repository evidence; separate confirmed defects from unverified risks and suggestions. Do not derail a narrow change with unrelated nitpicks.
@@ -20,6 +26,13 @@ Read [docs/README.md](docs/README.md), [sups.md](md_files/sups.md) and [docs/sub
 - `tests/serverless/*.test.mjs`: active JS suite, `npm test` from root; Node 24.
 - `md_files/docs/archive/**`: historical Markdown plans; `docs/archive/**` retains README files and Python tests as text. Neither is active runtime/tests.
 - Billing is maintained in `ihhaiq/richDonate` on `main`; no active `subscription-bot/` project in this repository.
+
+## Frontend design and UI work
+- Before designing or changing a frontend, read [DESIGN.md](DESIGN.md), [the design skill](.github/skills/frontend-design/SKILL.md), and [the polish checklist](md_files/docs/design-polish-checklist.md). Use the [Frontend Design Expert](.github/agents/frontend-design.agent.md) when a focused UI/UX workflow is useful.
+- Preserve the active product's direction and real behavior; do not install or copy third-party skills wholesale. The research and adopted principles are recorded in [frontend-design-agent.md](md_files/docs/frontend-design-agent.md).
+- Mini App direction is locale/user-driven. Never force RTL or LTR globally: respect the runtime's `lang`/`dir`, use logical CSS properties, and verify both directions when relevant.
+- Keep authenticated Telegram Mini App pages `noindex`; do not add Open Graph preview assets to those pages. Browser zoom must remain available.
+- For visual claims, require rendered evidence from actual pages and states. If browser/WebView access is unavailable, state that visual QA was not performed. Do not equate static/unit tests with visual or Telegram WebView validation.
 
 Use SDK `api`, `db`, `fetch`, `InputFile` in the isolated V8 runtime. No filesystem/npm runtime dependencies.
 Prefer relative project imports ending in `.js`; existing `schema`/`lib/...` module-name imports are supported.
@@ -101,8 +114,8 @@ The welcome «بوتاتي» button is removed; legacy runtime/data were not del
 
 ## Deployment
 User authorized Cloudflare Pages Git auto-deploy from `serverless-cleanup`; no `[CF-Pages-Skip]` unless reversed. Verify deployment separately.
-User runs Telegram CLI locally; supplying commands or pushing GitHub does not prove Telegram deployment.
-For this cleanup: no `tgcloud push`, `migrate`, webhook changes, production data cleanup or architecture change.
+Run Telegram Serverless `tgcloud push` only after the owner explicitly authorizes the deployment and confirms its target and scope. After an authorized push, verify the deployed revision and served assets; supplying commands or pushing GitHub does not prove Telegram deployment.
+Migrations, webhook changes, production data cleanup and architecture changes require separate explicit authorization.
 Review schema and diff before any separately authorized production action. Never commit `.tgcloud/`, tokens, `.env` or `node_modules/`.
 
 ## Documentation locations

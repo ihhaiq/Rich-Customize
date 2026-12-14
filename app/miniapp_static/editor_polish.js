@@ -54,7 +54,20 @@
     root.style.setProperty("--keyboard-inset", `${Math.round(inset)}px`);
   }
 
+  const editorHead = document.querySelector("#editorView .editor-head");
+  const editorMain = document.querySelector("#editorView .editor-main");
+  function syncHeaderGlass() {
+    const pageScroll = Math.max(
+      Number(window.scrollY || 0),
+      Number(document.scrollingElement?.scrollTop || 0),
+    );
+    editorHead?.classList.toggle("is-scrolled", pageScroll + Number(editorMain?.scrollTop || 0) > 1);
+  }
+
   syncKeyboardInset();
   window.visualViewport?.addEventListener("resize", syncKeyboardInset, {passive:true});
   window.visualViewport?.addEventListener("scroll", syncKeyboardInset, {passive:true});
+  syncHeaderGlass();
+  window.addEventListener("scroll", syncHeaderGlass, {passive:true});
+  editorMain?.addEventListener("scroll", syncHeaderGlass, {passive:true});
 })();

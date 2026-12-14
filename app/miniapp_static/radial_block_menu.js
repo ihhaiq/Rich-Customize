@@ -1,571 +1,560 @@
 (() => {
-  "use strict";
-
-  const R = 112;
-  const STEP = 30;
-  const BASE = 10;
+  const ORBIT_TYPES = Object.freeze([
+    "paragraph",
+    "heading",
+    "blockquote",
+    "pullquote",
+    "preformatted",
+    "footer",
+    "divider",
+    "list",
+    "details",
+    "table",
+    "photo",
+    "video",
+    "audio",
+    "document",
+    "buttons",
+    "mathematical_expression",
+  ]);
+  const RADIUS = 152;
+  const STEP = 21;
   const FOCUS = 50;
-  const MIN = -12;
-  const MAX = 72;
+  const ITEM_COUNT = ORBIT_TYPES.length;
+  const OPEN_DURATION = 280;
+  const STAGGER = 28;
+  const MAX_STAGGER = 5 * STAGGER;
 
+  const fab = document.getElementById("addToolsBtn");
+  const sendBtn = document.getElementById("sendBtn");
+  if (!fab || typeof BLOCKS === "undefined" || typeof addBlock !== "function") return;
+
+  const blockByType = new Map(BLOCKS.map(block => [block.type, block]));
+  const missingTypes = ORBIT_TYPES.filter(type => !blockByType.has(type));
+  if (missingTypes.length) {
+    throw new Error(`Orbit block types are missing from BLOCKS: ${missingTypes.join(", ")}`);
+  }
+
+  const blockList = ORBIT_TYPES.map(type => blockByType.get(type));
+  const fabHome = fab.parentElement;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const wrap = delta => ((delta + ITEM_COUNT / 2) % ITEM_COUNT + ITEM_COUNT) % ITEM_COUNT - ITEM_COUNT / 2;
+  const easeOutCubic = value => 1 - Math.pow(1 - value, 3);
+  const reducedMotion = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+
+  let position = 0;
+  let velocity = 0;
+  let mode = "idle";
+  let focusedIndex = -1;
+  let rafId = null;
   let isOpen = false;
-  let isOpening = false;
-  let off = 0;
-  let raw = 0;
-  let vel = 0;
-  let chosen = -1;
-  let chosenIndex = -1;
-  let layer = null;
-  let dragZone = null;
-  let nameBubble = null;
-  let closeButton = null;
-  let plus = null;
-  let send = null;
-  let buttons = [];
-  let items = [];
-  let cx = 0;
-  let cy = 0;
-  let dir = 1;
-  let geometryR = R;
-  let geometryStep = STEP;
-  let maxOff = 0;
-  let rafId = 0;
-  let dragPointer = null;
-  let dragMoved = false;
-  let off0 = 0;
-  let angle0 = 0;
-  let prevRaw = 0;
-  let prevTime = 0;
+  let dragging = false;
+  let moved = false;
+  let startItemIndex = -1;
+  let startX = 0;
+  let startY = 0;
+  let startAngle = 0;
+  let startPosition = 0;
+  let previousPosition = 0;
   let lastMoveTime = 0;
-  let closeTimer = 0;
+  let suppressClickUntil = 0;
+  let fabMotion = null;
+  let centerX = 0;
+  let centerY = 0;
+  let inlineEndSign = 1;
+  let itemElements = [];
+  let itemCenters = [];
 
-  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-  const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  const root = document.getElementById("editorView") || document.body;
+  const scrim = document.createElement("div");
+  scrim.className = "radial-scrim";
+  scrim.setAttribute("aria-hidden", "true");
+  const layer = document.createElement("div");
+  layer.className = "radial-layer";
+  layer.id = "radialBlockMenu";
+  layer.setAttribute("role", "menu");
+  layer.setAttribute("aria-label", "Block types");
+  const label = document.createElement("div");
+  label.className = "radial-label";
+  label.setAttribute("aria-hidden", "true");
+  root.append(scrim, layer, label);
 
-  function cancelLoop(){
-    if(rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
+  function hapticSelection() {
+    const feedback = window.Telegram?.WebApp?.HapticFeedback;
+    if (typeof feedback?.selectionChanged === "function") feedback.selectionChanged();
   }
 
-  function catalogItems(){
-    const catalog = window.RichEditorBlockCatalog;
-    const source = typeof catalog?.items === "function" ? catalog.items() : [];
-    return Array.isArray(source) ? source.filter(item => item && item.type) : [];
+  function setTgSwipes(disable) {
+    const webApp = window.Telegram?.WebApp;
+    if (!webApp) return;
+    if (disable) webApp.disableVerticalSwipes?.();
+    else webApp.enableVerticalSwipes?.();
   }
 
-  function haptic(type, style){
-    try{
-      const feedback = window.Telegram?.WebApp?.HapticFeedback;
-      if(type === "selectionChanged") feedback?.selectionChanged?.();
-      else feedback?.[type]?.(style);
-    }catch(_){}
+  function positionFabAboveSend() {
+    if (!sendBtn) return;
+    const viewport = window.visualViewport;
+    const visibleLeft = Number(viewport?.offsetLeft || 0);
+    const visibleWidth = Number(viewport?.width || window.innerWidth);
+    const sendRect = sendBtn.getBoundingClientRect();
+    const size = 52;
+    const left = clamp(
+      sendRect.left + sendRect.width / 2 - size / 2,
+      visibleLeft + 12,
+      visibleLeft + visibleWidth - size - 12,
+    );
+    const top = Math.max(Number(viewport?.offsetTop || 0) + 12, sendRect.top - size - 12);
+    fab.classList.add("radial-fab-open");
+    fab.style.left = `${Math.round(left)}px`;
+    fab.style.top = `${Math.round(top)}px`;
   }
 
-  function setVerticalSwipes(enabled){
-    try{
-      const webApp = window.Telegram?.WebApp;
-      if(enabled) webApp?.enableVerticalSwipes?.();
-      else webApp?.disableVerticalSwipes?.();
-    }catch(_){}
+  function animateFabMovement(fromRect, toRect, duration) {
+    if (
+      reducedMotion()
+      || typeof fab.animate !== "function"
+      || !fromRect?.width
+      || !toRect?.width
+    ) return;
+    fabMotion?.cancel();
+    const animation = fab.animate([
+      {
+        transform: `translate3d(${fromRect.left - toRect.left}px,${fromRect.top - toRect.top}px,0) scale(.92)`,
+      },
+      {transform:"translate3d(0,0,0) scale(1)"},
+    ], {duration,easing:"cubic-bezier(.2,.8,.2,1)"});
+    fabMotion = animation;
+    animation.onfinish = () => {
+      if (fabMotion === animation) fabMotion = null;
+    };
   }
 
-  function ensureLayer(){
-    if(layer) return;
-    plus = document.getElementById("addToolsBtn");
-    send = document.getElementById("sendBtn");
-    if(!plus || !send) return;
-
-    layer = document.createElement("div");
-    layer.className = "radial-block-layer";
-    layer.hidden = true;
-    layer.setAttribute("aria-hidden","true");
-
-    dragZone = document.createElement("div");
-    dragZone.className = "radial-block-drag-zone";
-    dragZone.setAttribute("aria-hidden","true");
-
-    nameBubble = document.createElement("div");
-    nameBubble.className = "radial-block-name";
-    nameBubble.setAttribute("aria-live","polite");
-
-    closeButton = document.createElement("button");
-    closeButton.type = "button";
-    closeButton.className = "radial-block-close";
-    closeButton.setAttribute("aria-label","Close block menu");
-    closeButton.innerHTML = "<span aria-hidden=\"true\"></span>";
-    closeButton.addEventListener("pointerdown", event => event.stopPropagation());
-    closeButton.addEventListener("click", event => {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    });
-
-    layer.append(dragZone,nameBubble,closeButton);
-    document.body.appendChild(layer);
-
-    layer.addEventListener("pointerdown", onBackdropPointerDown);
-    dragZone.addEventListener("pointerdown", onDragPointerDown);
-    dragZone.addEventListener("pointermove", onDragPointerMove);
-    dragZone.addEventListener("pointerup", onDragPointerUp);
-    dragZone.addEventListener("pointercancel", onDragPointerUp);
-    dragZone.addEventListener("wheel", onWheel, {passive:false});
-    document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("resize", onGeometryChange, {passive:true});
-    window.visualViewport?.addEventListener("resize", onGeometryChange, {passive:true});
+  function resetFabPosition(restoreFocus) {
+    fab.classList.remove("radial-fab-open");
+    fab.style.left = "";
+    fab.style.top = "";
+    if (fabHome && fab.parentElement !== fabHome) {
+      fabHome.insertBefore(fab, sendBtn?.parentElement === fabHome ? sendBtn : null);
+    }
+    if (restoreFocus) fab.focus({preventScroll:true});
   }
 
-  function onGeometryChange(){
-    if(!isOpen) return;
-    geometry();
-    if(!isOpening) render(off);
-  }
-
-  function buildButtons(){
-    if(!dragZone) return;
-    for(const button of buttons) button.remove();
-    buttons = [];
-    items = catalogItems();
-
-    items.forEach((item,index) => {
+  function buildItems() {
+    if (itemElements.length) return;
+    itemElements = blockList.map((block, index) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "radial-block-circle";
-      button.dataset.index = String(index);
-      button.setAttribute("aria-label",item.label);
-      button.innerHTML = window.MiniAppIcons?.markup?.(item.icon) || "";
-      button.addEventListener("pointerdown", event => event.stopPropagation());
+      button.id = `radial-block-${block.type}`;
+      button.className = "radial-item";
+      button.setAttribute("role", "menuitem");
+      button.setAttribute("aria-label", block.label || block.type);
+      button.tabIndex = -1;
+      if (window.MiniAppIcons?.mount) {
+        window.MiniAppIcons.mount(button, block.icon || "generic");
+      } else {
+        button.textContent = (block.label || block.type).slice(0, 2);
+      }
       button.addEventListener("click", event => {
-        event.preventDefault();
         event.stopPropagation();
-        if(dragMoved || isOpening) return;
-        selectItem(index);
+        if (event.detail === 0 && performance.now() >= suppressClickUntil && mode === "open") {
+          selectBlock(index, button);
+        }
       });
-      dragZone.appendChild(button);
-      buttons.push(button);
+      layer.appendChild(button);
+      return button;
     });
   }
 
-  function geometry(){
-    if(!layer || !plus || !send || !dragZone || !closeButton) return;
-    const sendRect = send.getBoundingClientRect();
-    cx = sendRect.left + sendRect.width / 2;
-    cy = sendRect.top - 58;
-    dir = document.documentElement.dir === "rtl" ? -1 : 1;
-
-    const viewportWidth = window.visualViewport?.width || window.innerWidth;
-    const viewportHeight = window.visualViewport?.height || window.innerHeight;
-    const availableAbove = cy - 24;
-    const availableSide = cx;
-    geometryR = R;
-    if(viewportHeight < 540 || availableAbove < R + 24 || availableSide < R + 24) geometryR = 88;
-    geometryR = clamp(geometryR,88,R);
-    geometryStep = geometryR < R ? 26 : STEP;
-    maxOff = items.length > 0 ? Math.max(0,(items.length - 1) * geometryStep - 80) : 0;
-
-    const zoneWidth = Math.min(viewportWidth - 24, Math.max(280, geometryR * 2 + 64));
-    const zoneHeight = 220;
-    dragZone.style.width = `${zoneWidth}px`;
-    dragZone.style.height = `${zoneHeight}px`;
-    dragZone.style.left = `${cx - zoneWidth / 2}px`;
-    dragZone.style.top = `${Math.max(16,cy - zoneHeight + 76)}px`;
-    closeButton.style.left = `${cx - 26}px`;
-    closeButton.style.top = `${cy - 26}px`;
-
+  function computeGeometry() {
+    const rect = fab.getBoundingClientRect();
+    centerX = rect.left + rect.width / 2;
+    centerY = rect.top + rect.height / 2;
+    inlineEndSign = (document.documentElement.dir || "ltr") === "rtl" ? -1 : 1;
+    itemElements.forEach(button => {
+      button.style.left = `${centerX - 24}px`;
+      button.style.top = `${centerY - 24}px`;
+    });
+    const labelX = centerX + inlineEndSign * 38;
+    const labelY = centerY - 38;
+    label.style.left = `${labelX}px`;
+    label.style.top = `${labelY}px`;
   }
 
-  function rub(value){
-    if(value < 0) return value * 0.35;
-    if(value > maxOff) return maxOff + (value - maxOff) * 0.35;
-    return value;
+  function updateActiveItem(index) {
+    if (index === focusedIndex) return;
+    focusedIndex = index;
+    const block = blockList[index];
+    if (!block) return;
+    label.textContent = block.label || block.type;
+    layer.setAttribute("aria-activedescendant", `radial-block-${block.type}`);
+    itemElements.forEach((button, itemIndex) => {
+      button.classList.toggle("on", itemIndex === index);
+      button.tabIndex = itemIndex === index ? 0 : -1;
+    });
+    if (isOpen && mode !== "opening" && mode !== "closing") hapticSelection();
   }
 
-  function snapOff(index){
-    return clamp(index * geometryStep + BASE - FOCUS,0,maxOff);
-  }
+  function render(currentPosition) {
+    let bestIndex = -1;
+    let bestDistance = Infinity;
+    itemCenters = new Array(ITEM_COUNT);
 
-  function nearest(value){
-    if(!items.length) return 0;
-    let best = 0;
-    let distance = Infinity;
-    for(let i=0;i<items.length;i++){
-      const candidate = snapOff(i);
-      const next = Math.abs(candidate - value);
-      if(next < distance){
-        distance = next;
-        best = i;
+    itemElements.forEach((button, index) => {
+      const delta = wrap(index - currentPosition);
+      const phi = FOCUS + delta * STEP;
+      const distance = Math.abs(phi - FOCUS);
+      const visibility = clamp((52 - distance) / 14, 0, 1);
+      const extent = clamp(1 - distance / (ITEM_COUNT * STEP / 2), 0, 1);
+      const scale = (.6 + .4 * extent)
+        * (.7 + .3 * visibility)
+        * (1 + .12 * clamp(1 - distance / 12, 0, 1));
+      const radians = phi * Math.PI / 180;
+      const x = centerX + inlineEndSign * RADIUS * Math.sin(radians);
+      const y = centerY - RADIUS * Math.cos(radians);
+      itemCenters[index] = {x, y};
+      button.style.opacity = visibility.toFixed(3);
+      button.style.pointerEvents = visibility > .3 ? "auto" : "none";
+      button.style.transform = `translate3d(${(x - centerX).toFixed(2)}px,${(y - centerY).toFixed(2)}px,0) scale(${scale.toFixed(3)})`;
+      button.setAttribute("aria-hidden", visibility > .3 ? "false" : "true");
+
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
       }
-    }
-    return best;
+    });
+
+    if (bestIndex !== -1) updateActiveItem(bestIndex);
   }
 
-  function angleAt(x,y){
-    const dx = dir * (x - cx);
-    const dy = -(y - cy);
-    return Math.atan2(dx,dy) * 180 / Math.PI;
+  function stopAnimation() {
+    if (rafId === null) return;
+    cancelAnimationFrame(rafId);
+    rafId = null;
   }
 
-  function render(displayOff){
-    if(!layer) return;
-    let focusIndex = -1;
-    let focusDistance = Infinity;
-
-    for(let i=0;i<buttons.length;i++){
-      const button = buttons[i];
-      const zoneRect = dragZone.getBoundingClientRect();
-      const localCx = cx - zoneRect.left;
-      const localCy = cy - zoneRect.top;
-      const p = BASE + i * geometryStep - displayOff;
-      const visible = p >= MIN && p <= MAX;
-      let opacity = 0;
-      if(visible){
-        const edge = p < MIN + 18 ? (p - MIN) / 18 :
-          p > MAX - 18 ? (MAX - p) / 18 : 1;
-        opacity = clamp(edge,0,1);
-      }
-      const g = Math.exp(-Math.pow((p - FOCUS)/24,2));
-      const scale = 0.88 + 0.3 * g;
-      const radians = p * Math.PI / 180;
-      const x = dir * geometryR * Math.sin(radians);
-      const y = -geometryR * Math.cos(radians);
-      const distance = Math.abs(p - FOCUS);
-      if(visible && distance < focusDistance){
-        focusDistance = distance;
-        focusIndex = i;
-      }
-      button.style.left = `${localCx - 24}px`;
-      button.style.top = `${localCy - 24}px`;
-      button.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
-      button.style.opacity = String(opacity);
-      button.style.pointerEvents = opacity > 0.5 ? "auto" : "none";
-      button.setAttribute("aria-hidden",opacity > 0.5 ? "false" : "true");
-      button.classList.remove("on");
-      const icon = button.querySelector(".miniapp-svg-icon");
-      if(icon) icon.style.transform = `rotate(${clamp(-vel * 90,-18,18)}deg)`;
-    }
-
-    if(focusIndex >= 0){
-      const previousIndex = chosenIndex;
-      chosen = focusIndex;
-      chosenIndex = focusIndex;
-      const button = buttons[focusIndex];
-      button.classList.add("on");
-      if(items[focusIndex]){
-        nameBubble.textContent = items[focusIndex].label;
-        nameBubble.classList.add("is-visible");
-        nameBubble.style.left = `${cx}px`;
-        nameBubble.style.top = `${Math.max(12,cy - 76)}px`;
-      }
-      if(previousIndex >= 0 && previousIndex !== focusIndex) haptic("selectionChanged");
-    }else{
-      nameBubble.classList.remove("is-visible");
-    }
-  }
-
-  function openingLoop(start){
-    const elapsed = performance.now() - start;
-    const D = 240;
-    const S = 24;
-    isOpening = true;
-
-    for(let i=0;i<buttons.length;i++){
-      const button = buttons[i];
-      const zoneRect = dragZone.getBoundingClientRect();
-      const localCx = cx - zoneRect.left;
-      const localCy = cy - zoneRect.top;
-      const p = BASE + i * geometryStep - off;
-      const rk = clamp((p - MIN)/geometryStep,0,5);
-      const progress = clamp((elapsed - rk * S)/D,0,1);
-      const a = 1 - Math.pow(1 - progress,3);
-      const spiral = p - (1 - a) * 112;
-      const radians = spiral * Math.PI / 180;
-      const openingR = geometryR * (0.2 + 0.8 * a);
-      const x = dir * openingR * Math.sin(radians);
-      const y = -openingR * Math.cos(radians);
-      button.style.left = `${localCx - 24}px`;
-      button.style.top = `${localCy - 24}px`;
-      button.style.transform = `translate3d(${x}px,${y}px,0) scale(${0.5 + 0.5 * a})`;
-      button.style.opacity = String(clamp(a * 2,0,1) * (p >= MIN && p <= MAX ? 1 : 0));
-      button.style.pointerEvents = "none";
-    }
-
-    if(elapsed < D + 5 * S){
-      rafId = requestAnimationFrame(() => openingLoop(start));
-    }else{
-      rafId = 0;
-      isOpening = false;
-      render(off);
-    }
-  }
-
-  function closeReverse(){
-    cancelLoop();
-    clearTimeout(closeTimer);
-    const start = performance.now();
-    const D = 160;
-    const S = 18;
-
-    if(reducedMotion()){
-      finishClose();
-      return;
-    }
-
-    function loop(){
-      const elapsed = performance.now() - start;
-      for(let i=0;i<buttons.length;i++){
-        const button = buttons[i];
-        const zoneRect = dragZone.getBoundingClientRect();
-        const localCx = cx - zoneRect.left;
-        const localCy = cy - zoneRect.top;
-        const p = BASE + i * geometryStep - off;
-        const rk = clamp((p - MIN)/geometryStep,0,5);
-        const progress = clamp((elapsed - (5 - rk) * S)/D,0,1);
-        const a = 1 - Math.pow(progress,3);
-        const radians = p * Math.PI / 180;
-        const x = dir * geometryR * a * Math.sin(radians);
-        const y = -geometryR * a * Math.cos(radians);
-        button.style.left = `${localCx - 24}px`;
-        button.style.top = `${localCy - 24}px`;
-        button.style.transform = `translate3d(${x}px,${y}px,0) scale(${0.5 + 0.5 * a})`;
-        button.style.opacity = String(clamp(a * 2,0,1));
-        button.style.pointerEvents = "none";
-      }
-      if(elapsed < D + 5 * S){
-        rafId = requestAnimationFrame(loop);
-      }else{
-        finishClose();
-      }
-    }
-    rafId = requestAnimationFrame(loop);
-  }
-
-  function open(){
-    ensureLayer();
-    if(!layer || isOpen) return;
-    items = catalogItems();
-    buildButtons();
-    geometry();
-    off = 0;
-    raw = 0;
-    vel = 0;
-    chosen = -1;
-    chosenIndex = -1;
-    isOpen = true;
-    isOpening = true;
-    layer.hidden = false;
-    layer.setAttribute("aria-hidden","false");
-    layer.classList.remove("is-closing");
-    layer.classList.add("is-open");
-    document.documentElement.classList.add("radial-menu-open");
-    setVerticalSwipes(false);
-
-    plus?.classList.add("radial-is-open");
-    plus?.setAttribute("aria-expanded","true");
-    haptic("impactOccurred","light");
-
-    closeButton?.classList.add("is-open");
-
-    if(reducedMotion()){
-      isOpening = false;
-      render(off);
-    }else{
-      cancelLoop();
-      openingLoop(performance.now());
-    }
-  }
-
-  function close(){
-    if(!isOpen) return;
-    plus?.classList.remove("radial-is-open");
-    plus?.classList.add("radial-is-closing");
-    closeButton?.classList.remove("is-open");
-    closeReverse();
-  }
-
-  function finishClose(){
-    cancelLoop();
-    clearTimeout(closeTimer);
-    isOpen = false;
-    isOpening = false;
-    dragPointer = null;
-    off = 0;
-    raw = 0;
-    vel = 0;
-    chosen = -1;
-    chosenIndex = -1;
-    for(const button of buttons){
+  function finishClose(restoreFocus) {
+    const fromRect = fab.getBoundingClientRect();
+    mode = "idle";
+    scrim.classList.remove("open");
+    label.classList.remove("show");
+    itemElements.forEach(button => {
+      button.classList.remove("anim");
       button.style.opacity = "0";
       button.style.pointerEvents = "none";
-      button.classList.remove("on");
-    }
-    nameBubble?.classList.remove("is-visible");
-    layer.classList.remove("is-open","is-closing");
-    layer.setAttribute("aria-hidden","true");
-    layer.hidden = true;
-    plus?.classList.remove("radial-is-open","radial-is-closing");
-    plus?.setAttribute("aria-expanded","false");
-    closeButton?.classList.remove("is-open");
-    document.documentElement.classList.remove("radial-menu-open");
-    setVerticalSwipes(true);
+      button.setAttribute("aria-hidden", "true");
+    });
+    layer.removeAttribute("aria-activedescendant");
+    resetFabPosition(restoreFocus);
+    animateFabMovement(fromRect, fab.getBoundingClientRect(), OPEN_DURATION / 1.5);
   }
 
-  function onBackdropPointerDown(event){
-    if(event.target !== layer) return;
-    close();
-  }
-
-  function onDragPointerDown(event){
-    if(!isOpen || isOpening) return;
-    dragPointer = event.pointerId;
-    dragMoved = false;
-    angle0 = angleAt(event.clientX,event.clientY);
-    off0 = off;
-    prevRaw = off;
-    prevTime = performance.now();
-    lastMoveTime = prevTime;
-    try{dragZone.setPointerCapture?.(event.pointerId);}catch(_){}
-  }
-
-  function onDragPointerMove(event){
-    if(dragPointer !== event.pointerId || isOpening) return;
-    const x = event.clientX;
-    const y = event.clientY;
-    const now = performance.now();
-    const angle = angleAt(x,y);
-    const delta = angle - angle0;
-    if(Math.abs(delta) >= 6) dragMoved = true;
-    raw = off0 - delta;
-    off = rub(raw);
-    const dt = Math.max(1,now - prevTime);
-    vel = vel * 0.42 + ((raw - prevRaw)/dt) * 0.58;
-    prevRaw = raw;
-    prevTime = now;
-    lastMoveTime = now;
-    render(off);
-  }
-
-  function onDragPointerUp(event){
-    if(dragPointer !== event.pointerId) return;
-    try{dragZone.releasePointerCapture?.(event.pointerId);}catch(_){}
-    dragPointer = null;
-    if(performance.now() - lastMoveTime > 80) vel = 0;
-    if(reducedMotion()){
-      off = snapOff(nearest(clamp(raw,0,maxOff)));
-      raw = off;
-      render(off);
-      dragMoved = false;
-      return;
-    }
-    if(dragMoved){
-      startFling();
-      setTimeout(() => {dragMoved = false;},0);
-    }else{
-      dragMoved = false;
-    }
-  }
-
-  function startFling(){
-    cancelLoop();
-    function frame(){
-      raw += vel * 16;
-      vel *= 0.925;
-      if(raw < 0 || raw > maxOff){
-        vel *= 0.8;
-        raw += (clamp(raw,0,maxOff) - raw) * 0.2;
-      }
-      off = rub(raw);
-      render(off);
-      if(Math.abs(vel) < 0.008){
-        vel = 0;
-        raw = snapOff(nearest(clamp(raw,0,maxOff)));
-        settle();
-        return;
-      }
-      rafId = requestAnimationFrame(frame);
-    }
-    rafId = requestAnimationFrame(frame);
-  }
-
-  function settle(){
-    cancelLoop();
-    function frame(){
-      off += (raw - off) * 0.32;
-      if(Math.abs(raw - off) < 0.04){
-        off = raw;
-        render(off);
-        rafId = 0;
-        return;
-      }
-      render(off);
-      rafId = requestAnimationFrame(frame);
-    }
-    rafId = requestAnimationFrame(frame);
-  }
-
-  function onWheel(event){
-    if(!isOpen || isOpening) return;
-    event.preventDefault();
-    cancelLoop();
-    const direction = event.deltaY > 0 ? 1 : -1;
-    const index = clamp(nearest(clamp(raw,0,maxOff)) + direction,0,items.length - 1);
-    raw = snapOff(index);
-    off = raw;
-    if(reducedMotion()) render(off);
-    else settle();
-  }
-
-  function selectItem(index){
-    if(!isOpen || index < 0 || index >= items.length) return;
-    chosen = index;
-    haptic("impactOccurred","light");
-    const button = buttons[index];
-    if(button){
-      button.style.opacity = "0";
+  function animateOrbit(opening, restoreFocus = false) {
+    stopAnimation();
+    itemElements.forEach(button => {
+      button.classList.remove("anim");
       button.style.pointerEvents = "none";
-      button.style.transform += " scale(1.32)";
-    }
-    try{
-      window.RichEditorBlockCatalog?.add?.(items[index].type);
-    }catch(error){
-      console.error("Radial block selection failed",error);
-      try{
-        window.RichMiniAppErrors?.report?.(error,{
-          source:"radial_block_menu.select",
-          block_type:String(items[index]?.type || ""),
+    });
+
+    if (reducedMotion()) {
+      if (opening) {
+        mode = "open";
+        render(position);
+        label.classList.add("show");
+      } else {
+        itemElements.forEach(button => {
+          button.style.opacity = "0";
+          button.setAttribute("aria-hidden", "true");
         });
-      }catch(_){}
+        window.setTimeout(() => finishClose(restoreFocus), 150);
+      }
+      return;
     }
-    closeTimer = setTimeout(closeReverse,140);
+
+    const duration = opening ? OPEN_DURATION : OPEN_DURATION / 1.5;
+    const total = duration + MAX_STAGGER;
+    const startedAt = performance.now();
+    mode = opening ? "opening" : "closing";
+
+    function frame(now) {
+      const elapsed = now - startedAt;
+      itemElements.forEach((button, index) => {
+        const delta = wrap(index - position);
+        const basePhi = FOCUS + delta * STEP;
+        const visibility = clamp((52 - Math.abs(basePhi - FOCUS)) / 14, 0, 1);
+        const stagger = Math.min(Math.abs(delta), 5) * STAGGER;
+        const delay = opening ? stagger : MAX_STAGGER - stagger;
+        const progress = clamp((elapsed - delay) / duration, 0, 1);
+        const ease = easeOutCubic(progress);
+        const extent = opening ? ease : 1 - ease;
+        const phi = basePhi + (1 - extent) * 80;
+        const radius = RADIUS * extent;
+        const radians = phi * Math.PI / 180;
+        const x = centerX + inlineEndSign * radius * Math.sin(radians);
+        const y = centerY - radius * Math.cos(radians);
+        const scale = .6 + .4 * extent;
+        button.style.opacity = (visibility * extent).toFixed(3);
+        button.style.transform = `translate3d(${(x - centerX).toFixed(2)}px,${(y - centerY).toFixed(2)}px,0) scale(${scale.toFixed(3)})`;
+      });
+
+      if (elapsed < total) {
+        rafId = requestAnimationFrame(frame);
+        return;
+      }
+
+      rafId = null;
+      if (opening) {
+        mode = "open";
+        itemElements.forEach(button => button.classList.add("anim"));
+        render(position);
+        label.classList.add("show");
+        itemElements[focusedIndex]?.focus({preventScroll:true});
+      } else {
+        finishClose(restoreFocus);
+      }
+    }
+
+    rafId = requestAnimationFrame(frame);
   }
 
-  function onKeyDown(event){
-    if(!isOpen) return;
-    if(event.key === "Escape"){
-      event.preventDefault();
-      close();
+  function openMenu() {
+    if (isOpen) return;
+    if (typeof closeSheets === "function") closeSheets();
+    if (typeof hideMenus === "function") hideMenus();
+    buildItems();
+    isOpen = true;
+    mode = "opening";
+    focusedIndex = -1;
+    fab.setAttribute("aria-expanded", "true");
+    fab.setAttribute("aria-controls", layer.id);
+    const fromRect = fab.getBoundingClientRect();
+    root.appendChild(fab);
+    positionFabAboveSend();
+    animateFabMovement(fromRect, fab.getBoundingClientRect(), OPEN_DURATION);
+    computeGeometry();
+    render(position);
+    scrim.classList.add("open");
+    setTgSwipes(true);
+    animateOrbit(true);
+  }
+
+  function closeMenu(restoreFocus = true) {
+    if (!isOpen) return;
+    isOpen = false;
+    dragging = false;
+    velocity = 0;
+    mode = "closing";
+    fab.setAttribute("aria-expanded", "false");
+    label.classList.remove("show");
+    scrim.classList.remove("open");
+    setTgSwipes(false);
+    animateOrbit(false, restoreFocus);
+  }
+
+  function itemAtPoint(clientX, clientY, centers = itemCenters, elements = itemElements) {
+    let bestIndex = -1;
+    let bestDistance = 34;
+    centers.forEach((center, index) => {
+      if (!center || elements[index]?.style.pointerEvents !== "auto") return;
+      const distance = Math.hypot(clientX - center.x, clientY - center.y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    });
+    return bestIndex;
+  }
+
+  function selectBlock(index, source) {
+    if (mode !== "open" || !blockList[index]) return;
+    const block = blockList[index];
+    closeMenu(false);
+    addBlock(block.type, undefined, "", {orbitSource:source});
+  }
+
+  function pointerAngle(clientX, clientY) {
+    return Math.atan2(
+      inlineEndSign * (clientX - centerX),
+      -(clientY - centerY),
+    ) * 180 / Math.PI;
+  }
+
+  function beginDrag(event) {
+    if (!isOpen || mode !== "open" || dragging) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    if (Math.hypot(event.clientX - centerX, event.clientY - centerY) < 44) return;
+    stopAnimation();
+    itemElements.forEach(button => button.classList.remove("anim"));
+    dragging = true;
+    moved = false;
+    const target = event.target.closest?.(".radial-item");
+    startItemIndex = target ? itemElements.indexOf(target) : -1;
+    startX = event.clientX;
+    startY = event.clientY;
+    startAngle = pointerAngle(event.clientX, event.clientY);
+    startPosition = position;
+    previousPosition = position;
+    velocity = 0;
+    lastMoveTime = performance.now();
+  }
+
+  function moveDrag(event) {
+    if (!dragging) return;
+    const distance = Math.hypot(event.clientX - startX, event.clientY - startY);
+    if (!moved && distance < 8) return;
+    moved = true;
+    const now = performance.now();
+    const elapsed = Math.max(1, now - lastMoveTime);
+    let delta = pointerAngle(event.clientX, event.clientY) - startAngle;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    position = startPosition - delta / STEP;
+    velocity = .7 * velocity + .3 * ((position - previousPosition) / elapsed);
+    previousPosition = position;
+    lastMoveTime = now;
+    mode = "dragging";
+    render(position);
+  }
+
+  function startFling() {
+    stopAnimation();
+    let previousFrame = performance.now();
+    mode = "fling";
+
+    function frame(now) {
+      const elapsed = clamp(now - previousFrame, 1, 50);
+      previousFrame = now;
+      if (mode === "fling") {
+        position += velocity * elapsed;
+        velocity *= Math.exp(-elapsed / 320);
+        render(position);
+        if (Math.abs(velocity) < .0006) mode = "snap";
+      } else if (mode === "snap") {
+        const target = Math.round(position);
+        position += (target - position) * (1 - Math.exp(-elapsed / 90));
+        render(position);
+        if (Math.abs(target - position) < .0001) {
+          position = target;
+          render(position);
+          mode = "open";
+          itemElements.forEach(button => button.classList.add("anim"));
+          itemElements[focusedIndex]?.focus({preventScroll:true});
+          rafId = null;
+          return;
+        }
+      } else {
+        rafId = null;
+        return;
+      }
+      rafId = requestAnimationFrame(frame);
+    }
+
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function finishDrag(event) {
+    if (!dragging) return;
+    dragging = false;
+    const distance = Math.hypot(event.clientX - startX, event.clientY - startY);
+    if (!moved || (startItemIndex !== -1 && distance < 18)) {
+      if (moved) {
+        position = startPosition;
+        render(position);
+        mode = "open";
+      }
+      const index = startItemIndex !== -1 && distance < 18
+        ? startItemIndex
+        : itemAtPoint(event.clientX, event.clientY);
+      startItemIndex = -1;
+      if (index !== -1) selectBlock(index, itemElements[index]);
+      else if (!moved) closeMenu();
       return;
     }
-    if(event.key === "Enter" && chosenIndex >= 0){
+    startItemIndex = -1;
+    event.preventDefault?.();
+    suppressClickUntil = performance.now() + 120;
+    if (performance.now() - lastMoveTime > 90) velocity = 0;
+    startFling();
+  }
+
+  function cancelDrag() {
+    if (!dragging) return;
+    dragging = false;
+    moved = false;
+    velocity = 0;
+    position = startPosition;
+    startItemIndex = -1;
+    mode = "open";
+    render(position);
+    itemElements.forEach(button => button.classList.add("anim"));
+  }
+
+  function moveFocus(delta) {
+    if (mode !== "open") return;
+    position = Math.round(position + delta);
+    render(position);
+    itemElements[focusedIndex]?.focus({preventScroll:true});
+  }
+
+  function onKeyDown(event) {
+    if (!isOpen) return;
+    if (event.key === "Escape") {
       event.preventDefault();
-      selectItem(chosenIndex);
+      closeMenu();
       return;
     }
-    if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key)) return;
+    const rtl = inlineEndSign === -1;
+    if (event.key === "ArrowDown" || event.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
+      event.preventDefault();
+      moveFocus(1);
+    } else if (event.key === "ArrowUp" || event.key === (rtl ? "ArrowRight" : "ArrowLeft")) {
+      event.preventDefault();
+      moveFocus(-1);
+    } else if (event.key === "Enter" && focusedIndex !== -1) {
+      event.preventDefault();
+      selectBlock(focusedIndex, itemElements[focusedIndex]);
+    }
+  }
+
+  function onWheel(event) {
+    if (!isOpen || mode !== "open") return;
     event.preventDefault();
-    const current = chosenIndex >= 0 ? chosenIndex : nearest(clamp(off,0,maxOff));
-    const delta = ["ArrowRight","ArrowDown"].includes(event.key) ? 1 : -1;
-    const next = clamp(current + delta,0,items.length - 1);
-    raw = snapOff(next);
-    off = raw;
-    render(off);
+    position += Math.sign(event.deltaY || event.deltaX) * .5;
+    velocity = 0;
+    startFling();
   }
 
-  plus?.setAttribute?.("aria-expanded","false");
+  fab.setAttribute("aria-expanded", "false");
+  fab.setAttribute("aria-controls", layer.id);
+  fab.onclick = event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isOpen) closeMenu();
+    else openMenu();
+  };
+  scrim.addEventListener("pointerdown", beginDrag);
+  layer.addEventListener("pointerdown", beginDrag);
+  scrim.addEventListener("click", event => {
+    if (event.target === scrim && mode === "open" && performance.now() >= suppressClickUntil) closeMenu();
+  });
+  window.addEventListener("pointermove", moveDrag);
+  window.addEventListener("pointerup", finishDrag);
+  window.addEventListener("pointercancel", cancelDrag);
+  scrim.addEventListener("wheel", onWheel, {passive:false});
+  layer.addEventListener("wheel", onWheel, {passive:false});
+  window.addEventListener("keydown", onKeyDown);
+
+  const handleResize = () => {
+    if (!isOpen) return;
+    positionFabAboveSend();
+    computeGeometry();
+    render(position);
+  };
+  window.addEventListener("resize", handleResize);
+  window.visualViewport?.addEventListener("resize", handleResize);
 
   window.RadialBlockMenu = Object.freeze({
-    open,
-    close,
-    isOpen: () => isOpen,
+    open:openMenu,
+    close:closeMenu,
+    types:ORBIT_TYPES,
   });
-
-  document.addEventListener("DOMContentLoaded",ensureLayer);
 })();

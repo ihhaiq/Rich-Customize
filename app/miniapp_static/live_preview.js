@@ -314,9 +314,29 @@ function renderRichBlocks() {
     more.addEventListener("click", event => {
       event.stopPropagation();
       selectBlock(block.id);
-      openBlockMenu(block);
+      openBlockMenu(block, more);
     });
-    tools.appendChild(more);
+    const blockIndex = current.blocks.indexOf(block);
+    const mkTool = (icon, label, action, extra = "") => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `mini-btn${extra}`;
+      MiniAppIcons.mount(btn, icon);
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+      btn.addEventListener("click", event => {
+        event.stopPropagation();
+        selectBlock(block.id);
+        action();
+      });
+      return btn;
+    };
+    const up = mkTool("up", mt("action.move_up"), () => moveBlock(block.id, -1));
+    up.disabled = blockIndex <= 0;
+    const down = mkTool("down", mt("action.move_down"), () => moveBlock(block.id, 1));
+    down.disabled = blockIndex >= current.blocks.length - 1;
+    const remove = mkTool("delete", mt("action.delete_block"), () => deleteBlock(block.id), " danger");
+    tools.append(more, up, down, remove);
     row.append(main, tools);
     article.appendChild(row);
     article.addEventListener("click", () => selectBlock(block.id));

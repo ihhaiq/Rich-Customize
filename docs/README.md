@@ -8,6 +8,9 @@
 | Runtime and storage map | [ARCHITECTURE.md](../md_files/ARCHITECTURE.md) |
 | Telegram Serverless workflow and platform notes | [serverless.md](../md_files/docs/serverless.md) |
 | Cloudflare Mini App API/bridge services | [cloudflare-pages-miniapp.md](../md_files/docs/cloudflare-pages-miniapp.md) |
+| Frontend design agent and workflow | [frontend-design-agent.md](../md_files/docs/frontend-design-agent.md) |
+| Shared Mini App design tokens | [DESIGN.md](../DESIGN.md) |
+| UI design polish checklist | [design-polish-checklist.md](../md_files/docs/design-polish-checklist.md) |
 | استضافة Mini App على Telegram Cloud والاعتمادات المتبقية | [miniapp-serverless-migration.md](../md_files/docs/miniapp-serverless-migration.md) |
 | واجهات Mini App التي ما زالت تعتمد على Cloudflare | [miniapp-serverless-cloudflare-dependencies.md](../md_files/docs/miniapp-serverless-cloudflare-dependencies.md) |
 | Subscription specification | [sups.md](../md_files/sups.md) |
@@ -19,7 +22,8 @@
 | Test layout | [tests/README.md](../tests/README.md) |
 | Channel-post edit/import | [channel-post edit/import](../md_files/docs/channel-post-edit-import-plan.md) |
 | Developer panel | [developer-panel.md](../md_files/docs/developer-panel.md) |
-| اتجاه ألوان Mini App | [miniapp-color-direction.md](../md_files/docs/miniapp-color-direction.md) |
+| Telegram Mini App editor design skill | [SKILL.md](../md_files/docs/SKILL.md) |
+| Experimental editor Beta rollout plan | [experimental-editor-beta-plan.md](../md_files/docs/experimental-editor-beta-plan.md) |
 | Beta access and auto-completion groups | [auto-completion.md](../md_files/docs/auto-completion.md) |
 | Billing source and contract | [richDonate](https://github.com/ihhaiq/richDonate), [B2B contract](https://github.com/ihhaiq/richDonate/blob/main/docs/editor-b2b-contract.md); coordinated changes and current status are tracked in [subscription-rollout.md](../md_files/docs/subscription-rollout.md) |
 

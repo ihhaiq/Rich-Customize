@@ -1037,7 +1037,7 @@ button,
 .menu-item,
 .sheet-item {
   transition-property: transform, opacity !important;
-  transition-duration: var(--motion-enter-duration) !important;
+  transition-duration: var(--motion-active) !important;
   transition-timing-function: var(--ease-enter) !important;
 }
 
@@ -1045,7 +1045,7 @@ button,
 button:active,
 .menu-item:active,
 .sheet-item:active {
-  transform: scale(.97) !important;
+  transform: scale(.99) !important;
   filter: none !important;
 }
 
@@ -1451,7 +1451,7 @@ html[data-theme] #editorView button.press-surface.is-pressed,
 html[data-theme] #editorView button:active,
 html[data-theme] #editorView .menu-item.press-surface.is-pressed,
 html[data-theme] #editorView .sheet-item.press-surface.is-pressed {
-  transform: scale(.97) !important;
+  transform: scale(.99) !important;
   filter: none !important;
 }
 
@@ -1459,6 +1459,24 @@ html[data-theme] #editorView .press-surface.press-release,
 html[data-theme] #editorView .press-surface.long-pressed,
 html[data-theme] #editorView .press-ripple {
   animation: none !important;
+}
+
+html[data-theme] #editorView .block.selected:not(.multi-selected)::before,
+html[data-theme] #editorView .block.selected:not(.multi-selected)::after {
+  display: none !important;
+  content: none !important;
+}
+
+html[data-theme] #editorView .block.press-surface,
+html[data-theme] #editorView .block.press-surface.is-pressed,
+html[data-theme] #editorView .block.press-surface.long-pressing {
+  transform: none !important;
+  filter: none !important;
+}
+
+html[data-theme] #editorView .popup-menu.popup-pending {
+  animation: none !important;
+  transition: none !important;
 }
 
 html[data-theme="dark"] #editorView .editor-card {
@@ -1580,7 +1598,8 @@ html[data-theme] #editorView .block.selected {
 
 html[data-theme] #editorView .block-main :is(input, textarea, select, [contenteditable="true"]):focus-visible,
 html[data-theme] #editorView .slash-wrap textarea:focus-visible {
-  outline: none !important;
+  outline: 2px solid var(--ink) !important;
+  outline-offset: 2px;
   box-shadow: none !important;
 }
 
@@ -1789,10 +1808,12 @@ html[data-theme] #editorView .block-row {
 
 /* One slim control row, separated from the text by a hairline */
 html[data-theme] #editorView .block.selected .block-tools {
+  position: static !important;
   display: flex !important;
   flex-flow: row nowrap;
   align-items: center;
   align-self: stretch;
+  justify-content: flex-end;
   gap: 0;
   width: 100%;
   min-height: 0;
@@ -2000,7 +2021,7 @@ html[data-theme] .toast.show {
   }
 }
 
-/* 0.2.3: block picker, extra-tools placement, soft floating surfaces */
+/* 0.2.3: compact editor controls and soft floating surfaces */
 html[data-theme] #editorView .top-actions {
   position: relative !important;
   align-self: start !important;
@@ -2025,39 +2046,6 @@ html[data-theme] #editorView .top-actions > button {
   border-radius: var(--radius-pill) !important;
   background: var(--surface) !important;
   box-shadow: 0 4px 12px rgba(30, 42, 68, .10);
-}
-
-html[data-theme] #editorView #extraToolsModeBtn {
-  display: inline-flex !important;
-  flex: 0 0 auto !important;
-  width: auto !important;
-  min-width: 112px !important;
-  max-width: 112px !important;
-  gap: 6px;
-  grid-auto-flow: column;
-  align-items: center;
-  justify-content: center;
-  padding-inline: 10px;
-  border-radius: var(--radius-pill) !important;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-html[data-theme] #editorView #extraToolsModeBtn svg {
-  flex: 0 0 20px;
-  width: 20px !important;
-  height: 20px !important;
-}
-
-html[data-theme] #editorView #extraToolsModeBtn .extra-tools-label {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 600;
 }
 
 html[data-theme] #editorView .editor-head,
@@ -2104,4 +2092,591 @@ html[data-theme] .toast.show {
 html[data-theme] #editorView .composer-toolbar.floating-toolbar {
   background: var(--surface) !important;
   box-shadow: 0 4px 14px rgba(30, 42, 68, .08) !important;
+}
+
+@media (max-width: 480px) {
+  html[data-theme] #editorView .editor-head {
+    padding-block-start: var(--space-2) !important;
+    padding-block-end: var(--space-1) !important;
+  }
+
+  html[data-theme] #editorView .editor-topbar {
+    display: flex !important;
+    flex-flow: row wrap !important;
+    align-items: flex-start !important;
+    gap: var(--space-2) !important;
+    padding-block-end: var(--space-1) !important;
+  }
+
+  html[data-theme] #editorView .page-identity {
+    display: grid !important;
+    flex: 1 1 8rem !important;
+    gap: 0 !important;
+    min-width: 0;
+  }
+
+  html[data-theme] #editorView .page-identity > #pageTitle,
+  html[data-theme] #editorView .page-identity > .save-state-row {
+    grid-area: auto !important;
+  }
+
+  html[data-theme] #editorView .save-state-row {
+    display: flex !important;
+    flex-flow: row wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: var(--space-2) !important;
+    min-height: var(--line-height-secondary) !important;
+    width: 100%;
+    direction: inherit !important;
+  }
+
+  html[data-theme] #editorView .save-state-row .save-state {
+    grid-area: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100% !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere !important;
+    text-align: start !important;
+    text-overflow: clip !important;
+    direction: inherit !important;
+    white-space: normal !important;
+    font-size: max(0.875rem, var(--font-size-caption)) !important;
+    line-height: 1.35 !important;
+  }
+
+  html[data-theme] #editorView .save-state-row .save-page-btn {
+    flex: 0 1 auto !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    font-size: max(0.875rem, var(--font-size-secondary)) !important;
+    line-height: 1.25 !important;
+  }
+
+  html[data-theme] #editorView .top-actions {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: none !important;
+    align-self: flex-start !important;
+    margin-inline-start: auto !important;
+    justify-content: flex-end !important;
+    overflow: visible !important;
+  }
+}
+
+html[data-theme] #editorView #pageTitle,
+html[data-theme] #editorView :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="hidden"]),
+  textarea,
+  select,
+  [contenteditable="true"]
+) {
+  font-size: max(1rem, var(--font-size-body)) !important;
+  line-height: 1.5 !important;
+}
+
+html[data-theme] #editorView #pageTitle {
+  height: auto !important;
+  min-height: max(var(--size-control), 1.5em) !important;
+}
+
+/* =====================================================================
+   0.2.4 phase 2: hierarchy (visual only, tokens from DESIGN.md untouched)
+   Selected block uses a neutral ink border, not the accent (accent stays
+   on send, "+", caret and the active tool). Errors stay inline.
+   ===================================================================== */
+html[data-theme] #editorView .block::before {
+  border-color: var(--ink-muted);
+}
+
+html[data-theme] #editorView .block.selected .block-tools {
+  justify-content: flex-start;
+}
+
+html[data-theme] #editorView .block.selected .mini-btn.danger {
+  margin-inline-start: auto;
+}
+
+html[data-theme] #editorView .block.selected .mini-btn:disabled {
+  opacity: .4;
+}
+
+/* Inline publish error: helper text under the block, never over the dock. */
+html[data-theme] #editorView .send-issues-btn {
+  position: static !important;
+  width: 100%;
+  justify-content: flex-start;
+  margin-block: var(--space-3) 0;
+}
+
+html[data-theme] #editorView .send-issues-btn .send-issues-count,
+html[data-theme] #editorView #sendIssuesCount {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme] #editorView .bottom-actions > .fab-send.has-publish-issues {
+  outline: none !important;
+}
+
+/* Full editor redesign overrides for the legacy style stack loaded earlier. */
+html[data-theme] #editorView.editor-screen {
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: var(--space-4) var(--space-4)
+    calc(var(--dock-height) + var(--space-5) + env(safe-area-inset-bottom) + var(--keyboard-inset, 0px)) !important;
+  background: var(--bg) !important;
+}
+
+html[data-theme] #editorView .editor-card {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  overflow: visible;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-card) !important;
+  background: var(--surface) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+html[data-theme] #editorView .editor-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  padding: var(--space-3) var(--space-3) var(--space-2) !important;
+  border: 0 !important;
+  border-block-end: 1px solid var(--line) !important;
+  border-radius: var(--radius-card) var(--radius-card) 0 0 !important;
+  background: var(--surface) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme] #editorView .editor-head.is-scrolled .editor-topbar {
+  background: color-mix(in srgb, var(--surface) 88%, transparent) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+
+html[data-theme] #editorView .editor-topbar {
+  min-height: var(--size-control);
+  padding: 0 var(--space-1) var(--space-2) !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] #editorView .page-identity input {
+  color: var(--ink) !important;
+  font-family: var(--font-arabic) !important;
+  font-size: max(1rem, var(--font-size-body)) !important;
+  font-weight: var(--font-weight-semibold) !important;
+}
+
+html[data-theme] #editorView .page-identity .save-state {
+  color: var(--ink-muted) !important;
+  font-size: var(--font-size-secondary) !important;
+}
+
+html[data-theme] #editorView .save-page-btn,
+html[data-theme] #editorView .save-page-btn.hidden {
+  min-width: var(--size-control) !important;
+  min-height: var(--size-control) !important;
+  border: 1px solid var(--control-border) !important;
+  border-radius: var(--radius-control) !important;
+  background: var(--panel2) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] #editorView .top-actions > button {
+  border: 1px solid transparent !important;
+  border-radius: var(--radius-control) !important;
+  background: transparent !important;
+  color: var(--ink-muted) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] #editorView .composer-toolbar.floating-toolbar {
+  min-height: 52px !important;
+  padding: var(--space-1) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-pill) !important;
+  background: color-mix(in srgb, var(--surface) 90%, transparent) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+
+html[data-theme] #editorView .composer-toolbar.floating-toolbar button {
+  border-color: transparent !important;
+  border-radius: var(--radius-pill) !important;
+  background: transparent !important;
+  color: var(--ink-muted) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] #editorView .composer-toolbar.floating-toolbar button.active,
+html[data-theme] #editorView .composer-toolbar.floating-toolbar button[aria-pressed="true"] {
+  border-color: var(--control-border) !important;
+  background: var(--accent-tint) !important;
+  color: var(--accent) !important;
+}
+
+html[data-theme] #editorView .editor-main {
+  max-width: var(--content-max);
+  padding: var(--space-3) !important;
+  border: 0 !important;
+  background: var(--surface) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] #editorView .content-flow {
+  gap: var(--space-3) !important;
+}
+
+html[data-theme] #editorView .block {
+  padding: var(--space-3) !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--radius-card) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme] #editorView .block::before {
+  border: 1px solid var(--control-border) !important;
+  border-radius: inherit;
+  background: var(--panel2) !important;
+}
+
+html[data-theme] #editorView .block-row {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--space-2) !important;
+}
+
+html[data-theme] #editorView .block-main {
+  width: 100%;
+}
+
+html[data-theme] #editorView .block.selected .block-tools {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  justify-content: flex-start !important;
+  gap: var(--space-1) !important;
+  min-height: var(--size-control) !important;
+  margin-block-start: var(--space-2) !important;
+  padding-block-start: var(--space-1) !important;
+  border-block-start: 1px solid var(--line) !important;
+}
+
+html[data-theme] #editorView .block.selected .mini-btn {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--ink-muted) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] #editorView .block.selected .mini-btn.danger {
+  margin-inline-start: auto !important;
+  color: var(--danger) !important;
+}
+
+html[data-theme] #editorView .slash-wrap {
+  margin-block-start: var(--space-3) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-control) !important;
+  background: var(--panel2) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme] #editorView .slash-wrap:focus-within {
+  border-color: var(--control-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] #editorView .slash-wrap::after {
+  border-color: var(--accent) !important;
+}
+
+html[data-theme] #editorView .slash-wrap textarea {
+  min-height: 56px !important;
+  padding: var(--space-3) !important;
+  color: var(--ink) !important;
+  caret-color: var(--accent) !important;
+  font-size: var(--font-size-body) !important;
+  line-height: var(--line-height-body) !important;
+}
+
+html[data-theme] #editorView :is(input, textarea, select, [contenteditable="true"]) {
+  caret-color: var(--accent) !important;
+}
+
+html[data-theme] #editorView :is(button, input, textarea, select, [contenteditable="true"]):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+html[data-theme] #editorView .starter-card,
+html[data-theme] #editorView .details-box,
+html[data-theme] #editorView .media-placeholder,
+html[data-theme] #editorView .pre-editor {
+  border-color: var(--line) !important;
+  border-radius: var(--radius-card) !important;
+  background: var(--panel2) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme] #editorView .starter-card {
+  text-align: start !important;
+}
+
+html[data-theme] #editorView .starter-actions .primary-soft {
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-control) !important;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+}
+
+html[data-theme] #editorView .quote-editor {
+  border-inline-start-color: var(--ink) !important;
+  border-left-color: var(--ink) !important;
+  border-right-color: var(--ink) !important;
+}
+
+html[data-theme] #editorView .send-issues-btn {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  gap: var(--space-2) !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin-block: var(--space-3) 0 !important;
+  padding: var(--space-2) 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--danger) !important;
+  box-shadow: none !important;
+  font-size: var(--font-size-secondary) !important;
+  font-weight: var(--font-weight-normal) !important;
+  line-height: var(--line-height-secondary) !important;
+  text-align: start !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme] #editorView .send-issues-btn.hidden {
+  display: none !important;
+}
+
+html[data-theme] #editorView .send-issues-btn svg {
+  flex: 0 0 var(--size-icon);
+  width: var(--size-icon) !important;
+  height: var(--size-icon) !important;
+  margin-block-start: 2px;
+}
+
+html[data-theme] #editorView .block.has-publish-error {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line)) !important;
+}
+
+html[data-theme] #editorView .block-publish-error {
+  display: flex;
+  gap: var(--space-1);
+  color: var(--danger) !important;
+  font-size: var(--font-size-secondary) !important;
+  line-height: var(--line-height-secondary) !important;
+}
+
+html[data-theme] #editorView .block-publish-error::before {
+  content: "!";
+  display: inline-grid;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+html[data-theme] #editorView .bottom-actions {
+  position: fixed !important;
+  z-index: 36 !important;
+  inset-inline: 0 !important;
+  inset-block-end: var(--keyboard-inset, 0px) !important;
+  display: block !important;
+  width: min(calc(100% - var(--space-6)), var(--content-max)) !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin-inline: auto !important;
+  padding: var(--space-2) 0 max(var(--space-4), env(safe-area-inset-bottom)) !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  pointer-events: none !important;
+  transform: none !important;
+}
+
+html[data-theme] #editorView #sendBtn {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 100% !important;
+  height: var(--size-fab) !important;
+  min-height: var(--size-fab) !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: var(--space-2) !important;
+  padding-inline: var(--space-4) !important;
+  border: 1px solid var(--accent) !important;
+  border-radius: var(--radius-pill) !important;
+  background: var(--accent) !important;
+  color: var(--accentText) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+html[data-theme] #editorView #sendBtn .bottom-action-label {
+  display: inline !important;
+  max-width: none !important;
+  overflow: visible !important;
+  font-size: var(--font-size-body) !important;
+  font-weight: var(--font-weight-semibold) !important;
+  line-height: var(--line-height-body) !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+}
+
+html[data-theme] #editorView #sendBtn svg {
+  width: var(--size-icon) !important;
+  height: var(--size-icon) !important;
+  fill: currentColor;
+}
+
+html[data-theme] #editorView #sendBtn:disabled {
+  opacity: .56 !important;
+  filter: none !important;
+  cursor: not-allowed !important;
+}
+
+html[data-theme] #editorView #addToolsBtn {
+  position: absolute !important;
+  z-index: 2 !important;
+  inset-inline-start: var(--space-4) !important;
+  inset-block-end: calc(100% + var(--space-3)) !important;
+  width: var(--size-fab) !important;
+  min-width: var(--size-fab) !important;
+  height: var(--size-fab) !important;
+  min-height: var(--size-fab) !important;
+  border: 1px solid var(--accent) !important;
+  border-radius: var(--radius-pill) !important;
+  background: var(--accent) !important;
+  color: var(--accentText) !important;
+  box-shadow: none !important;
+  pointer-events: auto !important;
+  transition: transform var(--motion-press) var(--ease-enter) !important;
+}
+
+html[data-theme] #editorView .bottom-actions > * {
+  pointer-events: auto !important;
+}
+
+html[data-theme] #editorView .bottom-actions :is(#sendBtn, #addToolsBtn):active {
+  transform: scale(.97) !important;
+}
+
+html[data-theme] #editorView.editor-input-focused .bottom-actions {
+  display: block !important;
+  inset-block-end: var(--keyboard-inset, 0px) !important;
+}
+
+html[data-theme] .sheet {
+  max-width: var(--sheet-max) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-card) var(--radius-card) 0 0 !important;
+  background: color-mix(in srgb, var(--surface) 88%, transparent) !important;
+  box-shadow: var(--shadow-card) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+
+html[data-theme] .backdrop {
+  background: var(--scrim) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme] :is(.popup-menu, .table-cell-menu, .glass-panel) {
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-card) !important;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  box-shadow: var(--shadow-card) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme] #editorView .sheet-item {
+  border-color: var(--line) !important;
+  border-radius: var(--radius-control) !important;
+  background: var(--panel2) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] .toast,
+html[data-theme] .toast.show {
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-control) !important;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  box-shadow: var(--shadow-card) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (max-width: 480px) {
+  html[data-theme] #editorView.editor-screen {
+    padding-inline: var(--space-4) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] #editorView :is(.editor-head, .composer-toolbar, .block, .bottom-actions, .sheet, .backdrop) {
+    animation: none !important;
+    transition-property: opacity !important;
+    transition-duration: 150ms !important;
+  }
+}
+
+/* Keep legacy glass overrides from painting gradients across the active editor. */
+html[data-theme] body {
+  background: var(--bg) !important;
+}
+
+html[data-theme] #editorView .bottom-actions {
+  background: transparent !important;
+}
+
+html[data-theme] #editorView .editor-topbar::after,
+html[data-theme] #editorView .toolbar-bubble::before,
+html[data-theme] #editorView .toolbar-bubble::after {
+  content: none !important;
+}
+
+html[data-theme] #editorView .block.selected::after {
+  box-shadow: none !important;
 }

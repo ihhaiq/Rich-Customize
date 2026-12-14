@@ -60,7 +60,7 @@ body{background:var(--bg)!important}
   backdrop-filter:none;
   -webkit-backdrop-filter:none;
 }
-.block{padding-left:36px}
+.block{padding-inline-start:36px}
 .editor-drag-handle span{width:4px;height:4px;border-radius:50%;background:currentColor}
 .block.selected>.editor-drag-handle,.block:hover>.editor-drag-handle{opacity:.82}
 .editor-drag-handle:active{cursor:grabbing;transform:translateY(-50%) scale(.95)}

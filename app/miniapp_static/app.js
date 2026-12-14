@@ -556,29 +556,36 @@ function openImportedMiniAppDraft(draft){
 }
 
 function captureBlockLayout(){
-  return new Map(Array.from(blocksEl.querySelectorAll(".block[data-id]"),block=>[
+  const positions=new Map(Array.from(blocksEl.querySelectorAll(".block[data-id]"),block=>[
     String(block.dataset.id),
     block.getBoundingClientRect().top,
   ]));
+  positions.scrollTop=editorScrollTop();
+  return positions;
+}
+function editorScrollTop(){
+  const main=document.querySelector("#editorView .editor-main");
+  return Math.max(0,Number(document.scrollingElement?.scrollTop||window.scrollY||0))
+    +Math.max(0,Number(main?.scrollTop||0));
 }
 function editorMotionAllowed(){
   return !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 }
-function animateBlockLayout(previous,excludedId=null){
+function animateBlockLayout(previous,excludedId=null,durationOverride=180){
   if(!(previous instanceof Map)||!editorMotionAllowed())return;
+  const scrollDelta=editorScrollTop()-Number(previous.scrollTop||0);
   let animated=0;
   for(const block of blocksEl.querySelectorAll(".block[data-id]")){
     if(animated>=50)break;
     if(String(block.dataset.id)===String(excludedId))continue;
     const oldTop=previous.get(String(block.dataset.id));
     if(!Number.isFinite(oldTop))continue;
-    const delta=oldTop-block.getBoundingClientRect().top;
+    const delta=oldTop-block.getBoundingClientRect().top+scrollDelta;
     if(Math.abs(delta)<1)continue;
-    const duration=document.documentElement.classList.contains("mobile-performance")?130:180;
     if(typeof block.animate==="function"){
       block.animate(
         [{transform:`translateY(${delta}px)`},{transform:"translateY(0)"}],
-        {duration,easing:"cubic-bezier(.2,.8,.2,1)"},
+        {duration:durationOverride,easing:"cubic-bezier(.2,.8,.2,1)"},
       );
     }
     animated+=1;
@@ -593,6 +600,96 @@ function animateBlockEntry(id){
   void block.offsetWidth;
   block.classList.add("motion-enter");
   block.addEventListener("animationend",()=>block.classList.remove("motion-enter"),{once:true});
+}
+function animateBlockMorph(id,source,previous){
+  const block=Array.from(blocksEl.querySelectorAll(".block[data-id]"))
+    .find(item=>String(item.dataset.id)===String(id));
+  if(!block||!source?.getBoundingClientRect)return;
+
+  animateBlockLayout(previous,id,320);
+  const sourceRect=source.getBoundingClientRect();
+  const targetRect=block.getBoundingClientRect();
+  if(!sourceRect.width||!sourceRect.height||!targetRect.width||!targetRect.height){
+    animateBlockEntry(id);
+    return;
+  }
+  if(typeof block.animate!=="function"){
+    animateBlockEntry(id);
+    return;
+  }
+  if(!editorMotionAllowed()){
+    if(typeof block.animate==="function"){
+      block.animate([{opacity:0},{opacity:1}],{duration:150,easing:"ease-out"});
+    }
+    return;
+  }
+
+  const requestedScale=Number(document.documentElement.dataset.motionSlow||1);
+  const scale=Number.isFinite(requestedScale)?Math.max(1,Math.min(3,requestedScale)):1;
+  const duration=740*scale;
+  const direction=block.dir||document.documentElement.dir||"ltr";
+  const landingX=direction==="rtl"
+    ?targetRect.width-40
+    :40;
+  const landingY=Math.max(24,Math.min(32,targetRect.height/2));
+  const insetTop=Math.max(0,landingY-24);
+  const insetRight=Math.max(0,targetRect.width-landingX-24);
+  const insetBottom=Math.max(0,targetRect.height-landingY-24);
+  const insetLeft=Math.max(0,landingX-24);
+  const initialClip=`inset(${insetTop}px ${insetRight}px ${insetBottom}px ${insetLeft}px round 24px)`;
+  const content=block.querySelector(".block-main");
+  const tools=block.querySelector(".block-tools");
+
+  const bubble=source.cloneNode(true);
+  if(typeof bubble.animate!=="function"){
+    animateBlockEntry(id);
+    return;
+  }
+  bubble.removeAttribute("id");
+  bubble.className="block-morph-ghost";
+  bubble.setAttribute("aria-hidden","true");
+  bubble.tabIndex=-1;
+  Object.assign(bubble.style,{
+    insetInlineStart:"auto",
+    left:`${sourceRect.left}px`,
+    top:`${sourceRect.top}px`,
+    width:`${sourceRect.width}px`,
+    height:`${sourceRect.height}px`,
+  });
+  document.body.appendChild(bubble);
+
+  const dx=targetRect.left+landingX-24-sourceRect.left;
+  const dy=targetRect.top+landingY-24-sourceRect.top;
+  const ghostAnimation=bubble.animate([
+    {transform:"translate3d(0,0,0) scale(1)",opacity:1,offset:0},
+    {transform:`translate3d(${dx*.45}px,${dy*.45-64}px,0) scale(1.2)`,opacity:1,offset:.25},
+    {transform:`translate3d(${dx}px,${dy}px,0) scale(1)`,opacity:1,offset:.5},
+    {transform:`translate3d(${dx}px,${dy}px,0) scale(1)`,opacity:1,offset:.6},
+    {transform:`translate3d(${dx}px,${dy}px,0) scale(.92)`,opacity:0,offset:1},
+  ],{duration,easing:"linear",fill:"both"});
+  ghostAnimation.onfinish=()=>bubble.remove();
+
+  const cardAnimation=block.animate([
+    {clipPath:initialClip,opacity:0,offset:0},
+    {clipPath:initialClip,opacity:0,offset:.42},
+    {clipPath:"inset(0 round 16px)",opacity:1,offset:1},
+  ],{duration,easing:"cubic-bezier(.2,.8,.2,1)",fill:"both"});
+  cardAnimation.onfinish=()=>{
+    cardAnimation.cancel();
+    block.style.removeProperty("clip-path");
+    block.style.removeProperty("opacity");
+  };
+
+  const animateIn=(element,delay)=>{
+    if(!element||typeof element.animate!=="function")return;
+    const animation=element.animate([
+      {opacity:0,transform:"translateY(6px)"},
+      {opacity:1,transform:"translateY(0)"},
+    ],{duration:260*scale,delay:delay*scale,easing:"cubic-bezier(.2,.8,.2,1)",fill:"both"});
+    animation.onfinish=()=>animation.cancel();
+  };
+  animateIn(content,520);
+  animateIn(tools,600);
 }
 function animateBlockExit(id){
   if(!editorMotionAllowed())return;
@@ -625,6 +722,7 @@ window.RichBlockMotion={
   capture:captureBlockLayout,
   reorder:animateBlockLayout,
   enter:animateBlockEntry,
+  morph:animateBlockMorph,
   exit:animateBlockExit,
 };
 
@@ -632,9 +730,9 @@ function updateSaveState(text,{saving=false,saved=false}={}){
   saveState.textContent=text;
   saveState.classList.toggle("is-saving",Boolean(saving));
   saveState.classList.remove("is-saved");
-  savePageBtn.classList.toggle("hidden",!dirty&&!redesignEnabled);
+  savePageBtn.classList.toggle("hidden",!dirty);
   $("editorView")?.classList.toggle("has-unsaved-changes",dirty);
-  savePageBtn.disabled=Boolean(saving||(!dirty&&redesignEnabled));
+  savePageBtn.disabled=Boolean(saving||!dirty);
   savePageBtn.setAttribute("aria-label",saving?mt("save.saving"):mt("common.save"));
   if(saved&&editorMotionAllowed()){
     void saveState.offsetWidth;
@@ -966,15 +1064,23 @@ function openAnchorSettings(anchor=null){
 function addBlock(type,at=insertIndex,initialText="",options={}){
   if(!current||!canEditCurrent())return;
   if(type==="anchor"&&redesignEnabled){openAnchorSettings();return}
+  const orbitSource=options?.orbitSource||null;
+  const previousLayout=orbitSource?captureBlockLayout():null;
   const block=defaultBlock(type);
   if(type==="heading"&&Number.isInteger(options.headingLevel))block.data.size=Math.max(1,Math.min(6,options.headingLevel));
   if(initialText&&["paragraph","heading","footer","preformatted","blockquote","pullquote","mathematical_expression"].includes(type))applyText(block,initialText);
   const index=Number.isInteger(at)?Math.max(0,Math.min(at,current.blocks.length)):current.blocks.length;
   window.RichEditorPolish?.haptic?.("impactOccurred","light");
-  current.blocks.splice(index,0,block);normalizePositions();selectedBlockId=block.id;insertIndex=index+1;slashInput.value="";autoGrow(slashInput);hideMenus();renderBlocks();animateBlockEntry(block.id);markDirty();pushHistory();
-  const target=blocksEl.querySelector(`[data-id="${block.id}"] textarea,[data-id="${block.id}"] input,[data-id="${block.id}"] [contenteditable="true"]`);
+  current.blocks.splice(index,0,block);normalizePositions();selectedBlockId=block.id;insertIndex=index+1;slashInput.value="";autoGrow(slashInput);hideMenus();renderBlocks();
+  const addedBlock=blocksEl.querySelector(`[data-id="${block.id}"]`);
+  const target=addedBlock?.querySelector("textarea,input,[contenteditable='true']");
+  markDirty();pushHistory();
+  if(orbitSource)addedBlock?.scrollIntoView({block:"center",behavior:"auto"});
+  if(orbitSource)window.RichBlockMotion?.morph?.(block.id,orbitSource,previousLayout);
+  else animateBlockEntry(block.id);
   if(["paragraph","text","heading","footer","preformatted","blockquote","pullquote","mathematical_expression"].includes(type))target?.focus({preventScroll:true});
-  requestAnimationFrame(()=>target?.scrollIntoView({block:"center",behavior:"smooth"}));
+  if(!orbitSource)requestAnimationFrame(()=>target?.scrollIntoView({block:"center",behavior:"smooth"}));
+  return block;
 }
 function deleteBlock(id){if(!canEditCurrent()||blockAnchorTargetDeletion([id]))return;const i=current.blocks.findIndex(b=>b.id===id);if(i<0)return;window.RichEditorPolish?.haptic?.("impactOccurred","light");const previous=captureBlockLayout();animateBlockExit(id);current.blocks.splice(i,1);normalizePositions();selectedBlockId=null;renderBlocks();animateBlockLayout(previous);hideMenus();markDirty();pushHistory()}
 function moveBlock(id,delta){if(!canEditCurrent())return;const i=current.blocks.findIndex(b=>b.id===id),j=i+delta;if(i<0||j<0||j>=current.blocks.length)return;window.RichEditorPolish?.haptic?.("impactOccurred","light");const previous=captureBlockLayout();[current.blocks[i],current.blocks[j]]=[current.blocks[j],current.blocks[i]];normalizePositions();renderBlocks();animateBlockLayout(previous);markDirty();pushHistory()}
@@ -1569,9 +1675,8 @@ function updatePublishValidity(){
     :[{code:"validation_unavailable",kind:"page",index:-1,path:[]}];
   const blocked=publishIssues.length>0;
   const send=$("sendBtn");
-  // The send action is also the entry point to actionable validation errors.
-  // Never disable this control: a disabled button cannot explain why.
-  // openSendPanel() performs validation again and refuses invalid payloads.
+  // Keep the primary action visible but disabled until the inline issue summary
+  // is clear; openSendPanel() still rechecks before requesting destinations.
   send.disabled=blocked;
   send.classList.toggle("has-publish-issues",blocked);
   send.setAttribute("aria-disabled",String(blocked));
@@ -1702,11 +1807,6 @@ sendIssuesBtn.onclick=openPublishIssues;
 function openBlockCatalogFromPlus(){
   closeSheets();
   hideMenus();
-  if(new URLSearchParams(location.search).get("layout_editor")==="1" && window.RadialLayoutEditor?.open){
-    window.RadialLayoutEditor.open();
-    window.RichEditorPolish?.haptic?.("impactOccurred","light");
-    return;
-  }
   openBlockCatalog("");
   slashMenu.classList.remove("hidden");
   window.RichEditorPolish?.haptic?.("impactOccurred","light");
@@ -1799,6 +1899,16 @@ $("moreBtn").onclick=()=>{
   blockActions.innerHTML="";
   blockMenu.classList.add("header-actions-menu");
   blockMenuTitle.textContent=mt("top.more");
+  const multiSelect=menuButton("multi",mt("multi.select_blocks"),"",()=>{
+    hideMenus();
+    window.RichEditorFeatures?.multiSelect?.();
+  });
+  multiSelect.classList.toggle("active",Boolean(window.RichEditorFeatures?.isMultiSelect?.()));
+  blockActions.appendChild(multiSelect);
+  blockActions.appendChild(menuButton("collage",mt("editor.text_tools"),"",()=>{
+    hideMenus();
+    window.dispatchEvent(new CustomEvent("rich-editor-open-tools"));
+  }));
   blockActions.appendChild(menuButton("add",mt("page.new"),"",()=>{hideMenus();if(dirty){toast(mt("editor.unsaved"));return}newDraft()}));
   [ $("pagesBtn"), $("deleteSelectedBtn"), $("alignmentToolBtn") ].forEach(button=>{
     button.classList.add("header-menu-action");

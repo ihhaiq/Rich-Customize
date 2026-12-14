@@ -1,3 +1,168 @@
+## 2026-12-14 — إصلاح اختيار البلوكات وحركة Orbit
+
+- **التغيير:** أصبح اختيار عنصر Orbit يعتمد على موضع `pointerup` مع معالجة
+  اهتزاز اللمس القصير، وبقي حدث `click` مخصصاً للتفعيل بلوحة المفاتيح.
+  تُغلق العجلة قبل الإضافة، وتُسجل الإضافة والحالة غير المحفوظة قبل التمرير
+  أو الحركة؛ واستخدام Web Animations أصبح اختيارياً مع مسار دخول بديل.
+  أُعيدت ألوان المسرح والبطاقات والسطوح الهادئة الفاتحة إلى قيمها السابقة
+  (`#E7F5FF` و`#F8FAFD` و`#EFF4F8`)، مع بقاء لون الصفحة واللهجة والثيم الداكن
+  دون تغيير. أُعيد انتقال أيقونة `+` وحركة انتقال الزر ذهاباً وعودةً، وحُدّثت روابط
+  cache للأصول.
+- **السبب:** كان مسار اللمس معتمداً على `click` بعد سحب Orbit، ما قد يمنع
+  الاختيار عند انحراف المؤشر أو اللمس؛ كما كان يمكن لاستدعاء التمرير أو
+  الحركة قبل تسجيل التغيير أن يقطع بقية خطوات الإضافة.
+- **الملفات:** `app/miniapp_static/app.js`,
+  `app/miniapp_static/editor.html`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/tokens.css`, `DESIGN.md`,
+  `md_files/docs/SKILL.md`, `tests/serverless/miniapp-redesign.test.mjs`,
+  `tests/serverless/miniapp-slash-block-selection.test.mjs`,
+  `md_files/log.md`.
+- **التحقق:** نجحت اختبارات المحرر المحددة 26/26، بما فيها اختبار اختيار
+  Orbit باللمس، واختبار إضافة أمر `/` بعد تحديث DOM mock. نجح
+  `npm.cmd run check:miniapp` (64 أصلاً)، و`node --check` لملفي JavaScript،
+  و`git diff --check`. لم تُجرَ معاينة مرئية بمتصفح أو تجربة داخل Telegram
+  WebView؛ لذلك لا أدّعي تحقق الحركة على جهاز فعلي.
+- **GitHub/النشر:** نُشرت الأصول الثابتة إلى Telegram Serverless revision
+  300؛ تحقق `/editor` وملفات `app.js` وOrbit وtokens عبر HTTP 200 ومحتواها
+  المحدّث. GitHub push لم يُنفّذ بعد.
+
+## 2026-12-14 — توضيح تنفيذ الطلبات والتفويض للنشر
+
+- **التغيير:** وُثّق أن الطلبات الصريحة تُنفذ مباشرةً متى أمكن؛ النشر
+  الإنتاجي يتطلب تفويضاً صريحاً وتأكيد الهدف والنطاق، ثم تنفيذاً وتحققاً
+  فعلياً. فُصل التفويض عن أي ترحيل أو تغيير إنتاجي إضافي.
+- **السبب:** تجنب الاكتفاء بإرشادات أو ادعاء النشر دون تحقق، وتوضيح نطاق
+  الموافقة المطلوبة للأفعال الخارجية.
+- **الملفات:** `AGENTS.md`, `md_files/log.md`.
+- **التحقق:** توثيق فقط؛ راجعت اتساق قاعدة التنفيذ والنشر. لا اختبارات
+  برمجية مطلوبة لهذا التغيير.
+- **GitHub/النشر:** تغييرات محلية فقط؛ لا commit أو GitHub push أو نشر.
+
+## 2026-12-14 — نشر واجهة المحرر وإعداد خطة Beta
+
+- **التغيير:** بناء ونشر سبعة أصول Mini App ثابتة للمحرر والـOrbit والثيمين
+  على Telegram Serverless استجابةً لطلب المالك كي يختبرها. أُضيفت خطة
+  منفصلة لمحرر تجريبي يستفيد من قائمة مختبري Beta الحالية التي يديرها
+  `/dev`؛ الخطة لا تضيف مستخدمين ولا تنفذ بوابة أو تغيير قاعدة بيانات.
+- **السبب:** إتاحة الواجهة الحالية للاختبار الحي، ووضع مسار قابل للرجوع
+  لتجربة نسخة محرر محصورة بمختبري Beta في مرحلة لاحقة.
+- **الملفات:** `app/miniapp_static/app.js`,
+  `app/miniapp_static/editor.html`, `app/miniapp_static/editor_polish.css`,
+  `app/miniapp_static/editor_polish.js`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/tokens.css`, `docs/README.md`,
+  `md_files/docs/experimental-editor-beta-plan.md`, `md_files/log.md`.
+- **التحقق:** نجح `npm.cmd run deploy`؛ أكد `npm.cmd run status` revision
+  299 وتزامن 72 ملفاً؛ أعاد `/editor` و`radial_block_menu.js` الأصول
+  بإصداراتها وقيم Orbit الجديدة. نجح `check:plans` و`check:miniapp`،
+  والاختبار المركز السابق 17/17. المجموعة الكاملة `npm.cmd run test:ci`
+  لم تنجح: 584/594، مع 10 إخفاقات في اختبارات Mini App، بينها توقعات
+  قديمة وMocks لا تطابق DOM الحالي؛ لم يُعتبر ذلك تحققاً كاملاً. لا migration
+  أو تغيير schema، ولم تُختبر الواجهة فعلياً داخل Telegram WebView.
+- **GitHub/النشر:** Telegram Serverless static فقط، revision 299؛ لا commit
+  أو GitHub push أو Cloudflare deployment أو webhook change.
+
+## 2026-12-14 — إعادة تصميم محرر Mini App وفق البرومت
+
+- **التغيير:** طُبّقت لوحة الألوان الفاتحة والداكنة من `DESIGN.md` و`tokens.css`
+  مع اختيار الثيم من `Telegram.WebApp.colorScheme` وتحديثه عند `themeChanged`.
+  أُعيد ترتيب رأس المحرر وشريط التنسيق والبلوك المحدد وشريط الإرسال، وخُفّضت
+  طبقات الزجاج مع إبقاء التأثير في الشريط العائم واللوحات وعند تمرير الرأس.
+  أُضيف Orbit دائري لا نهائي بـ16 نوعاً فعلياً؛ الأنواع الـ23 باقية في كتالوج
+  البلوكات وأوامر `/`. أُبقيت حركة Morph وإعادة ترتيب البطاقات مع دعم تقليل
+  الحركة، وحدّثت اختبارات الألوان والثيمين والكتالوج.
+- **السبب:** تنفيذ إعادة التصميم المرئية التي طلبها المالك مع الحفاظ على
+  سلوك التحرير والحفظ والإرسال وأنواع البلوكات، بالاعتماد على الوصف النصي
+  لأن مرجع `rich-editor.html` غير موجود في المشروع.
+- **الملفات:** `DESIGN.md`, `app/miniapp_static/tokens.css`,
+  `app/miniapp_static/editor.html`, `app/miniapp_static/editor_polish.css`,
+  `app/miniapp_static/editor_polish.js`, `app/miniapp_static/radial_block_menu.css`,
+  `app/miniapp_static/radial_block_menu.js`, `app/miniapp_static/app.js`,
+  `md_files/docs/SKILL.md`, `md_files/docs/design-polish-checklist.md`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح اختبار إعادة التصميم (17/17)، و
+  `npm.cmd run check:miniapp` (64 أصلاً)، وفحوص `node --check` لملفات
+  JavaScript المتغيرة، و`git diff --check`. اختبارات التباين تحققت من نص
+  اللهجة والنص الثانوي على السطوح في الثيمين. لم تُجرَ معاينة متصفح: حزمة
+  Playwright غير مثبتة وملفا `shot.mjs` و`scenarios.mjs` غير موجودين في
+  المستودع. لم يُختبر Telegram WebView أو لوحة المفاتيح على جهاز.
+- **GitHub/النشر:** تغييرات محلية فقط؛ لا commit أو GitHub push أو Telegram
+  Cloud deploy أو Cloudflare deploy.
+
+## 2026-12-13 — إصلاح رأس المحرر للخط الكبير والشاشات الضيقة
+
+- **التغيير:** عولج تداخل عناصر الرأس الناتج عن بقاء `grid-area` من تخطيط
+  أقدم، وأصبح الصف يسمح بالالتفاف بدل ضغط العنوان والأزرار. حالة الحفظ
+  تلتف وتعرض نصها بدلاً من قصّه؛ حقول الكتابة تستخدم حجماً نسبياً لا يقل
+  عن 16px لمنع تكبير التركيز التلقائي على iPhone، ويتكيف ارتفاع العنوان
+  مع الخط الأكبر.
+- **السبب:** تخطيط الهاتف كان يجمع قواعد شبكة قديمة مع صف عمودي من تخطيط
+  الهاتف السابق؛ فظهر العنوان والحفظ بترتيب/مساحة غير صحيحة. كما أن خط
+  إدخال العنوان كان 15px، وهو أقل من عتبة تكبير التركيز المعتادة في iOS.
+- **الملفات:** `app/miniapp_static/editor.html`,
+  `app/miniapp_static/editor_polish.css`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح اختبار إعادة التصميم (15/15)، واختبار رأس الهاتف المحدد
+  (1/1)، و`npm.cmd run check:miniapp` (64 أصلاً)، و`git diff --check`.
+  أُجري فحص متصفح على بطاقة CSS ممثلة عند عروض 320 و375 و240px ومع أحجام
+  جذر 16–36px؛ لم يحدث تجاوز أفقي للصفحة أو تداخل بين حالة الحفظ وزرها.
+  تمرير شريط التنسيق أفقيًا مقصود. هذه معاينة CSS وليست اختبار iPhone
+  فعليًا أو Telegram WebView.
+- **ملاحظة الاختبارات:** التشغيل الأوسع لـ`miniapp-editor-library.test.mjs`
+  أظهر اختبارين قديمين غير متعلقين بهذا التغيير، يتوقعان توقيع `addBlock`
+  وربط `pagesBtn.onclick` السابق؛ اجتاز اختبار الرأس المحدد.
+- **GitHub/النشر:** تغييرات محلية فقط، لم تُدفع إلى GitHub أو Telegram
+  Cloud، ولم تُنفذ migrations أو تغييرات webhook.
+
+## 2026-12-13 — تصغير رأس محرر Mini App ونشره
+
+- **التغيير:** اختُصر رأس المحرر على الشاشات الضيقة إلى منطقة اسم/حالة
+  الحفظ وأزرار المعاينة و`⋯` بجانبها. نُقل التحديد المتعدد وفتح أدوات
+  التحرير إلى قائمة `⋯` مع الحفاظ على واجهات التشغيل الحالية، وأهداف لمس
+  الأزرار الأساسية بقيت 44px.
+- **السبب:** تقليل ارتفاع البطاقة العلوية وإبراز مساحة البلوكات دون حذف
+  وظائف المحرر أو تغيير سلوك الحفظ والإرسال.
+- **الملفات:** `app/miniapp_static/editor.html`,
+  `app/miniapp_static/app.js`, `app/miniapp_static/editor_features.js`,
+  `app/miniapp_static/editor_polish.css`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجحت اختبارات المحرر المركزة (23/23) باستخدام
+  `node --experimental-vm-modules --test`، و`npm.cmd run check:miniapp`
+  (64 أصلاً)، وفحص JavaScript و`git diff --check`. أعادت أصول `/editor`
+  و`app.js` و`editor_features.js` و`editor_polish.css` المنشورة HTTP 200،
+  واحتوى HTML وCSS المنشوران على النسخة الجديدة. أكد `npm.cmd run status`
+  Telegram Cloud revision 297 وتزامن 72 ملفاً. لم تُجرَ معاينة بصرية في
+  متصفح أو Telegram WebView.
+- **GitHub/النشر:** نُشرت الأصول إلى Telegram Cloud بطلب المالك. لا commit
+  أو GitHub push أو Cloudflare deployment أو migrations أو تغيير webhook.
+
+## 2026-12-13 — دمج قائمة البلوكات الدائرية ونشرها
+
+- **التغيير:** رُبط `radial_block_menu.css` و`radial_block_menu.js` بصفحة
+  المحرر، مع تحميل JavaScript بعد `app.js`. أثناء فتح القائمة ينتقل زر `+`
+  مؤقتاً من شريط الإجراءات إلى جذر المحرر كي لا يبقى محصوراً تحت طبقة
+  التعتيم بسبب سياق التكديس؛ ويعود إلى موضعه الأصلي عند الإغلاق. أُضيف حارس
+  يمنع إضافة بلوكات ثانية أثناء إغلاق اختيار سابق.
+- **السبب:** كان المكون موجوداً لكنه غير محمّل، وربط `app.js` يستمر بتشغيل
+  الكتالوج القديم. كما أن قيمة `z-index` العالية على الزر وحده لا تتجاوز
+  سياق التكديس لشريط الإجراءات.
+- **الملفات:** `app/miniapp_static/editor.html`,
+  `app/miniapp_static/radial_block_menu.js`,
+  `app/miniapp_static/radial_block_menu.css`,
+  `tests/serverless/miniapp-redesign.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح `node --check app/miniapp_static/radial_block_menu.js`،
+  والاختبار المركّز (15/15)، و`npm.cmd run check:miniapp` (64 أصلاً)،
+  و`git diff --check`. نجح `npm.cmd run deploy`؛ أكد `npm.cmd run status`
+  revision 296، وتزامن الويبهوك و72 ملفاً ثابتاً. أعاد رابط التطبيق وملفا
+  القائمة المنشوران HTTP 200. تعذرت المعاينة المحلية؛ لم يُختبر التمرير
+  والقصور الذاتي وإضافة البلوك في تفاعل متصفح ناجح، ولا Telegram WebView أو
+  حركة `prefers-reduced-motion` فعلياً.
+- **GitHub/النشر:** نُشرت الأصول إلى Telegram Cloud revision 296 بناءً على
+  طلب المالك. لا commit أو GitHub push أو migrations أو تغيير webhook.
+
 ## 2026-12-13 — إصلاح تفاعل البلوكات وقائمة النقاط الثلاث
 
 - **التغيير:** استُثني الضغط على حقول تحرير البلوك من مؤقت الضغط المطوّل حتى
@@ -2169,3 +2334,19 @@
   نُشر Telegram Cloud Revision 295؛ تأكدت الصفحة والأصول المباشرة من
   التحميل ووجود محرر السحب بصيغة opt-in.
 - **GitHub/النشر:** رُفع commit `cbac18fb` ونُشر Telegram Cloud بنجاح.
+## 2026-12-13 — تنظيف وتجهيز حزمة Frontend للمُسْتَخْدَم الخارجي
+
+- **التغيير:** أُزيلت جميع ملفات/اختبارات محرر القائمة الدائرية والتخطيط
+  التجريبي من الواجهة النشطة، وأُعيد زر `+` إلى قائمة أنواع البلوكات الأصلية.
+  أُعدت حزمة مضغوطة للواجهة مع وثائق المعمارية والتسليم دون نشر أو commit.
+- **السبب:** طلب المالك التفافاسته النتيجة السلبية المتراكمة وضرورة تسليم
+  الواجهة النقية إلى مهندس فرونت اند آخر مع توثيق البنية المنطقية.
+- **الملفات:** `app/miniapp_static/app.js`,
+  `app/miniapp_static/editor.html`,
+  حذف `radial_block_menu.*` و`radial_layout_editor.*`,
+  حذف اختبارات radial من `miniapp-redesign.test.mjs`,
+  `md_files/log.md`.
+- **التحقق:** نجح `node --check app/miniapp_static/app.js`،
+  ونجح `npm run check:miniapp` (62 أصلاً ثابتاً)، ولا توجد مراجع
+  للملفات التجريبية في الواجهة أو الاختبارات.
+- **GitHub/النشر:** لم يُنفذ commit/push أو نشر Telegram/Cloudflare.

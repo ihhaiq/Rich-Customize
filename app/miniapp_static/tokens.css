@@ -7,15 +7,16 @@
   --panel2: #EFF4F8;
   --ink: #1E2A44;
   --text: var(--ink);
-  --ink-muted: #6B7692;
+  --ink-muted: #5C6783;
   --muted: var(--ink-muted);
   --line: #E3E6F0;
-  --accent: #1A9DF0;
+  --control-border: var(--ink-muted);
+  --accent: #0B74BE;
   --accentText: #FFFFFF;
-  --accent-tint: rgba(26, 157, 240, .12);
-  --danger: #D64550;
+  --accent-tint: rgba(11, 116, 190, .12);
+  --danger: #C0343F;
   --badge: var(--ink-muted);
-  --scrim: rgba(15, 20, 32, .4);
+  --scrim: color-mix(in srgb, var(--ink) 40%, transparent);
   --accent-border: color-mix(in srgb, var(--accent) 32%, var(--line));
   --accent-ring: color-mix(in srgb, var(--accent) 52%, var(--line));
 
@@ -42,6 +43,7 @@
   --motion-enter-duration: 180ms;
   --motion-exit-duration: 180ms;
   --motion-sheet: 220ms;
+  --motion-morph: 740ms;
   --ease-enter: cubic-bezier(.2, .8, .2, 1);
   --ease-exit: cubic-bezier(.4, 0, 1, 1);
   --font-size-body: 15px;
@@ -57,22 +59,25 @@
 }
 
 :root[data-theme="dark"] {
-  color-scheme: light;
-  --bg: #F3F1FA;
-  --editor-stage: #E7F5FF;
-  --surface: #F8FAFD;
+  color-scheme: dark;
+  --bg: #0F1420;
+  --editor-stage: #0F1420;
+  --surface: #171E2D;
   --panel: var(--surface);
-  --panel2: #EFF4F8;
-  --ink: #1E2A44;
+  --panel2: #1D2536;
+  --ink: #E9EDF5;
   --text: var(--ink);
-  --ink-muted: #6B7692;
+  --ink-muted: #8A94AB;
   --muted: var(--ink-muted);
-  --line: #E3E6F0;
-  --accent: #1A9DF0;
-  --accentText: #FFFFFF;
-  --accent-tint: rgba(26, 157, 240, .12);
-  --danger: #D64550;
+  --line: #28324A;
+  --control-border: var(--ink-muted);
+  --accent: #4DB2FF;
+  --accentText: #0B1220;
+  --accent-tint: rgba(77, 178, 255, .16);
+  --danger: #FF6B76;
   --badge: var(--ink-muted);
-  --scrim: rgba(15, 20, 32, .4);
-  --shadow-card: 0 1px 2px rgba(20, 30, 60, .06), 0 4px 16px rgba(20, 30, 60, .06);
+  --scrim: color-mix(in srgb, var(--ink) 40%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 32%, var(--line));
+  --accent-ring: color-mix(in srgb, var(--accent) 52%, var(--line));
+  --shadow-card: none;
 }
