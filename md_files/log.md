@@ -26,7 +26,8 @@
   WebView؛ لذلك لا أدّعي تحقق الحركة على جهاز فعلي.
 - **GitHub/النشر:** نُشرت الأصول الثابتة إلى Telegram Serverless revision
   300؛ تحقق `/editor` وملفات `app.js` وOrbit وtokens عبر HTTP 200 ومحتواها
-  المحدّث. GitHub push لم يُنفّذ بعد.
+  المحدّث. دُفع commit `05892126` إلى `origin/serverless-cleanup`.
+  لم يُتحقق من Cloudflare Pages؛ لم أجد workflow نشر Pages في المستودع.
 
 ## 2026-12-14 — توضيح تنفيذ الطلبات والتفويض للنشر
 
@@ -38,7 +39,8 @@
 - **الملفات:** `AGENTS.md`, `md_files/log.md`.
 - **التحقق:** توثيق فقط؛ راجعت اتساق قاعدة التنفيذ والنشر. لا اختبارات
   برمجية مطلوبة لهذا التغيير.
-- **GitHub/النشر:** تغييرات محلية فقط؛ لا commit أو GitHub push أو نشر.
+- **GitHub/النشر:** ضُمّنت القاعدة في commit `05892126` على
+  `origin/serverless-cleanup`؛ لا تتطلب الوثيقة وحدها نشراً إلى Telegram.
 
 ## 2026-12-14 — نشر واجهة المحرر وإعداد خطة Beta
 
