@@ -18,14 +18,21 @@ export function normalizePageCode(value) {
   return PAGE_CODE_RE.test(code) ? code : null;
 }
 
+export function canViewSavedPage(page, userId) {
+  const requesterId = Number(userId);
+  return Number.isSafeInteger(requesterId)
+    && requesterId > 0
+    && (Number(page?.ownerId) === requesterId || page?.visibility === 'everyone');
+}
+
 async function getPage(pageId) {
   return db.select().from(richPages)
     .where(eq(richPages.pageId, String(pageId || ''))).get();
 }
 
-export async function savedPageQueryResult(pageId, languageCode = 'en') {
+export async function savedPageQueryResult(pageId, languageCode = 'en', requesterId = null) {
   const page = await getPage(pageId);
-  if (!page) return null;
+  if (!page || !canViewSavedPage(page, requesterId)) return null;
   const preparedButtons = await prepareMessageButtons(page.buttons || []);
   const includeBranding = await shouldIncludeBranding(page.ownerId);
   const richMessage = buildInputRichMessage(
@@ -98,8 +105,11 @@ export async function resolveSavedPageReference(
   const title = normalizePageTitle(reference);
   if (!title) return { status: 'missing' };
   const exactCode = normalizePageCode(title);
-  if (preferCode && exactCode && await getPage(exactCode)) {
-    return { status: 'found', pageId: exactCode };
+  if (preferCode && exactCode) {
+    const page = await getPage(exactCode);
+    return canViewSavedPage(page, userId)
+      ? { status: 'found', pageId: exactCode }
+      : { status: 'missing' };
   }
   const id = Number(userId);
   if (Number.isSafeInteger(id) && id > 0) {
@@ -108,14 +118,29 @@ export async function resolveSavedPageReference(
     if (matches.length > 1) return { status: 'ambiguous' };
     if (matches.length === 1) return { status: 'found', pageId: String(matches[0].pageId) };
   }
-  if (!preferName && exactCode && await getPage(exactCode)) {
-    return { status: 'found', pageId: exactCode };
+  if (!preferName && exactCode) {
+    const page = await getPage(exactCode);
+    if (canViewSavedPage(page, userId)) return { status: 'found', pageId: exactCode };
   }
   for (const candidate of codeCandidates || []) {
     const code = normalizePageCode(candidate);
-    if (code && await getPage(code)) return { status: 'found', pageId: code };
+    if (code && canViewSavedPage(await getPage(code), userId)) {
+      return { status: 'found', pageId: code };
+    }
   }
   return { status: 'missing' };
+}
+
+export function unavailablePageQueryResult(languageCode) {
+  const ar = resolveLanguage(languageCode).startsWith('ar');
+  const text = ar ? 'تعذر فتح الصفحة.' : 'This page is unavailable.';
+  return {
+    type: 'article',
+    id: 'page-unavailable',
+    title: text,
+    description: text,
+    input_message_content: { message_text: text },
+  };
 }
 
 export function ambiguousPageQueryResult(languageCode) {

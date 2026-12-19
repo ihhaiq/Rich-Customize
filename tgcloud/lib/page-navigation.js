@@ -8,6 +8,7 @@ import {
   prepareMessageButtons,
 } from 'lib/page-buttons';
 import { getGuestMessage } from 'lib/guest-messages';
+import { canViewSavedPage } from 'lib/page-delivery';
 import { resolveLanguage, resolveUserLanguage, t, tr } from 'lib/i18n';
 import { logError } from 'lib/error-log';
 import { shouldIncludeBranding } from 'lib/branding';
@@ -337,10 +338,10 @@ async function sendOrReplacePage(query, richMessage, replyMarkup) {
 async function renderNavigationPage(query, pageId, nav) {
   const code = languageCode(query);
   const page = await getPage(pageId);
-  if (!page) {
+  if (!canViewSavedPage(page, query?.from?.id)) {
     await api.answerCallbackQuery({
       callback_query_id: query.id,
-      text: tr(locale(code), 'This page no longer exists or has expired.'),
+      text: locale(code) === 'ar' ? 'تعذر فتح الصفحة.' : 'This page is unavailable.',
       show_alert: true,
     });
     return false;
@@ -444,10 +445,10 @@ async function openPage(query, requireSubscription) {
   const sourceId = parts[3] || null;
   const token = parts[4] || null;
   const page = await getPage(targetId);
-  if (!page) {
+  if (!canViewSavedPage(page, query?.from?.id)) {
     await api.answerCallbackQuery({
       callback_query_id: query.id,
-      text: tr(locale(code), 'This page no longer exists or has expired.'),
+      text: locale(code) === 'ar' ? 'تعذر فتح الصفحة.' : 'This page is unavailable.',
       show_alert: true,
     });
     return true;

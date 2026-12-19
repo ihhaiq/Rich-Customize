@@ -298,6 +298,20 @@ export async function allowMiniAppEndpointRequest(ownerId, action = 'request') {
   return perUserAllowed;
 }
 
+export async function allowPageLookup(userId) {
+  const id = Number(userId);
+  if (!Number.isSafeInteger(id) || id <= 0) return false;
+  const globalAllowed = await allowSlidingWindow('page_lookup:global', 120, 10);
+  if (!globalAllowed) {
+    await recordOperation('rate_limit', true);
+    return false;
+  }
+  if (isDeveloper(id)) return true;
+  const userAllowed = await allowSlidingWindow('page_lookup:user:' + id, 15, 10);
+  if (!userAllowed) await recordOperation('rate_limit', true);
+  return userAllowed;
+}
+
 export async function allowCallbackRequest(query) {
   const rule = callbackRule(query?.data);
   const allowed = await enforceRule(query?.from?.id, rule);

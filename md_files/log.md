@@ -1,3 +1,99 @@
+## 2026-12-20 — ظهور الصفحات وتتبع مصادر الحملات
+
+- **التغيير:** أضيف اختيار «خاصة/للجميع» في شاشة صفحة المالك؛ القيمة
+  الافتراضية خاصة للصفحات الجديدة والقديمة، ولا تتيح العامة إلا الاستدعاء
+  بالكود. فُرض فحص الملكية/الظهور عند الحلّ والعرض والتنقل، ورد محايد للكود
+  الخاص أو غير الموجود، وحد بحث 15 لكل مستخدم و120 إجمالاً لكل 10 ثوانٍ.
+  أكواد الصفحات بقيت 8 خانات hex وأصبح مسار fallback عشوائياً آمناً.
+  سُجل أول مصدر `/start` لمستخدم جديد في `start_attributions`، وأضيف
+  `/stats` خاص بالمطورين مع اليوم بتوقيت بغداد وآخر 7×24 ساعة. أضيفت خطة
+  الحملة بنصوصها كما وردت وروابط Rich News وRich community التي زود بها
+  المالك لاحقاً؛ يبقى فحصها قبل النشر متبقياً.
+- **السبب:** دعم استدعاء قوالب عامة بكودها فقط وقياس أي قناة ترويج تجلب
+  بدايات مستخدمين جدد، من دون إتاحة الصفحة الخاصة أو استبدال attribution
+  لاحقاً.
+- **الملفات:** `tgcloud/schema.js`, `tgcloud/lib/editor-pages.js`,
+  `tgcloud/lib/editor-block-ui.js`, `tgcloud/lib/page-delivery.js`,
+  `tgcloud/lib/page-navigation.js`, `tgcloud/lib/usage-stats.js`,
+  `tgcloud/lib/request-guard.js`, `tgcloud/lib/backup-import.js`,
+  `tgcloud/lib/miniapp-bridge.js`, `tgcloud/handlers/message.js`,
+  `tgcloud/handlers/inline_query.js`, `tgcloud/handlers/guest_message.js`,
+  `tests/serverless/page-visibility.test.mjs`,
+  `tests/serverless/page-name-delivery.test.mjs`,
+  `tests/serverless/page-navigation-ephemeral.test.mjs`,
+  `tests/serverless/promotion-attribution.test.mjs`,
+  `tests/serverless/request-guard.test.mjs`,
+  `tests/serverless/harness.mjs`,
+  `tests/serverless/a1-integration.test.mjs`,
+  `tests/serverless/developer-limits.test.mjs`,
+  `docs/README.md`, `md_files/PROJECT-MAP.md`,
+  `md_files/docs/serverless.md`, `md_files/docs/promotion-plan.md`,
+  `md_files/log.md`.
+- **التحقق:** نجح `npm.cmd run test:ci` (618/618؛ كتالوج الخطط وفحص
+  64 أصلاً ثابتاً نجحا)، ونجحت الاختبارات المركزة للظهور والتتبع والحراسة
+  (21/21)، و`git diff --check`. الاختبارات محلية ولا تثبت migration أو
+  قبول Telegram الحي.
+- **GitHub/النشر:** تغييرات محلية فقط؛ لا commit أو GitHub push، ولا نسخة
+  احتياطية فعلية أو migration أو Telegram `push` أو نشر Cloudflare. يلزم
+  أخذ نسخة ومراجعة البيئة قبل migration، ولا يُنشر أي محتوى حقيقي ضمن هذه
+  المهمة. رابطا Rich News وRich community ما زالا مطلوبين من المالك.
+
+## 2026-12-18 — استبدال منشورات الوسائط برسالة غنية
+
+- **التغيير:** تُرسل منشورات الوسائط المنفردة المدعومة كـRich Message جديدة
+  تشمل الوسائط والكابشن والإضافات والأزرار، ثم يُحذف الأصل بعد نجاح الإرسال
+  وحفظ سجل المعرّف الجديد. رُبط سجل التفاعلات بمعرّف الرسالة الجديدة؛ ألبومات
+  الوسائط تُترك كما هي.
+- **السبب:** تعديل الكابشن لا يحقق طلب تحويل الفيديو إلى Rich Message.
+  استبدال المنشور هو المسار المتاح مع الحفاظ على التسلسل المطلوب: الإرسال
+  أولاً ثم الحذف. فشل الإرسال يحافظ على الأصل، وفشل الحذف يترك النسختين مع
+  حالة غير مؤكدة بدلاً من إعادة الإرسال تلقائياً.
+- **الملفات:** `tgcloud/lib/auto-complete.js`,
+  `tgcloud/lib/operational-errors.js`,
+  `tests/serverless/auto-complete.test.mjs`,
+  `tests/serverless/operational-errors.test.mjs`,
+  `tests/serverless/harness.mjs`, `md_files/docs/auto-completion.md`,
+  `md_files/log.md`.
+- **التحقق:** نجحت الاختبارات المركزة
+  `node --experimental-vm-modules --test tests/serverless/auto-complete.test.mjs tests/serverless/operational-errors.test.mjs`
+  (42/42)، ونجح `npm.cmd run test:ci` (609/609؛ فحوص الخطة و64 أصلاً
+  ثابتاً نجحت). نجح `node --check` للمعالج والمكتبة و`git diff --check`.
+  يتطلب الاستبدال صلاحية نشر منشورات القناة وحذف الرسائل. لم يتم نشر
+  التغيير؛ ولا يثبت الاختبار المحلي قبول Telegram الحي.
+- **GitHub/النشر:** تغيير محلي فقط؛ لا commit أو GitHub push ولا نشر Telegram
+  Serverless أو Cloudflare. يتطلب النشر موافقة منفصلة.
+
+## 2026-12-15 — دعم فلاتر الإكمال التلقائي لمنشورات الوسائط
+
+- **التغيير:** أزيل التجاوز الذي كان يتخطى منشورات الصور والفيديو وغيرها،
+  وأصبح معالج الإكمال التلقائي يصنف نوع الوسائط ويطابقه مع فلتر المجموعة،
+  ويستخدم `editMessageCaption` للصور والفيديو والوسائط ذات التعليق بدلاً من
+  محاولة `editMessageText`.
+- **السبب:** كان مستخدم يختار فلتر فيديو مثلاً، لكن الكود يتوقف قبل قراءة
+  الفلاتر ويعتبر منشور الفيديو غير مؤهل حتى إذا تطابقت الكلمات.
+- **الملفات:** `tgcloud/lib/auto-complete.js`,
+  `tests/serverless/auto-complete.test.mjs`,
+  `md_files/docs/auto-completion.md`, `md_files/log.md`.
+- **التحقق:** نجح `node --experimental-vm-modules --test
+  tests/serverless/auto-complete.test.mjs` (20/20)، ونجح
+  `npm.cmd run test:ci` (602/602)، ونجح فحص syntax و`git diff --check`.
+  لم تُختبر رسالة قناة حية أو قبول Telegram Serverless فعلياً، ولا migration
+  أو نشر.
+- **إصلاح حد الكابشن:** إذا تجاوز النص المدمج 1024 حرفاً، يتخطى المعالج
+  المنشور ولا يسجل حدثاً ولا يرمي `CHANNEL_CAPTION_LIMIT`. أضيف اختبار
+  انحدار طويل للكابشن، ويُعاد التحقق بعد تعديل المصدر.
+- **GitHub/النشر:** نُشر الإصلاح السابق إلى Telegram Serverless على
+  `app8416656269` revision 302، وأكد `tgcloud status` أن الـ webhook
+  متزامن وأن الواجهة المخدومة HTTP 200. نُشر إصلاح وسائل الصورة والفيديو
+  اللاحق إلى revision 303، وأكد `tgcloud diff` عدم وجود اختلافات runtime،
+  وأصبح الـ webhook متزامناً والواجهة HTTP 200. لم يُنشأ commit أو GitHub
+  push، ولم يُنفذ نشر إلى Cloudflare. لم يُختبر منشور قناة حياً بعد revision
+  303.
+- نُشر إصلاح حد الكابشن إلى `app8416656269` revision 304؛ أكد
+  `tgcloud status` أن الـ webhook متزامن وأن الواجهة HTTP 200، وأكد
+  `tgcloud diff` عدم وجود اختلافات runtime. لا live channel test أو migration
+  أو GitHub/Cloudflare publish في هذه الدفعة.
+
 ## 2026-12-14 — نشر إصلاحات المحرر والتفاعلات
 
 - **التغيير:** جُمعت إصلاحات تفاعلات المنشورات بعد حذف مجموعة الإعدادات،

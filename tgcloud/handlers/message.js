@@ -32,7 +32,11 @@ import {
 import { handleMiniAppShortcut } from 'lib/miniapp';
 import { sendPrivacyMessage, sendSupportMessage } from 'lib/legal';
 import { handleShowcaseMessage } from 'lib/showcase';
-import { observeRequest } from 'lib/usage-stats';
+import {
+  observeRequest,
+  recordStartAttribution,
+  startAttributionStats,
+} from 'lib/usage-stats';
 import { resolveLanguage, resolveUserLanguage, tr, withSupportContact } from 'lib/i18n';
 import { logError } from 'lib/error-log';
 import {
@@ -45,6 +49,7 @@ import { handleManagedBotSuccessfulPayment, sendManagedBotPlans } from 'lib/mana
 import { sendMarketingCampaignSummary, sendMarketingLanding } from 'lib/marketing-campaign';
 import { showFeatureMenu } from 'lib/feature-access';
 import { handleAutoCompletionMessage, openChannelsTools } from 'lib/auto-complete';
+import { isDeveloper } from 'lib/developer-access';
 import { handleMiniAppBridgeMessage } from 'lib/miniapp-bridge';
 import { handleMiniAppUserPickerShared } from 'lib/miniapp-user-picker';
 import { handleEditorBlockMessage, openEditorToolsPanel } from 'lib/editor-block-flow';
@@ -286,9 +291,39 @@ export default async function (message, ctx = {}) {
     if (message?.from && !message.from.language_code) {
       message.from.language_code = languageCode;
     }
+    const marketingSource = commandArgument(message?.text, 'start');
+    if (
+      matchesCommand(command, 'start')
+      && message?.chat?.type === 'private'
+    ) {
+      await recordStartAttribution(message?.from?.id, marketingSource);
+    }
 
     if (infoArgument !== null) {
       await handleInfoCommand(message, infoArgument, languageCode);
+      return;
+    }
+
+    if (matchesCommand(command, 'stats')) {
+      if (message?.chat?.type === 'private' && isDeveloper(message?.from?.id)) {
+        const rows = await startAttributionStats();
+        const lines = [
+          '📊 مصادر /start (بتوقيت بغداد)',
+          'المصدر — اليوم — آخر 7 أيام',
+          ...rows.map((row) => row.source + ' — ' + row.today + ' — ' + row.sevenDays),
+        ];
+        await api.sendMessage({
+          chat_id: message.chat.id,
+          text: lines.join('\n'),
+        });
+      } else {
+        await api.sendMessage({
+          chat_id: message.chat.id,
+          text: languageCode === 'ar'
+            ? 'هذا الأمر للمشرفين فقط.'
+            : 'This command is for administrators only.',
+        });
+      }
       return;
     }
 
@@ -359,7 +394,6 @@ export default async function (message, ctx = {}) {
       return;
     }
 
-    const marketingSource = commandArgument(message?.text, 'start');
     if (
       matchesCommand(command, 'start')
       && message?.chat?.type === 'private'

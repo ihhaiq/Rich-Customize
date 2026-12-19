@@ -12,6 +12,7 @@ export const richPages = table('rich_pages', {
   updatedAt: integer('updated_at').notNull(),
   revision: integer('revision').notNull().default(1),
   syncSeq: integer('sync_seq').notNull().default(0),
+  visibility: text('visibility').notNull().default('private'),
   // 1 = existing page (publish only); 2 = new page under unified quotas.
   quotaVersion: integer('quota_version').notNull().default(1),
 }, (t) => ({
@@ -107,6 +108,14 @@ export const usageUsers = table('usage_users', {
 }, (t) => ({
   recentIdx: index('idx_usage_users_recent').on(t.lastSeen),
   privateSeenIdx: index('idx_usage_users_private_seen').on(t.privateSeenAt),
+}));
+
+export const startAttributions = table('start_attributions', {
+  userId: integer('user_id').primaryKey(),
+  source: text('source').notNull().default('direct'),
+  startedAt: integer('started_at').notNull(),
+}, (t) => ({
+  startedSourceIdx: index('idx_start_attributions_started_source').on(t.startedAt, t.source),
 }));
 
 export const userAliases = table('user_aliases', {

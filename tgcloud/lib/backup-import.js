@@ -76,6 +76,7 @@ function normalizePage(pageId, page, fallbackTime) {
     buttons,
     buttonsPerRow,
     buttonsAlign,
+    visibility: page.visibility === 'everyone' ? 'everyone' : 'private',
     createdAt,
     updatedAt,
     // External archives do not prove a page was created under current rules.
@@ -273,6 +274,7 @@ async function importPages(rows) {
         buttons: row.buttons,
         buttonsPerRow: row.buttonsPerRow,
         buttonsAlign: row.buttonsAlign,
+        visibility: row.visibility,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
       },
@@ -367,6 +369,7 @@ export async function pagesObjectFromDatabase() {
       buttons: row.buttons || [],
       buttons_per_row: Number(row.buttonsPerRow || 1),
       buttons_align: String(row.buttonsAlign || 'center'),
+      visibility: row.visibility === 'everyone' ? 'everyone' : 'private',
       created_at: Number(row.createdAt),
       updated_at: Number(row.updatedAt),
       quota_version: Number(row.quotaVersion || 1),

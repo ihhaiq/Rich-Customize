@@ -1,7 +1,14 @@
 import { api } from 'sdk';
-import { guestPageRequest, resolveSavedPageReference, ambiguousPageQueryResult, savedPageQueryResult } from 'lib/page-delivery';
+import {
+  ambiguousPageQueryResult,
+  guestPageRequest,
+  resolveSavedPageReference,
+  savedPageQueryResult,
+  unavailablePageQueryResult,
+} from 'lib/page-delivery';
 import { rememberGuestMessage } from 'lib/guest-messages';
 import {
+  allowPageLookup,
   allowMessageRequest,
   claimUpdate,
 } from 'lib/request-guard';
@@ -157,6 +164,13 @@ export default async function (message, ctx = {}) {
     }
 
     const pageRequest = guestPageRequest(message);
+    if (!await allowPageLookup(message?.from?.id)) {
+      await api.answerGuestQuery({
+        guest_query_id: message.guest_query_id,
+        result: unavailablePageQueryResult(language),
+      });
+      return;
+    }
     const resolved = await resolveSavedPageReference(
       pageRequest.reference,
       message?.from?.id,
@@ -166,11 +180,25 @@ export default async function (message, ctx = {}) {
         preferCode: pageRequest.preferCode,
       },
     );
-    if (resolved.status === 'missing') return;
+    if (resolved.status === 'missing') {
+      if (pageRequest.preferCode) {
+        await api.answerGuestQuery({
+          guest_query_id: message.guest_query_id,
+          result: unavailablePageQueryResult(language),
+        });
+      }
+      return;
+    }
     const result = resolved.status === 'ambiguous'
       ? ambiguousPageQueryResult(language)
-      : await savedPageQueryResult(resolved.pageId, language);
-    if (!result) return;
+      : await savedPageQueryResult(resolved.pageId, language, message?.from?.id);
+    if (!result) {
+      await api.answerGuestQuery({
+        guest_query_id: message.guest_query_id,
+        result: unavailablePageQueryResult(language),
+      });
+      return;
+    }
 
     const sent = await api.answerGuestQuery({
       guest_query_id: message.guest_query_id,

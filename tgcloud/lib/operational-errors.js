@@ -144,6 +144,12 @@ export function explainOperationalError(error, context = {}) {
   if (/canceled by new edit message request/i.test(value))
     return guide('EDIT_SUPERSEDED','temporary','تم استبدال التعديل بطلب أحدث. حدّث الواجهة.','A newer edit superseded this request. Refresh the screen.',
       'تزامن تعديلان للرسالة نفسها وألغى تليكرام الأقدم.','استعمل قفل تعديل لكل رسالة ولا تعاود التعديل القديم تلقائياً.');
+  if (/CHANNEL_REPLACEMENT_PERMISSION_REQUIRED/.test(value))
+    return guide('CHANNEL_REPLACEMENT_PERMISSION_REQUIRED','expected',
+      'لا يمكن تحويل منشور الوسائط إلى رسالة غنية. امنح البوت صلاحية نشر منشورات القناة وحذف الرسائل فيها.',
+      'The media post cannot be converted to a rich message. Give the bot permission to post in the channel and delete messages.',
+      'تحويل منشور الوسائط يتطلب إرسال Rich Message جديدة ثم حذف المنشور الأصلي؛ الصلاحيات الحالية لا تسمح بأحد الإجراءين.',
+      'تحقق من صلاحيات مشرف البوت في القناة: نشر المنشورات وحذف الرسائل. لا تُعِد الإرسال تلقائياً بعد نتيجة ملتبسة.');
   if (/message to edit not found|message can't be edited|message_id_invalid|message to delete not found|message can.t be deleted/i.test(value))
     return guide('MESSAGE_TARGET_UNAVAILABLE','expected','الرسالة القديمة ما عادت قابلة للتعديل. افتح المحرر من جديد.','The old message cannot be edited. Reopen the editor.',
       'الرسالة المستهدفة محذوفة أو انتهت إمكانية تعديلها.','أنشئ رسالة واجهة جديدة وحدّث معرّف الرسالة داخل الجلسة.');

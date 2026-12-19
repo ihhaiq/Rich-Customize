@@ -1,10 +1,19 @@
 import { api, db } from 'sdk';
 import { asc, desc, eq, gte, lt, sql } from 'sdk/db';
-import { usageMinutes, usageRuntime, usageUsers, userAliases, userAliasSyncs } from 'schema';
+import {
+  startAttributions,
+  usageMinutes,
+  usageRuntime,
+  usageUsers,
+  userAliases,
+  userAliasSyncs,
+} from 'schema';
 
 const RUNTIME_ID = 1;
 const MINUTE_RETENTION_SECONDS = 24 * 60 * 60;
 const USER_ALIAS_REFRESH_SECONDS = 24 * 60 * 60;
+const START_SOURCES = Object.freeze(['direct', 'rn', 'rc', 'ex', 'tt', 'ig', 'yt', 'fb']);
+const CAMPAIGN_START_SOURCES = new Set(START_SOURCES.filter((source) => source !== 'direct'));
 
 function nowSeconds() {
   return Math.floor(Date.now() / 1000);
@@ -18,6 +27,52 @@ function cleanText(value, limit) {
 
 function minuteKey(stamp) {
   return Math.floor(stamp / 60) * 60;
+}
+
+export async function recordStartAttribution(userId, payload, stamp = nowSeconds()) {
+  const id = Number(userId);
+  if (!Number.isSafeInteger(id) || id <= 0) return false;
+  const existingUser = await db.select({ userId: usageUsers.userId })
+    .from(usageUsers)
+    .where(eq(usageUsers.userId, id))
+    .get();
+  if (existingUser) return false;
+
+  const candidate = String(payload || '').trim().toLowerCase();
+  const source = CAMPAIGN_START_SOURCES.has(candidate) ? candidate : 'direct';
+  const rows = await db.insert(startAttributions).values({
+    userId: id,
+    source,
+    startedAt: Math.max(0, Math.floor(Number(stamp) || 0)),
+  }).onConflictDoNothing({
+    target: startAttributions.userId,
+  }).returning({ userId: startAttributions.userId }).run();
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+export async function startAttributionStats(stamp = nowSeconds()) {
+  const time = Math.max(0, Math.floor(Number(stamp) || 0));
+  const baghdadToday = Math.floor((time + 3 * 60 * 60) / 86400) * 86400 - 3 * 60 * 60;
+  const sevenDaysAgo = time - 7 * 86400;
+  const rows = await db.all(sql.raw(`
+    SELECT source,
+      SUM(CASE WHEN started_at >= ${baghdadToday} THEN 1 ELSE 0 END) AS today,
+      COUNT(*) AS seven_days
+    FROM start_attributions
+    WHERE started_at >= ${sevenDaysAgo}
+    GROUP BY source
+  `));
+  const counts = new Map((rows || []).map((row) => [
+    String(row.source),
+    {
+      today: Math.max(0, Number(row.today) || 0),
+      sevenDays: Math.max(0, Number(row.seven_days) || 0),
+    },
+  ]));
+  return START_SOURCES.map((source) => ({
+    source,
+    ...(counts.get(source) || { today: 0, sevenDays: 0 }),
+  }));
 }
 
 function normalizeUsername(value) {
@@ -294,6 +349,8 @@ export async function usageUsersPage(page = 0, pageSize = 10) {
 
 export async function exportUsageStats(stamp = nowSeconds()) {
   const users = await db.select().from(usageUsers).orderBy(asc(usageUsers.userId)).all();
+  const attributions = await db.select().from(startAttributions)
+    .orderBy(asc(startAttributions.userId)).all();
   const minuteRows = await db.select().from(usageMinutes).orderBy(asc(usageMinutes.minute)).all();
   const runtime = await db.select().from(usageRuntime).where(eq(usageRuntime.id, RUNTIME_ID)).get();
   const mappedUsers = {};
@@ -309,6 +366,11 @@ export async function exportUsageStats(stamp = nowSeconds()) {
       language_code: user.languageCode ?? null,
     };
   }
+  const mappedAttributions = attributions.map((row) => ({
+    user_id: Number(row.userId),
+    source: String(row.source || 'direct'),
+    started_at: Number(row.startedAt || 0),
+  }));
   const minuteBuckets = {};
   for (const row of minuteRows) {
     minuteBuckets[String(row.minute)] = {
@@ -321,6 +383,7 @@ export async function exportUsageStats(stamp = nowSeconds()) {
     version: 2,
     started_at: Number(runtime?.startedAt || stamp),
     users: mappedUsers,
+    start_attributions: mappedAttributions,
     operational: {
       total_updates: Number(runtime?.totalUpdates || 0),
       failed_updates: Number(runtime?.failedUpdates || 0),
@@ -389,6 +452,28 @@ export async function importUsageStats(payload) {
       },
     }).run();
     importedUsers += 1;
+  }
+
+  const rawAttributions = Array.isArray(payload.start_attributions)
+    ? payload.start_attributions
+    : [];
+  for (const raw of rawAttributions) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const userId = Number(raw.user_id);
+    const startedAt = Number(raw.started_at);
+    const source = String(raw.source || '');
+    if (
+      !Number.isSafeInteger(userId) || userId <= 0
+      || !Number.isSafeInteger(startedAt) || startedAt <= 0
+      || !START_SOURCES.includes(source)
+    ) continue;
+    await db.insert(startAttributions).values({
+      userId,
+      source,
+      startedAt,
+    }).onConflictDoNothing({
+      target: startAttributions.userId,
+    }).run();
   }
 
   const operational = payload.operational && typeof payload.operational === 'object'

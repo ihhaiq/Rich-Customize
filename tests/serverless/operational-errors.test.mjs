@@ -35,6 +35,13 @@ test('concurrent edits give a clear recovery action', () => {
   assert.equal(result.kind, 'temporary');
   assert.match(result.action, /قفل/);
 });
+test('media replacement permission failures are expected and actionable', () => {
+  const result = explainOperationalError(new Error('CHANNEL_REPLACEMENT_PERMISSION_REQUIRED'));
+  assert.equal(result.code, 'CHANNEL_REPLACEMENT_PERMISSION_REQUIRED');
+  assert.equal(result.expected, true);
+  assert.match(result.userMessageAr, /نشر منشورات القناة وحذف الرسائل/);
+  assert.match(result.action, /صلاحيات مشرف البوت/);
+});
 test('deleted panel has an actionable replacement message', () => {
   const result = explainOperationalError(new Error("Bad Request: message to edit not found"));
   assert.equal(result.code, 'MESSAGE_TARGET_UNAVAILABLE');

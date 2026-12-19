@@ -62,7 +62,7 @@ test('large developer pages survive sync, inline delivery and block management p
   const event = h.sync.buildPageUpsertSync(h.records.richPages[0]);
   assert.equal(event.page.blocks.length,51);
   assert.equal(JSON.stringify(event.page.blocks),JSON.stringify(blocks));
-  const result = await h.delivery.savedPageQueryResult('large');
+  const result = await h.delivery.savedPageQueryResult('large', 'en', developer);
   assert.ok(result.input_message_content.rich_message.blocks.length >= 51);
   const preview = h.ui.blockEditorRichMessage(table(26,1), [table(26,1)], 'en', developer);
   assert.ok(preview.blocks.some(block=>block.type==='table' && block.cells?.length===26));

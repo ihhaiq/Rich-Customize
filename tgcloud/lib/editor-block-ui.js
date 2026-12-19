@@ -203,6 +203,8 @@ export function editorDashboardRichMessage(session, languageCode, notice = null)
   const locale = resolveLanguage(languageCode);
   const blocks = Array.isArray(session?.blocks) ? session.blocks : [];
   const buttons = Array.isArray(session?.messageButtons) ? session.messageButtons : [];
+  const pageId = String(session?.currentPageId || '');
+  const pageVisibility = session?.pageVisibility === 'everyone' ? 'everyone' : 'private';
   const summary = [];
   if (notice) summary.push(notice, '');
   summary.push(
@@ -216,6 +218,31 @@ export function editorDashboardRichMessage(session, languageCode, notice = null)
       { type:'paragraph', text:summary.join('\n') },
       { type:'paragraph', text:pageInfoRichText(languageCode) },
       pageInfoButtons(session, languageCode),
+      ...(pageId ? [{
+        type: 'paragraph',
+        text: locale === 'ar'
+          ? pageVisibility === 'everyone'
+            ? 'الظهور الحالي: للجميع — يمكن فتحها بالكود فقط.'
+            : 'الظهور الحالي: خاصة — يمكن فتحها من صاحب الصفحة فقط.'
+          : pageVisibility === 'everyone'
+            ? 'Current visibility: everyone — accessible by code only.'
+            : 'Current visibility: private — only the owner can open it.',
+      }, {
+        type: 'buttons',
+        buttons: [
+          {
+            text: 'خاصة',
+            callback_data: 'r:pvisibility:' + pageId + ':private',
+            ...(pageVisibility === 'private' ? { style: 'primary' } : {}),
+          },
+          {
+            text: 'للجميع',
+            callback_data: 'r:pvisibility:' + pageId + ':everyone',
+            ...(pageVisibility === 'everyone' ? { style: 'primary' } : {}),
+          },
+        ],
+        align: ['ar', 'ur'].includes(locale) ? 'right' : 'left',
+      }] : []),
       {
         type:'buttons',
         buttons:[{

@@ -20,6 +20,8 @@ async function autoHarness() {
     [channelId + ':' + botId]: {
       status: 'administrator',
       can_edit_messages: true,
+      can_post_messages: true,
+      can_delete_messages: true,
     },
     [channelId + ':' + userId]: { status: 'creator' },
   };
@@ -51,6 +53,57 @@ async function autoHarness() {
   return h;
 }
 
+test('channel post showcase records the replacement returned by auto-completion', async () => {
+  const remembered = [];
+  const h = await harness({
+    extraModules: { channelPost: 'handlers/channel_post' },
+    moduleMocks: {
+      'lib/showcase': {
+        rememberShowcaseChannelPost: async (message) => remembered.push(message),
+        handleShowcaseCallback: async () => false,
+        handleShowcaseMessage: async () => false,
+      },
+      'lib/request-guard': {
+        claimUpdate: async () => true,
+        releaseUpdate: async () => {},
+        allowCallbackRequest: async () => true,
+        allowBridgeRequest: async () => true,
+        allowMiniAppEndpointRequest: async () => true,
+      },
+      'lib/usage-stats': {
+        observeRequest: async () => {},
+        recordOperation: async () => {},
+        exportUsageStats: async () => ({}),
+        importUsageStats: async () => {},
+        usageSummary: async () => ({}),
+        usageUsersPage: async () => ({}),
+      },
+      'lib/auto-complete': {
+        applyAutoCompletionToChannelPost: async () => ({
+          chat: { id: channelId, type: 'channel' },
+          message_id: 100,
+          rich_message: { blocks: [{ type: 'video', file_id: 'replacement-video' }] },
+        }),
+        applyAutoCompletionToPublish: async (_userId, _chatId, blocks) => blocks,
+        handleAutoCompletionCallback: async () => false,
+        handleAutoCompletionMessage: async () => false,
+        openChannelsTools: async () => false,
+      },
+      'lib/error-log': { logError: async () => {} },
+    },
+  });
+
+  await h.channelPost.default({
+    chat: { id: channelId, type: 'channel' },
+    message_id: 95,
+    video: [{ file_id: 'original-video' }],
+  }, { update: { update_id: 4321 } });
+
+  assert.equal(remembered.length, 1);
+  assert.equal(remembered[0].message_id, 100);
+  assert.equal(remembered[0].rich_message.blocks[0].file_id, 'replacement-video');
+});
+
 function callback(data, id = 'auto-' + data) {
   return {
     id,
@@ -58,6 +111,28 @@ function callback(data, id = 'auto-' + data) {
     data,
     message: { chat: { id: userId, type: 'private' }, message_id: 50 },
   };
+}
+
+function addMediaFilterConfig(h, mediaType) {
+  h.records.autoCompletionConfigs.push({
+    chatId: channelId,
+    ownerId: userId,
+    groups: [{
+      id: 'group01',
+      name: 'Media group',
+      enabled: true,
+      header: { pageId: null, blocks: [] },
+      signature: { pageId: null, blocks: [] },
+      media: { pageId: null, blocks: [] },
+      buttons: { pageId: null, items: [], perRow: 1 },
+      stickerFileId: null,
+      reactions: [],
+      filters: { triggerWords: [], blockWords: [], triggerCommand: '', mediaTypes: [mediaType] },
+    }],
+    pendingInput: null,
+    enabled: 1,
+    updatedAt: 1,
+  });
 }
 
 test('beta tester creates a group and controls its enabled state from group settings', async () => {
@@ -504,6 +579,233 @@ test('media additions are rendered inside the original text post', async () => {
   assert.match(JSON.stringify(edit.args.rich_message), /chosen-photo/);
   assert.match(JSON.stringify(edit.args.rich_message), /Text post/);
   assert.equal(edit.args.chat_id, channelId);
+});
+
+test('video channel posts become rich media messages before the original is deleted', async () => {
+  const h = await autoHarness();
+  h.records.autoCompletionConfigs.push({
+    chatId: channelId,
+    ownerId: userId,
+    groups: [{
+      id: 'group01',
+      name: 'Video group',
+      enabled: true,
+      header: { pageId: null, blocks: h.editorImport.messageToBlocks({ text: 'Video header' }) },
+      signature: { pageId: null, blocks: h.editorImport.messageToBlocks({ text: 'Video signature' }) },
+      media: { pageId: null, blocks: [] },
+      buttons: { pageId: null, items: [], perRow: 1 },
+      stickerFileId: null,
+      reactions: ['👍'],
+      filters: { triggerWords: [], blockWords: [], triggerCommand: '', mediaTypes: ['video'] },
+    }, {
+      id: 'text-only',
+      name: 'Text only',
+      enabled: true,
+      header: { pageId: null, blocks: h.editorImport.messageToBlocks({ text: 'Wrong header' }) },
+      signature: { pageId: null, blocks: h.editorImport.messageToBlocks({ text: 'Wrong signature' }) },
+      media: { pageId: null, blocks: [] },
+      buttons: { pageId: null, items: [], perRow: 1 },
+      stickerFileId: null,
+      reactions: [],
+      filters: { triggerWords: [], blockWords: [], triggerCommand: '', mediaTypes: ['text'] },
+    }],
+    pendingInput: null,
+    enabled: 1,
+    updatedAt: 1,
+  });
+
+  const post = {
+    chat: { id: channelId, type: 'channel' },
+    message_id: 95,
+    video: [{ file_id: 'channel-video' }],
+    caption: 'A video caption',
+    caption_entities: [],
+  };
+  const replacement = await h.auto.applyAutoCompletionToChannelPost(post);
+  assert.equal(replacement.message_id, 100);
+  const send = h.calls.find(call => call.method === 'sendRichMessage');
+  const remove = h.calls.find(call => call.method === 'deleteMessage');
+  assert.ok(send);
+  assert.ok(remove);
+  assert.match(JSON.stringify(send.args.rich_message), /channel-video/);
+  assert.match(JSON.stringify(send.args.rich_message), /A video caption/);
+  assert.match(JSON.stringify(send.args.rich_message), /Video header/);
+  assert.match(JSON.stringify(send.args.rich_message), /Video signature/);
+  assert.doesNotMatch(JSON.stringify(send.args.rich_message), /Wrong header|Wrong signature/);
+  assert.equal(send.args.chat_id, channelId);
+  assert.equal(remove.args.chat_id, channelId);
+  assert.equal(remove.args.message_id, 95);
+  assert.ok(h.calls.indexOf(send) < h.calls.indexOf(remove));
+  assert.equal(h.calls.some(call => call.method === 'editMessageCaption'
+    || call.method === 'editMessageText'), false);
+  assert.equal(h.records.autoCompletionPostEvents.find(event => event.messageId === 95).status, 'replaced');
+  assert.equal(h.records.autoCompletionPostEvents.find(event => event.messageId === 100).status, 'applied');
+
+  const reactionButton = send.args.reply_markup.inline_keyboard.flat()
+    .find(button => button.callback_data === 'r:acr:group01:0');
+  await h.auto.handleAutoCompletionCallback({
+    ...callback('r:acr:group01:0'),
+    message: {
+      chat: { id: channelId, type: 'channel' },
+      message_id: 100,
+      reply_markup: send.args.reply_markup,
+    },
+  });
+  assert.ok(reactionButton);
+  assert.equal(h.records.autoCompletionReactions.at(-1).messageId, 100);
+});
+
+test('photo channel posts become rich media messages before the original is deleted', async () => {
+  const h = await autoHarness();
+  h.records.autoCompletionConfigs.push({
+    chatId: channelId,
+    ownerId: userId,
+    groups: [{
+      id: 'photo-group',
+      name: 'Photo group',
+      enabled: true,
+      header: { pageId: null, blocks: h.editorImport.messageToBlocks({ text: 'Photo header' }) },
+      signature: { pageId: null, blocks: h.editorImport.messageToBlocks({ text: 'Photo signature' }) },
+      media: { pageId: null, blocks: [] },
+      buttons: { pageId: null, items: [], perRow: 1 },
+      stickerFileId: null,
+      reactions: [],
+      filters: { triggerWords: [], blockWords: [], triggerCommand: '', mediaTypes: ['photo'] },
+    }],
+    pendingInput: null,
+    enabled: 1,
+    updatedAt: 1,
+  });
+
+  const post = {
+    chat: { id: channelId, type: 'channel' },
+    message_id: 96,
+    photo: [{ file_id: 'channel-photo' }],
+    caption: 'The photo caption',
+    caption_entities: [],
+  };
+  const replacement = await h.auto.applyAutoCompletionToChannelPost(post);
+  assert.equal(replacement.message_id, 100);
+  const send = h.calls.find(call => call.method === 'sendRichMessage');
+  const remove = h.calls.find(call => call.method === 'deleteMessage');
+  assert.ok(send);
+  assert.ok(remove);
+  assert.match(JSON.stringify(send.args.rich_message), /channel-photo/);
+  assert.match(JSON.stringify(send.args.rich_message), /Photo header/);
+  assert.match(JSON.stringify(send.args.rich_message), /The photo caption/);
+  assert.match(JSON.stringify(send.args.rich_message), /Photo signature/);
+  assert.ok(h.calls.indexOf(send) < h.calls.indexOf(remove));
+  assert.equal(remove.args.message_id, 96);
+});
+
+test('long media captions are preserved in the rich replacement without the caption limit', async () => {
+  const h = await autoHarness();
+  h.records.autoCompletionConfigs.push({
+    chatId: channelId,
+    ownerId: userId,
+    groups: [{
+      id: 'caption-limit',
+      name: 'Caption limit',
+      enabled: true,
+      header: { pageId: null, blocks: h.editorImport.messageToBlocks({ text: 'H'.repeat(600) }) },
+      signature: { pageId: null, blocks: h.editorImport.messageToBlocks({ text: 'S'.repeat(600) }) },
+      media: { pageId: null, blocks: [] },
+      buttons: { pageId: null, items: [], perRow: 1 },
+      stickerFileId: null,
+      reactions: [],
+      filters: { triggerWords: [], blockWords: [], triggerCommand: '', mediaTypes: ['photo'] },
+    }],
+    pendingInput: null,
+    enabled: 1,
+    updatedAt: 1,
+  });
+
+  const post = {
+    chat: { id: channelId, type: 'channel' },
+    message_id: 97,
+    photo: [{ file_id: 'long-caption-photo' }],
+    caption: 'C'.repeat(600),
+    caption_entities: [],
+  };
+  const replacement = await h.auto.applyAutoCompletionToChannelPost(post);
+  assert.equal(replacement.message_id, 100);
+  const send = h.calls.find(call => call.method === 'sendRichMessage');
+  assert.ok(send);
+  assert.match(JSON.stringify(send.args.rich_message), /C{600}/);
+  assert.ok(h.calls.some(call => call.method === 'deleteMessage'
+    && call.args.message_id === 97));
+});
+
+test('a failed rich repost never deletes the original media post', async () => {
+  const h = await autoHarness();
+  addMediaFilterConfig(h, 'video');
+  h.apiState.richSendError = 'rich media send failed';
+  const post = {
+    chat: { id: channelId, type: 'channel' },
+    message_id: 98,
+    video: [{ file_id: 'source-video' }],
+    caption: 'Original caption',
+  };
+
+  await assert.rejects(h.auto.applyAutoCompletionToChannelPost(post), /rich media send failed/);
+  assert.equal(h.calls.some(call => call.method === 'deleteMessage'), false);
+  assert.equal(h.records.autoCompletionPostEvents[0].status, 'uncertain');
+});
+
+test('a failed original deletion leaves the new rich post and records the uncertain state', async () => {
+  const h = await autoHarness();
+  addMediaFilterConfig(h, 'video');
+  h.apiState.richSendResult = { message_id: 101, chat: { id: channelId } };
+  h.apiState.deleteMessageError = "Bad Request: message can't be deleted";
+  const post = {
+    chat: { id: channelId, type: 'channel' },
+    message_id: 99,
+    video: [{ file_id: 'source-video' }],
+    caption: 'Original caption',
+  };
+
+  await assert.rejects(h.auto.applyAutoCompletionToChannelPost(post), /can't be deleted/);
+  assert.ok(h.calls.some(call => call.method === 'sendRichMessage'));
+  assert.ok(h.calls.some(call => call.method === 'deleteMessage'
+    && call.args.message_id === 99));
+  assert.equal(h.records.autoCompletionPostEvents.find(event => event.messageId === 99).status, 'delete_uncertain');
+  assert.equal(h.records.autoCompletionPostEvents.find(event => event.messageId === 101).status, 'delete_uncertain');
+});
+
+test('media replacement requires channel post and delete permissions', async () => {
+  const h = await autoHarness();
+  addMediaFilterConfig(h, 'video');
+  h.apiState.members[channelId + ':' + botId].can_delete_messages = false;
+  const post = {
+    chat: { id: channelId, type: 'channel' },
+    message_id: 102,
+    video: [{ file_id: 'source-video' }],
+    caption: 'Original caption',
+  };
+
+  await assert.rejects(
+    h.auto.applyAutoCompletionToChannelPost(post),
+    /CHANNEL_REPLACEMENT_PERMISSION_REQUIRED/,
+  );
+  assert.equal(h.calls.some(call => call.method === 'sendRichMessage'
+    || call.method === 'deleteMessage'), false);
+  assert.equal(h.records.autoCompletionPostEvents.length, 0);
+});
+
+test('media albums are left intact instead of being split into separate rich posts', async () => {
+  const h = await autoHarness();
+  addMediaFilterConfig(h, 'video');
+  const post = {
+    chat: { id: channelId, type: 'channel' },
+    message_id: 103,
+    media_group_id: 'album-1',
+    video: [{ file_id: 'album-video' }],
+    caption: 'Album caption',
+  };
+
+  assert.equal(await h.auto.applyAutoCompletionToChannelPost(post), false);
+  assert.equal(h.calls.some(call => ['sendRichMessage', 'deleteMessage', 'editMessageText']
+    .includes(call.method)), false);
 });
 
 test('editor source picker copies a block without changing the existing editor session', async () => {

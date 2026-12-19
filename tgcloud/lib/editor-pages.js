@@ -68,10 +68,11 @@ async function editCallbackMessage(query, payload) {
 function pageCode() {
   const uuid = globalThis.crypto?.randomUUID?.();
   if (uuid) return String(uuid).replaceAll('-', '').slice(0, 8).toLowerCase();
-  return (
-    Math.random().toString(16).slice(2)
-    + Date.now().toString(16)
-  ).replace(/[^0-9a-f]/gi, '').slice(0, 8).toLowerCase().padEnd(8, '0');
+  if (!globalThis.crypto?.getRandomValues) {
+    throw new Error('secure page code generator unavailable');
+  }
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(4));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function copy(code) {
@@ -450,6 +451,7 @@ export async function persistPage(userId, title, session, existingId = null, { e
       buttons: clone(session.messageButtons || []),
       buttonsPerRow: Math.max(1, Math.min(8, Number(session.buttonsPerRow || 1))),
       buttonsAlign: String(session.buttonsAlign || 'center'),
+      visibility: 'private',
       createdAt: stamp,
       updatedAt: stamp,
       quotaVersion:2,
@@ -485,6 +487,7 @@ async function restorePage(userId, pageId, snapshot) {
       buttons: clone(snapshot.buttons || []),
       buttonsPerRow: Number(snapshot.buttonsPerRow || 1),
       buttonsAlign: String(snapshot.buttonsAlign || 'center'),
+      visibility: snapshot.visibility === 'everyone' ? 'everyone' : 'private',
       createdAt: Number(snapshot.createdAt || stamp),
       updatedAt: stamp,
       quotaVersion: Math.max(1, Number(snapshot.quotaVersion || 1)),
@@ -532,7 +535,16 @@ async function editSavedPanel(userId, session, code, notice = null) {
   const messageId = session?.managementMessageId;
   if (!chatId) return;
 
-  const richMessage = editorDashboardRichMessage(session, code, notice);
+  const currentPage = session?.currentPageId
+    ? await getPage(session.currentPageId)
+    : null;
+  const dashboard = currentPage && Number(currentPage.ownerId) === Number(userId)
+    ? {
+        ...session,
+        pageVisibility: currentPage.visibility === 'everyone' ? 'everyone' : 'private',
+      }
+    : session;
+  const richMessage = editorDashboardRichMessage(dashboard, code, notice);
   const replyMarkup = buildEditorKeyboard(session, code);
   if (messageId) {
     try {
@@ -943,6 +955,59 @@ export async function handleEditorPageCallback(query) {
     return true;
   }
 
+  if (data.startsWith('r:pvisibility:')) {
+    const [, , pageId, target] = data.split(':');
+    const page = await getPage(pageId);
+    if (!page || Number(page.ownerId) !== Number(query.from.id)
+      || !['private', 'everyone'].includes(target)) {
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: resolveLanguage(code) === 'ar' ? 'تعذر فتح الصفحة.' : 'This page is unavailable.',
+        show_alert: true,
+      });
+      return true;
+    }
+
+    const current = page.visibility === 'everyone' ? 'everyone' : 'private';
+    if (current === target) {
+      await api.answerCallbackQuery({ callback_query_id: query.id });
+      return true;
+    }
+
+    const changed = await db.update(richPages).set({
+      visibility: target,
+    }).where(and(
+      eq(richPages.pageId, String(pageId)),
+      eq(richPages.ownerId, Number(query.from.id)),
+    )).returning({ pageId: richPages.pageId }).run();
+    if (!Array.isArray(changed) || !changed.length) {
+      await api.answerCallbackQuery({
+        callback_query_id: query.id,
+        text: resolveLanguage(code) === 'ar' ? 'تعذر فتح الصفحة.' : 'This page is unavailable.',
+        show_alert: true,
+      });
+      return true;
+    }
+
+    const session = await loadEditorSession(query.from.id, { touch: false });
+    if (String(session?.currentPageId || '') === String(pageId)) {
+      await editCallbackMessage(query, {
+        rich_message: editorDashboardRichMessage({
+          ...session,
+          pageVisibility: target,
+        }, code),
+        reply_markup: buildEditorKeyboard(session, code),
+      });
+    }
+    await api.answerCallbackQuery({
+      callback_query_id: query.id,
+      text: resolveLanguage(code) === 'ar'
+        ? target === 'everyone' ? 'أصبحت الصفحة للجميع.' : 'أصبحت الصفحة خاصة.'
+        : target === 'everyone' ? 'Page is now public.' : 'Page is now private.',
+    });
+    return true;
+  }
+
   if (data.startsWith('r:pageopen:')) {
     const session = await loadEditorSession(query.from.id);
     if (!session) return false;
@@ -980,7 +1045,10 @@ export async function handleEditorPageCallback(query) {
 
     if (query.message?.chat?.id && query.message?.message_id) {
       await editCallbackMessage(query, {
-        rich_message: editorDashboardRichMessage(updated, code),
+        rich_message: editorDashboardRichMessage({
+          ...updated,
+          pageVisibility: page.visibility === 'everyone' ? 'everyone' : 'private',
+        }, code),
         reply_markup: buildEditorKeyboard(updated, code),
       });
     }

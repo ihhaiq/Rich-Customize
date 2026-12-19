@@ -10,8 +10,12 @@ export default async function (message, ctx = {}) {
   const started = Date.now();
   let failed = false;
   try {
-    await applyAutoCompletionToChannelPost(message);
-    await rememberShowcaseChannelPost(message);
+    const completionResult = await applyAutoCompletionToChannelPost(message);
+    await rememberShowcaseChannelPost(
+      completionResult && typeof completionResult === 'object'
+        ? completionResult
+        : message,
+    );
   } catch (error) {
     failed = true;
     await logError('channel_post', error, {

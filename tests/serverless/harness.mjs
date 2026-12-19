@@ -20,7 +20,7 @@ export async function harness({
     records[name] = [];
     tables[name] = new Proxy({ _name: name }, { get: (target, prop) => prop === '_name' ? target._name : { table: name, key: prop } });
   }
-  const keys = { goldenBroadcasts:'month', goldenAnnouncements:'key', goldenCampaigns:'month', goldenClaims:'key', legacyStates:'namespace', miniappBridgeRequests:'requestId', editorSessions: 'userId', editorAlbumItems: 'key', maintenanceLocks: 'name', processedUpdates: 'updateId', requestWindows: 'key', richPages: 'pageId', pageBackupTransfers:'code', pageSnapshots:'snapshotId', usageUsers: 'userId', userAliases: 'username', userAliasSyncs: 'userId', editorSubscriptions: 'userId', editorEntitlementEvents:'eventId', editorGiftEntitlements:'requestId', richDonateBridge:'key', managedBotOrders:'orderId', managedBotPayments:'chargeId', managedBotLicenses:'licenseId', brandingEntitlements:'userId', brandingPreferences:'userId', forumTopicDefaults:'chatId', subscriptionReminderScans:'id', subscriptionReminderDeliveries:'key', developerBroadcastChats:'chatId', developerBroadcastExclusions:'destinationId', marketingCampaignAttribution:'userId', featureBetaUsers:'userId', featureWaitlist:'key', autoCompletionConfigs:'chatId', autoCompletionPostEvents:'key', autoCompletionReactions:'key' };
+  const keys = { goldenBroadcasts:'month', goldenAnnouncements:'key', goldenCampaigns:'month', goldenClaims:'key', legacyStates:'namespace', miniappBridgeRequests:'requestId', editorSessions: 'userId', editorAlbumItems: 'key', maintenanceLocks: 'name', processedUpdates: 'updateId', requestWindows: 'key', richPages: 'pageId', pageBackupTransfers:'code', pageSnapshots:'snapshotId', usageUsers: 'userId', startAttributions:'userId', userAliases: 'username', userAliasSyncs: 'userId', editorSubscriptions: 'userId', editorEntitlementEvents:'eventId', editorGiftEntitlements:'requestId', richDonateBridge:'key', managedBotOrders:'orderId', managedBotPayments:'chargeId', managedBotLicenses:'licenseId', brandingEntitlements:'userId', brandingPreferences:'userId', forumTopicDefaults:'chatId', subscriptionReminderScans:'id', subscriptionReminderDeliveries:'key', developerBroadcastChats:'chatId', developerBroadcastExclusions:'destinationId', marketingCampaignAttribution:'userId', featureBetaUsers:'userId', featureWaitlist:'key', autoCompletionConfigs:'chatId', autoCompletionPostEvents:'key', autoCompletionReactions:'key' };
   const clone = (v) => v == null ? v : JSON.parse(JSON.stringify(v));
   class BotApiError extends Error {
     constructor(code, description) {
@@ -133,6 +133,10 @@ export async function harness({
       }
     }
     if (method === 'sendRichMessage' && apiState.richSendError) throw new Error(apiState.richSendError);
+    if (method === 'sendRichMessage' && apiState.richSendResult) return clone(apiState.richSendResult);
+    if (method === 'deleteMessage' && apiState.deleteMessageError) {
+      throw new Error(apiState.deleteMessageError);
+    }
     if (method === 'getStickerSet') {
       if (apiState.error) throw new Error('Sticker set unavailable');
       return clone(apiState.pack);

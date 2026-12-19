@@ -104,3 +104,21 @@ test('concurrent Mini App writes never exceed the global ceiling', async () => {
   assert.ok(allowed > 0);
   assert.ok(allowed <= 120);
 });
+
+test('page-code lookups are limited per user and globally', async () => {
+  const h = await harness({ extraModules: requestModule });
+  for (let index = 0; index < 15; index += 1) {
+    assert.equal(await h.requests.allowPageLookup(8800), true);
+  }
+  assert.equal(await h.requests.allowPageLookup(8800), false);
+
+  for (let index = 0; index < 104; index += 1) {
+    assert.equal(await h.requests.allowPageLookup(9000 + index), true);
+  }
+  assert.equal(await h.requests.allowPageLookup(9200), false);
+  assert.equal(
+    h.records.requestWindows.find((row) => row.key === 'page_lookup:global')
+      .timestamps.length,
+    120,
+  );
+});

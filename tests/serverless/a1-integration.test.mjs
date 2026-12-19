@@ -48,7 +48,7 @@ test('A1 direct publishing is rejected by Serverless; Cloudflare never trusts a 
 test('A1 saved legacy page can still be delivered with content unchanged',async()=>{
   const h=await harness({extraModules:{delivery:'lib/page-delivery'}});
   h.records.richPages.push(page());
-  const result=await h.delivery.savedPageQueryResult('legacy');
+  const result=await h.delivery.savedPageQueryResult('legacy','en',userId);
   assert.ok(result?.input_message_content?.rich_message?.blocks?.length);
   assert.equal(h.records.richPages[0].blocks[0].data.text.length,24000);
   assert.equal(h.records.richPages[0].revision,7);

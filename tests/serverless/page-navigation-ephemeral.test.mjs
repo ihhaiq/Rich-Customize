@@ -8,6 +8,7 @@ test('guest page buttons open the target as an ephemeral response without privat
     pageId: 'target',
     ownerId: 123,
     title: 'Target page',
+    visibility: 'everyone',
     blocks: [{ type: 'paragraph', data: { text: 'Guest page' } }],
     buttons: [],
   });
@@ -38,6 +39,7 @@ test('page owner and another group member each receive their own ephemeral page'
     pageId: 'target',
     ownerId: 123,
     title: 'Target page',
+    visibility: 'everyone',
     blocks: [{ type: 'paragraph', data: { text: 'Group page' } }],
     buttons: [],
   });
@@ -65,4 +67,34 @@ test('page owner and another group member each receive their own ephemeral page'
     });
     assert.match(JSON.stringify(call.args.rich_message), /Group page/);
   }
+});
+
+test('private and missing page callbacks return the same neutral response', async () => {
+  const h = await harness({ extraModules: { navigation: 'lib/page-navigation' } });
+  h.records.richPages.push({
+    pageId: 'private-page',
+    ownerId: 123,
+    title: 'Private page',
+    visibility: 'private',
+    blocks: [{ type: 'paragraph', text: 'Secret page content' }],
+    buttons: [],
+  });
+
+  for (const [pageId, callbackId] of [
+    ['private-page', 'private-callback'],
+    ['missing-page', 'missing-callback'],
+  ]) {
+    await h.navigation.handlePageNavigationCallback({
+      id: callbackId,
+      from: { id: 456, language_code: 'en' },
+      data: 'r:page:' + pageId,
+    });
+  }
+
+  const responses = h.calls
+    .filter((call) => call.method === 'answerCallbackQuery')
+    .map((call) => call.args.text);
+  assert.equal(responses[0], responses[1]);
+  assert.equal(responses[0], 'This page is unavailable.');
+  assert.equal(h.calls.some((call) => call.method === 'sendRichMessage'), false);
 });

@@ -97,6 +97,18 @@ async function verifyChannelAccess(userId, chatId) {
   };
 }
 
+async function canReplaceChannelMedia(chatId) {
+  const me = await api.getMe();
+  const member = await api.getChatMember({
+    chat_id: Number(chatId),
+    user_id: Number(me.id),
+  });
+  return status(member) === 'creator'
+    || (status(member) === 'administrator'
+      && Boolean(member?.can_post_messages)
+      && Boolean(member?.can_delete_messages));
+}
+
 async function configFor(chatId) {
   return db.select().from(autoCompletionConfigs)
     .where(eq(autoCompletionConfigs.chatId, Number(chatId))).get();
@@ -172,7 +184,8 @@ async function handleReactionCallback(query) {
     .find((button) => button?.callbackData === String(query.data));
   const postEvent = await db.select().from(autoCompletionPostEvents)
     .where(eq(autoCompletionPostEvents.key, channelEventKey(chatId, messageId))).get();
-  if (!reaction || !postEvent || postEvent.status !== 'applied') {
+  if (!reaction || !postEvent
+      || !['applied', 'delete_uncertain'].includes(postEvent.status)) {
     await api.answerCallbackQuery({
       callback_query_id: query.id,
       text: 'هذا التفاعل لم يعد متاحاً.',
@@ -2717,11 +2730,33 @@ function messageText(message) {
   return String(message?.text || message?.caption || collectBlockText(message?.rich_message?.blocks));
 }
 
-function isMediaPost(message) {
-  return [
-    'photo', 'video', 'animation', 'audio', 'voice', 'document', 'sticker',
-    'video_note', 'media_group_id',
-  ].some((key) => message?.[key] != null);
+function mediaTypeForMessage(message) {
+  if (message?.rich_message) {
+    const types = Array.isArray(message.rich_message.blocks)
+      ? message.rich_message.blocks.map((block) => String(block?.type || ''))
+      : [];
+    const nativeType = types
+      .map((type) => type === 'voice_note' ? 'voice' : type)
+      .find((type) => MEDIA_FILTERS.some(([mediaType]) => mediaType === type));
+    if (nativeType) return nativeType;
+  }
+  for (const [type] of MEDIA_FILTERS) {
+    if (type === 'text') continue;
+    if (message?.[type] != null) return type;
+  }
+  if (message?.media_group_id != null) {
+    if (message?.photo != null) return 'photo';
+    if (message?.video != null) return 'video';
+  }
+  return 'text';
+}
+
+function isReplaceableMediaPost(message) {
+  return !message?.rich_message
+    && message?.media_group_id == null
+    && ['photo', 'video', 'animation', 'audio', 'document', 'voice'].some(
+      (key) => message?.[key] != null,
+    );
 }
 
 function firstTokenMatches(text, command) {
@@ -2772,8 +2807,8 @@ function withoutTriggerCommand(message, command) {
   return next;
 }
 
-function applicableGroups(config, text) {
-  return groupsFor(config).filter((group) => groupMatches(group, text));
+function applicableGroups(config, text, mediaType = 'text') {
+  return groupsFor(config).filter((group) => groupMatches(group, text, mediaType));
 }
 
 function additionBlocks(groups, name) {
@@ -2826,12 +2861,13 @@ export async function applyAutoCompletionToChannelPost(message) {
       || !Number.isSafeInteger(chatId)
       || !Number.isSafeInteger(messageId)
       || messageId <= 0
-      || isMediaPost(message)) return false;
+      || message?.media_group_id != null) return false;
   const config = await configFor(chatId);
   if (!config?.enabled || !await isFeatureAvailable(config.ownerId)) return false;
 
   const originalText = messageText(message);
-  let matched = applicableGroups(config, originalText);
+  const mediaType = mediaTypeForMessage(message);
+  let matched = applicableGroups(config, originalText, mediaType);
   if (message?.rich_message) {
     matched = matched.filter((group) => !group.filters?.triggerCommand);
   }
@@ -2849,6 +2885,10 @@ export async function applyAutoCompletionToChannelPost(message) {
     ...additionBlocks(matched, 'signature'),
   ]);
   if (!onlySupportedAdditionBlocks(combined)) return false;
+  const replaceMedia = isReplaceableMediaPost(message);
+  if (replaceMedia && !await canReplaceChannelMedia(chatId)) {
+    throw new Error('CHANNEL_REPLACEMENT_PERMISSION_REQUIRED');
+  }
 
   const buttonGroups = matched.filter((group) => Array.isArray(group?.buttons?.items)
     && group.buttons.items.length);
@@ -2893,22 +2933,86 @@ export async function applyAutoCompletionToChannelPost(message) {
   }).returning({ key: autoCompletionPostEvents.key }).run();
   if (!claimed?.length) return false;
 
+  let eventKey = key;
+  let replacementShowcaseMessage = null;
   try {
-    await api.editMessageText({
-      chat_id: chatId,
-      message_id: messageId,
-      rich_message: richMessage,
-      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
-    });
-    await db.update(autoCompletionPostEvents).set({
-      status: 'edited',
-      updatedAt: Math.floor(Date.now() / 1000),
-    }).where(eq(autoCompletionPostEvents.key, key)).run();
+    if (replaceMedia) {
+      const sent = await api.sendRichMessage({
+        chat_id: chatId,
+        rich_message: richMessage,
+        disable_notification: true,
+        ...(message?.has_protected_content ? { protect_content: true } : {}),
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+      });
+      const replacementMessageId = positiveId(sent?.message_id);
+      if (!replacementMessageId || replacementMessageId === messageId) {
+        throw new Error('CHANNEL_REPLACEMENT_MESSAGE_ID_MISSING');
+      }
+      replacementShowcaseMessage = {
+        ...message,
+        ...sent,
+        message_id: replacementMessageId,
+        rich_message: richMessage,
+      };
+      const replacementKey = channelEventKey(chatId, replacementMessageId);
+      const replacementEvent = await db.insert(autoCompletionPostEvents).values({
+        key: replacementKey,
+        chatId,
+        messageId: replacementMessageId,
+        status: 'applied',
+        expiresAt: stamp + POST_EVENT_TTL_SECONDS,
+        updatedAt: Math.floor(Date.now() / 1000),
+      }).onConflictDoNothing({
+        target: autoCompletionPostEvents.key,
+      }).returning({ key: autoCompletionPostEvents.key }).run();
+      if (!replacementEvent?.length) {
+        throw new Error('CHANNEL_REPLACEMENT_EVENT_CONFLICT');
+      }
+      await db.update(autoCompletionPostEvents).set({
+        status: 'replacement_sent',
+        updatedAt: Math.floor(Date.now() / 1000),
+      }).where(eq(autoCompletionPostEvents.key, key)).run();
+      eventKey = replacementKey;
+      try {
+        await api.deleteMessage({ chat_id: chatId, message_id: messageId });
+      } catch (error) {
+        await db.update(autoCompletionPostEvents).set({
+          status: 'delete_uncertain',
+          updatedAt: Math.floor(Date.now() / 1000),
+        }).where(eq(autoCompletionPostEvents.key, key)).run();
+        await db.update(autoCompletionPostEvents).set({
+          status: 'delete_uncertain',
+          updatedAt: Math.floor(Date.now() / 1000),
+        }).where(eq(autoCompletionPostEvents.key, replacementKey)).run();
+        throw error;
+      }
+      await db.update(autoCompletionPostEvents).set({
+        status: 'replaced',
+        updatedAt: Math.floor(Date.now() / 1000),
+      }).where(eq(autoCompletionPostEvents.key, key)).run();
+      await db.update(autoCompletionPostEvents).set({
+        status: 'edited',
+        updatedAt: Math.floor(Date.now() / 1000),
+      }).where(eq(autoCompletionPostEvents.key, replacementKey)).run();
+    } else {
+      await api.editMessageText({
+        chat_id: chatId,
+        message_id: messageId,
+        rich_message: richMessage,
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+      });
+      await db.update(autoCompletionPostEvents).set({
+        status: 'edited',
+        updatedAt: Math.floor(Date.now() / 1000),
+      }).where(eq(autoCompletionPostEvents.key, key)).run();
+    }
   } catch (error) {
-    await db.update(autoCompletionPostEvents).set({
-      status: 'uncertain',
-      updatedAt: Math.floor(Date.now() / 1000),
-    }).where(eq(autoCompletionPostEvents.key, key)).run();
+    if (eventKey === key) {
+      await db.update(autoCompletionPostEvents).set({
+        status: 'uncertain',
+        updatedAt: Math.floor(Date.now() / 1000),
+      }).where(eq(autoCompletionPostEvents.key, key)).run();
+    }
     throw error;
   }
 
@@ -2917,20 +3021,20 @@ export async function applyAutoCompletionToChannelPost(message) {
     await db.update(autoCompletionPostEvents).set({
       status: 'sticker_sending',
       updatedAt: Math.floor(Date.now() / 1000),
-    }).where(eq(autoCompletionPostEvents.key, key)).run();
+    }).where(eq(autoCompletionPostEvents.key, eventKey)).run();
     try {
       await api.sendSticker({ chat_id: chatId, sticker: String(group.stickerFileId) });
     } catch (error) {
       await db.update(autoCompletionPostEvents).set({
         status: 'sticker_uncertain',
         updatedAt: Math.floor(Date.now() / 1000),
-      }).where(eq(autoCompletionPostEvents.key, key)).run();
+      }).where(eq(autoCompletionPostEvents.key, eventKey)).run();
       throw error;
     }
   }
   await db.update(autoCompletionPostEvents).set({
     status: 'applied',
     updatedAt: Math.floor(Date.now() / 1000),
-  }).where(eq(autoCompletionPostEvents.key, key)).run();
-  return true;
+  }).where(eq(autoCompletionPostEvents.key, eventKey)).run();
+  return replacementShowcaseMessage || true;
 }

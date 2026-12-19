@@ -769,6 +769,7 @@ async function handleCreate(message, id, envelope, directPayload = null) {
       buttons: input.buttons,
       buttonsPerRow: input.buttonsPerRow,
       buttonsAlign: input.buttonsAlign,
+      visibility: 'private',
       createdAt: stamp,
       updatedAt: stamp,
       quotaVersion:2,

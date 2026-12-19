@@ -1,6 +1,12 @@
 import { api } from 'sdk';
-import { savedPageQueryResult, resolveSavedPageReference, ambiguousPageQueryResult } from 'lib/page-delivery';
-import { claimUpdate, releaseUpdate } from 'lib/request-guard';
+import {
+  ambiguousPageQueryResult,
+  normalizePageCode,
+  resolveSavedPageReference,
+  savedPageQueryResult,
+  unavailablePageQueryResult,
+} from 'lib/page-delivery';
+import { allowPageLookup, claimUpdate, releaseUpdate } from 'lib/request-guard';
 import { resolveUserLanguage } from 'lib/i18n';
 import { logError } from 'lib/error-log';
 
@@ -11,11 +17,22 @@ export default async function (query, ctx = {}) {
   try {
     const raw = String(query?.query || '').trim();
     const language = await resolveUserLanguage(query?.from);
+    if (!await allowPageLookup(query?.from?.id)) {
+      await api.answerInlineQuery({
+        inline_query_id: query.id,
+        results: normalizePageCode(raw) ? [unavailablePageQueryResult(language)] : [],
+        cache_time: 0,
+        is_personal: true,
+      });
+      return;
+    }
     const resolved = await resolveSavedPageReference(raw, query?.from?.id);
     if (resolved.status !== 'found') {
       await api.answerInlineQuery({
         inline_query_id: query.id,
-        results: resolved.status === 'ambiguous' ? [ambiguousPageQueryResult(language)] : [],
+        results: resolved.status === 'ambiguous'
+          ? [ambiguousPageQueryResult(language)]
+          : normalizePageCode(raw) ? [unavailablePageQueryResult(language)] : [],
         cache_time: 0,
         is_personal: true,
       });
@@ -28,6 +45,7 @@ export default async function (query, ctx = {}) {
       result = await savedPageQueryResult(
         pageId,
         language,
+        query?.from?.id,
       );
     } catch (error) {
       console.error('Failed to render inline saved page', error);
@@ -39,7 +57,9 @@ export default async function (query, ctx = {}) {
     }
     await api.answerInlineQuery({
       inline_query_id: query.id,
-      results: result ? [result] : [],
+      results: result
+        ? [result]
+        : [unavailablePageQueryResult(language)],
       cache_time: 0,
       is_personal: true,
     });

@@ -25,6 +25,7 @@
 | Telegram Mini App editor design skill | [SKILL.md](../md_files/docs/SKILL.md) |
 | Experimental editor Beta rollout plan | [experimental-editor-beta-plan.md](../md_files/docs/experimental-editor-beta-plan.md) |
 | Beta access and auto-completion groups | [auto-completion.md](../md_files/docs/auto-completion.md) |
+| Promotion plan, exact campaign copy and source metrics | [promotion-plan.md](../md_files/docs/promotion-plan.md) |
 | Billing source and contract | [richDonate](https://github.com/ihhaiq/richDonate), [B2B contract](https://github.com/ihhaiq/richDonate/blob/main/docs/editor-b2b-contract.md); coordinated changes and current status are tracked in [subscription-rollout.md](../md_files/docs/subscription-rollout.md) |
 
 ## Separate plans
