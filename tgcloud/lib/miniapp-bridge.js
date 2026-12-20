@@ -3,7 +3,7 @@ import { runDeveloperBroadcastTick } from 'lib/developer';
 import { runFeatureReleaseTick } from 'lib/feature-access';
 import { receiveBirthdayReminder } from 'lib/golden-announcements';
 import { goldenGiftStatus, receiveGiftReminder } from 'lib/golden-gifts';
-import { assertUniquePageTitle, acquireOwnerPageLock as acquireCreateLock, releaseOwnerPageLock as releaseCreateLock } from 'lib/page-names';
+import { assertReservedPageIdentity, assertUniquePageTitle, acquireOwnerPageLock as acquireCreateLock, releaseOwnerPageLock as releaseCreateLock } from 'lib/page-names';
 import { managedPage } from 'lib/managed-pages';
 import { listManagedBotLicensesForBridge } from 'lib/managed-bot-billing';
 import { api, db, InputFile } from 'sdk';
@@ -750,6 +750,11 @@ async function handleCreate(message, id, envelope, directPayload = null) {
     if (foreign) {
       throw new BridgeError('PAGE_ID_COLLISION', 'Deterministic bridge page ID is already in use.', { alert: true });
     }
+    try {
+      assertReservedPageIdentity(input.ownerId, idValue, input.title);
+    } catch (error) {
+      throw new BridgeError(error.code || 'PAGE_RESERVED', error.message, { alert: true });
+    }
 
     const allowedPages=safePlanLimit(await getEditorEntitlement(input.ownerId),'pages');
     if (allowedPages != null) {
@@ -803,6 +808,11 @@ async function handleSave(message, id, envelope, directPayload = null) {
   const lock = await acquireCreateLock(input.ownerId);
   if (!lock) throw new BridgeError('PAGE_BUSY', 'Pages are busy. Retry shortly.');
   try {
+  try {
+    assertReservedPageIdentity(input.ownerId, input.pageId, input.title);
+  } catch (error) {
+    throw new BridgeError(error.code || 'PAGE_RESERVED', error.message, { alert: true });
+  }
   await assertUniquePageTitle(input.ownerId, input.title, input.pageId);
   const existing = await getOwnedPage(input.ownerId, input.pageId);
   if (!existing) throw new BridgeError('PAGE_NOT_FOUND', 'Page does not exist or does not belong to this user.');

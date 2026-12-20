@@ -1,4 +1,4 @@
-import { assertUniquePageTitle, acquireOwnerPageLock, releaseOwnerPageLock } from 'lib/page-names';
+import { assertReservedPageIdentity, assertUniquePageTitle, acquireOwnerPageLock, releaseOwnerPageLock } from 'lib/page-names';
 import { api, db } from 'sdk';
 import { and, eq, lt } from 'sdk/db';
 import { maintenanceLocks, pageBackupTransfers, richPages } from 'schema';
@@ -247,6 +247,12 @@ async function completeBackupTransfer(userId, chatId, code, languageCode) {
 
     const sourceSnapshot = clone(sourcePages.map(page => ({ ...page, ownerId: Number(transfer.sourceId) })));
     const destinationSnapshot = clone(destinationPages.map(page => ({ ...page, ownerId: Number(userId) })));
+    for (const page of sourceSnapshot) {
+      assertReservedPageIdentity(Number(userId), page.pageId, page.title);
+    }
+    for (const page of destinationSnapshot) {
+      assertReservedPageIdentity(Number(userId), page.pageId, page.title);
+    }
 
     await db.delete(richPages).where(eq(richPages.ownerId, Number(userId))).run();
     await db.delete(richPages).where(eq(richPages.ownerId, Number(transfer.sourceId))).run();
@@ -312,9 +318,11 @@ async function restoreBackupTransfer(userId, code) {
     await db.delete(richPages).where(eq(richPages.ownerId, Number(transfer.sourceId))).run();
     await db.delete(richPages).where(eq(richPages.ownerId, Number(transfer.destinationId))).run();
     for (const page of transfer.sourceSnapshot || []) {
+      assertReservedPageIdentity(Number(transfer.sourceId), page.pageId, page.title);
       await db.insert(richPages).values({ ...clone(page), ownerId: Number(transfer.sourceId) }).run();
     }
     for (const page of transfer.destinationSnapshot || []) {
+      assertReservedPageIdentity(Number(transfer.destinationId), page.pageId, page.title);
       await db.insert(richPages).values({ ...clone(page), ownerId: Number(transfer.destinationId) }).run();
     }
     await db.update(pageBackupTransfers).set({ status: 'restored' }).where(eq(pageBackupTransfers.code, code)).run();

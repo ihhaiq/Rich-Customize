@@ -3,6 +3,7 @@ import { asc, eq, inArray } from 'sdk/db';
 import { legacyStates, managedChats, managedPublishPanels, pageSnapshots, richPages } from 'schema';
 import { exportUsageStats, importUsageStats } from 'lib/usage-stats';
 import { decodeUtf8, encodeUtf8, readZip, writeZip } from 'lib/zip';
+import { assertReservedPageIdentity } from 'lib/page-names';
 
 export const MAX_IMPORT_ARCHIVE_BYTES = 20 * 1024 * 1024;
 
@@ -259,6 +260,9 @@ async function validatePageOwners(rows) {
     if (Number(row.ownerId) !== incoming.get(String(row.pageId))) {
       throw new Error('تعارض في ملكية page_id: ' + row.pageId);
     }
+  }
+  for (const row of rows) {
+    assertReservedPageIdentity(row.ownerId, row.pageId, row.title);
   }
 }
 

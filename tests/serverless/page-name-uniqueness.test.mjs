@@ -12,8 +12,8 @@ function fixture(rows) {
       if(locks.has(v.name))return [];locks.set(v.name,v);return [{name:v.name}];
     }})})})}),
   };
-  return new Function('db','eq','and','lt','richPages','maintenanceLocks',source+';return {assertUniquePageTitle,acquireOwnerPageLock,normalizePageTitle};')(
-    db,(key,value)=>({key,value}),(...x)=>x,(...x)=>x,{ownerId:'ownerId'},{name:'name',expiresAt:'expiresAt'});
+  return new Function('db','eq','and','lt','richPages','maintenanceLocks','DEVELOPER_IDS',source+';return {assertUniquePageTitle,acquireOwnerPageLock,normalizePageTitle};')(
+    db,(key,value)=>({key,value}),(...x)=>x,(...x)=>x,{ownerId:'ownerId'},{name:'name',expiresAt:'expiresAt'},[8997225441]);
 }
 const rows=[{ownerId:1,pageId:'a',title:'دليل المستخدم'},{ownerId:2,pageId:'b',title:'دليل المستخدم'}];
 test('saving duplicate or whitespace variant is rejected',async()=>{
@@ -29,6 +29,17 @@ test('current page and different owner are allowed; exact names only',async()=>{
 test('unicode equivalent names cannot bypass duplicate detection',async()=>{
   const f=fixture([{ownerId:1,pageId:'a',title:'Café'}]);
   await assert.rejects(f.assertUniquePageTitle(1,'Cafe\u0301'),e=>e.pageNameExists);
+});
+test('developer demo code and title are reserved globally',async()=>{
+  const full=read('tgcloud/lib/page-names.js');
+  assert.match(full,/DEVELOPER_DEMO_PAGE_ID = 'AAAaj'/);
+  assert.match(full,/DEVELOPER_DEMO_PAGE_TITLE = 'رسالة Rich التجريبية'/);
+  assert.match(full,/reservedCode/);
+  assert.match(full,/reservedTitle/);
+  const source=read('tgcloud/lib/pages.js');
+  assert.match(source,/ensureDeveloperDemoPage/);
+  assert.match(source,/visibility: 'everyone'/);
+  assert.match(source,/https:\/\/t\.me\/RichCustomizebot\?start=rn/);
 });
 test('owner lock serializes simultaneous bot and miniapp mutations',async()=>{
   const f=fixture([]);
@@ -52,4 +63,22 @@ test('rename, restore and bridge create/save use the shared guard; content sync 
   assert.ok(bridge.includes('await assertUniquePageTitle(input.ownerId, input.title);'));
   assert.ok(bridge.includes('await assertUniquePageTitle(input.ownerId, input.title, input.pageId);'));
   assert.ok(!read('tgcloud/lib/editor-session.js').includes('    title,\n    blocks: clone(session.blocks'));
+});
+test('reserved demo identity is checked in backup imports and page display seeding',()=>{
+  const backup=read('tgcloud/lib/backup-import.js');
+  const pages=read('tgcloud/lib/pages.js');
+  assert.match(backup,/assertReservedPageIdentity/);
+  assert.match(pages,/ensureDeveloperDemoPage/);
+  assert.match(pages,/DEVELOPER_DEMO_PAGE_ID/);
+  assert.match(pages,/visibility: 'everyone'/);
+});
+test('developer demo page remains public to guests and editable only by the developer',()=>{
+  const delivery=read('tgcloud/lib/page-delivery.js');
+  const editor=read('tgcloud/lib/editor-pages.js');
+  assert.match(delivery,/page\?\.visibility === 'everyone'/);
+  assert.match(editor,/Number\(page\.ownerId\) !== Number\(query\.from\.id\)/);
+  assert.match(editor,/r:pvisibility:/);
+  assert.match(editor,/r:prename:/);
+  assert.match(editor,/r:pdelete/);
+  assert.match(editor,/assertReservedPageIdentity/);
 });

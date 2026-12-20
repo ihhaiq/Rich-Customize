@@ -1,6 +1,16 @@
 import { api, db } from 'sdk';
 import { eq } from 'sdk/db';
 import { richPages } from 'schema';
+import { isDeveloper } from 'lib/developer-access';
+import { makeBlock } from 'lib/editor-blocks';
+import {
+  assertReservedPageIdentity,
+  DEVELOPER_DEMO_OWNER_ID,
+  DEVELOPER_DEMO_PAGE_ID,
+  DEVELOPER_DEMO_PAGE_TITLE,
+  isDeveloperDemoPage,
+  normalizePageTitle,
+} from 'lib/page-names';
 import { resolveLanguage, resolveUserLanguage, t, tr } from 'lib/i18n';
 import {
   loadEditorSession,
@@ -8,6 +18,100 @@ import {
 } from 'lib/editor-session';
 
 export const PAGES_PER_SCREEN = 4;
+
+function developerDemoBlocks() {
+  return [
+    makeBlock('heading', {
+      size: 1,
+      text: 'صمّم رسائل تيليكرام غنية بدقيقة ✨',
+    }, 0, 'generated', 'demo-heading'),
+    makeBlock('paragraph', {
+      text: 'مع @RichCustomizebot تسوي رسالة بعنوان وفقرة وجدول واقتباس وأزرار وتذييل، وتنشرها بأي قناة أو مجموعة بنفس التصميم. من الجوال وبدون تعقيد.',
+    }, 1, 'generated', 'demo-paragraph'),
+    makeBlock('list', {
+      kind: 'bullet',
+      items: [
+        { text: '16 نوع بلوك جاهز' },
+        { text: 'معاينة قبل النشر' },
+        { text: 'احفظ صفحتك وشاركها بكود' },
+        { text: 'إكمال تلقائي لتوقيعك بكل منشور (تجريبي)' },
+      ],
+    }, 2, 'generated', 'demo-list'),
+    makeBlock('pullquote', {
+      quote_text: 'رسالة عادية تُنسى... رسالة غنية تُقرأ.',
+    }, 3, 'generated', 'demo-pullquote'),
+    makeBlock('footer', {
+      text: 'هذه الرسالة مصمّمة بالكامل بـ @RichCustomizebot',
+    }, 4, 'generated', 'demo-footer'),
+  ];
+}
+
+export async function ensureDeveloperDemoPage(ownerId) {
+  const id = Number(ownerId);
+  if (!isDeveloper(id) || id !== DEVELOPER_DEMO_OWNER_ID) return false;
+
+  const existing = await db.select().from(richPages)
+    .where(eq(richPages.pageId, DEVELOPER_DEMO_PAGE_ID)).get();
+  if (existing) {
+    if (isDeveloperDemoPage(existing.ownerId, existing.pageId)
+      && normalizePageTitle(existing.title) === DEVELOPER_DEMO_PAGE_TITLE) {
+      return false;
+    }
+    throw new Error('DEVELOPER_DEMO_PAGE_CODE_COLLISION');
+  }
+
+  const titleMatches = await db.select({
+    pageId: richPages.pageId,
+    ownerId: richPages.ownerId,
+  }).from(richPages).where(eq(richPages.title, DEVELOPER_DEMO_PAGE_TITLE)).all();
+  if (titleMatches.length) {
+    throw new Error('DEVELOPER_DEMO_PAGE_TITLE_COLLISION');
+  }
+
+  const stamp = Math.floor(Date.now() / 1000);
+  const page = {
+    pageId: DEVELOPER_DEMO_PAGE_ID,
+    ownerId: id,
+    title: DEVELOPER_DEMO_PAGE_TITLE,
+    blocks: developerDemoBlocks(),
+    buttons: [
+      {
+        id: 'demo-try-bot',
+        text: '🚀 جرّب البوت',
+        type: 'url',
+        value: 'https://t.me/RichCustomizebot?start=rn',
+        position: 0,
+        style: 'primary',
+      },
+      {
+        id: 'demo-community',
+        text: '💬 مجتمع Rich',
+        type: 'url',
+        value: 'https://t.me/aRichHelp',
+        position: 1,
+      },
+    ],
+    buttonsPerRow: 2,
+    buttonsAlign: 'center',
+    visibility: 'everyone',
+    createdAt: stamp,
+    updatedAt: stamp,
+    revision: 1,
+    syncSeq: 0,
+    quotaVersion: 2,
+  };
+  assertReservedPageIdentity(id, page.pageId, page.title);
+  await db.insert(richPages).values(page)
+    .onConflictDoNothing({ target: richPages.pageId }).run();
+
+  const created = await db.select().from(richPages)
+    .where(eq(richPages.pageId, DEVELOPER_DEMO_PAGE_ID)).get();
+  if (!isDeveloperDemoPage(created?.ownerId, created?.pageId)
+    || normalizePageTitle(created?.title) !== DEVELOPER_DEMO_PAGE_TITLE) {
+    throw new Error('DEVELOPER_DEMO_PAGE_SEED_FAILED');
+  }
+  return true;
+}
 
 export function pagesCopy(languageCode) {
   const locale = resolveLanguage(languageCode);
@@ -354,6 +458,7 @@ export async function renderPagesScreen(
 ) {
   let session = await loadEditorSession(userId, { touch: false });
   if (!session && !hideCodes) return false;
+  await ensureDeveloperDemoPage(userId);
   if (resetSearch && session?.pagesSearchQuery) {
     session = await updateEditorSession(userId, { pagesSearchQuery: '' });
   }
