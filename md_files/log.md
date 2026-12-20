@@ -20,8 +20,10 @@
 - أضيف قبول الكود العام مباشرة في المحادثة الخاصة وبصيغة `/page <code>`،
   مع استعادة صفحة عامة بالكود فقط واستمرار الكود الخاص وكود غير الموجود
   دون كشف الوجود. الاختبار الحي في محادثة الضيف أثبت أن `AAAaj` يعرض
-  الرسالة وأن اسمها لا يعمل للضيف. إضافة هذه النسخة إلى Telegram Deployment
-  تحتاج موافقة نشر منفصلة؛ الفحص الحالي ليس إثباتاً أن كود الخاص حيّاً.
+  الرسالة وأن اسمها لا يعمل للضيف. النشر الحي أثبت أن إرسال `AAAaj`
+  و`/page AAAaj` في الخاص يعيدان الصفحة، وأن «صفحاتي» تعرض
+  «رسالة Rich التجريبية» والظهور `everyone — accessible by code only`.
+  الـcommit دُفع إلى GitHub والمراجعة المحلية 311 متزامنة بلا diff.
 - **الملفات:** `tgcloud/schema.js`, `tgcloud/lib/editor-pages.js`,
   `tgcloud/lib/editor-block-ui.js`, `tgcloud/lib/page-delivery.js`,
   `tgcloud/lib/page-navigation.js`, `tgcloud/lib/usage-stats.js`,
