@@ -58,6 +58,7 @@ import { guardLegacyEditorMessage } from 'lib/editor-guard';
 import { handlePremiumEmojiMessage } from 'lib/editor-premium-emoji';
 import { handleEditorCoreMessage, isForwardedRichMessage } from 'lib/editor-core';
 import { handleEditorPageMessage, parseBackupTransferCode } from 'lib/editor-pages';
+import { normalizePageCode, savedPageQueryResult } from 'lib/page-delivery';
 import { renderPagesScreen } from 'lib/pages';
 import { createEditorSession } from 'lib/editor-session';
 import { handleEditorButtonMessage } from 'lib/editor-buttons';
@@ -67,6 +68,7 @@ import { handleInfoCommand, infoCommandArgument } from 'lib/user-info';
 import { userInfoText } from 'lib/user-info-copy';
 import {
   allowMessageRequest,
+  allowPageLookup,
   claimUpdate,
   releaseUpdate,
 } from 'lib/request-guard';
@@ -520,6 +522,32 @@ export default async function (message, ctx = {}) {
 
     if (message?.chat?.type==='private' && matchesCommand(command,'scheduled')){
       await showScheduledPosts(message);return;
+    }
+    if (message?.chat?.type === 'private') {
+      const pageCodeFromCommand = matchesCommand(command, 'page')
+        ? commandArgument(message?.text, 'page')
+        : '';
+      const privatePageCode = normalizePageCode(
+        pageCodeFromCommand || (String(message?.text || '').trim().includes(' ')
+          ? ''
+          : String(message?.text || '').trim()),
+      );
+      if (privatePageCode) {
+        if (!await allowPageLookup(message?.from?.id)) return;
+        const pageResult = await savedPageQueryResult(
+          privatePageCode,
+          languageCode,
+          message?.from?.id,
+        );
+        if (pageResult) {
+          await api.sendRichMessage({
+            chat_id: message.chat.id,
+            rich_message: pageResult.input_message_content.rich_message,
+            ...(pageResult.reply_markup ? { reply_markup: pageResult.reply_markup } : {}),
+          });
+          return;
+        }
+      }
     }
     if (matchesCommand(command, 'editor')) {
       await openEditor(message.chat.id, languageCode, message.from?.id);

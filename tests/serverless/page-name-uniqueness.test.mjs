@@ -75,10 +75,14 @@ test('reserved demo identity is checked in backup imports and page display seedi
 test('developer demo page remains public to guests and editable only by the developer',()=>{
   const delivery=read('tgcloud/lib/page-delivery.js');
   const editor=read('tgcloud/lib/editor-pages.js');
+  const message=read('tgcloud/handlers/message.js');
   assert.match(delivery,/page\?\.visibility === 'everyone'/);
   assert.match(editor,/Number\(page\.ownerId\) !== Number\(query\.from\.id\)/);
   assert.match(editor,/r:pvisibility:/);
   assert.match(editor,/r:prename:/);
   assert.match(editor,/r:pdelete/);
   assert.match(editor,/assertReservedPageIdentity/);
+  assert.match(message,/message\?\.chat\?\.type === 'private'/);
+  assert.match(message,/privatePageCode/);
+  assert.match(message,/savedPageQueryResult/);
 });
