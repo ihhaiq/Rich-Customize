@@ -58,7 +58,14 @@ import { guardLegacyEditorMessage } from 'lib/editor-guard';
 import { handlePremiumEmojiMessage } from 'lib/editor-premium-emoji';
 import { handleEditorCoreMessage, isForwardedRichMessage } from 'lib/editor-core';
 import { handleEditorPageMessage, parseBackupTransferCode } from 'lib/editor-pages';
-import { normalizePageCode, savedPageQueryResult } from 'lib/page-delivery';
+import {
+  ambiguousPageQueryResult,
+  guestPageRequest,
+  normalizePageCode,
+  resolveSavedPageReference,
+  savedPageQueryResult,
+  unavailablePageQueryResult,
+} from 'lib/page-delivery';
 import { renderPagesScreen } from 'lib/pages';
 import { createEditorSession } from 'lib/editor-session';
 import { handleEditorButtonMessage } from 'lib/editor-buttons';
@@ -524,13 +531,69 @@ export default async function (message, ctx = {}) {
       await showScheduledPosts(message);return;
     }
     if (message?.chat?.type === 'private') {
-      const pageCodeFromCommand = matchesCommand(command, 'page')
-        ? commandArgument(message?.text, 'page')
-        : '';
+      const privateText = String(message?.text || '').trim();
+      const isBotMention = /^@RichCustomizebot\b/i.test(privateText);
+      const isPageCommand = matchesCommand(command, 'page');
+      if (isBotMention || isPageCommand) {
+        const pageRequest = guestPageRequest(message);
+        if (isPageCommand) {
+          const commandCode = normalizePageCode(commandArgument(message?.text, 'page'));
+          if (commandCode) {
+            pageRequest.reference = commandCode;
+            pageRequest.preferName = false;
+            pageRequest.preferCode = true;
+            pageRequest.codeCandidates = [commandCode];
+          }
+        }
+        if (!pageRequest.reference) {
+          await api.sendMessage({
+            chat_id: message.chat.id,
+            text: unavailablePageQueryResult(languageCode).input_message_content.message_text,
+          });
+          return;
+        }
+        if (!await allowPageLookup(message?.from?.id)) return;
+        const resolved = await resolveSavedPageReference(
+          pageRequest.reference,
+          message?.from?.id,
+          pageRequest.codeCandidates,
+          {
+            preferName: pageRequest.preferName,
+            preferCode: pageRequest.preferCode,
+          },
+        );
+        let pageResult = null;
+        if (resolved.status === 'ambiguous') {
+          pageResult = ambiguousPageQueryResult(languageCode);
+        } else if (resolved.status === 'found') {
+          pageResult = await savedPageQueryResult(
+            resolved.pageId,
+            languageCode,
+            message?.from?.id,
+          );
+        }
+        if (resolved.status === 'missing' || !pageResult) {
+          pageResult = unavailablePageQueryResult(languageCode);
+        }
+        if (pageResult.input_message_content?.rich_message) {
+          await api.sendRichMessage({
+            chat_id: message.chat.id,
+            rich_message: pageResult.input_message_content.rich_message,
+            ...(pageResult.reply_markup ? { reply_markup: pageResult.reply_markup } : {}),
+          });
+        } else {
+          await api.sendMessage({
+            chat_id: message.chat.id,
+            text: pageResult.input_message_content.message_text,
+          });
+        }
+        return;
+      }
+
       const privatePageCode = normalizePageCode(
-        pageCodeFromCommand || (String(message?.text || '').trim().includes(' ')
+        String(message?.text || '').trim().includes(' ')
           ? ''
-          : String(message?.text || '').trim()),
+          : String(message?.text || '').trim(),
       );
       if (privatePageCode) {
         if (!await allowPageLookup(message?.from?.id)) return;

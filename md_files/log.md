@@ -1,3 +1,26 @@
+## 2026-12-22 - إصلاح استدعاء الصفحات في وضع الضيف والمحاصة الخاصة
+
+- **التغيير:** صححت المعالجات حتى يستجيب `answerGuestQuery` أيضًا عند عدم
+  العثور على صفحة بالاسم أو عند فشل عرض الصفحة، بدل ترك Guest Query بلا رد.
+  أضيفت معالجة نص المنشن و`/page <name>` في المحادثة الخاصة، مع بقاء الكود
+  العام للكود الخاص/العام منفصلًا عن اسم الصفحة، ودعم الاسم فقط للصفحات التي
+  يملكها المستخدم.
+- **السبب:** كان وضع الضيف يترك بعض أسماء الصفحات المفقودة بلا استجابة، وكان
+  نص المنشن مع اسم صفحة في الخاص يعالج كمدخل محرر بدل البحث عن الصفحة.
+- **الملفات:** `tgcloud/handlers/guest_message.js`,
+  `tgcloud/handlers/message.js`,
+  `tests/serverless/user-info.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجحت الاختبارات المركزة لـGuest Page وPage Name:
+  `node --experimental-vm-modules --test --test-name-pattern="guest page mentions|exact multiword" tests/serverless/user-info.test.mjs tests/serverless/page-name-delivery.test.mjs`
+  ونجح `npm.cmd test` كاملًا (622/622)، ونجح `git diff --check`.
+  أُضيف تحقق تركيبي للصفحات العامة: اسمها يفتح للمالك في mention والخاص،
+  والكود يفتح للضيف؛ نجح الاختبار المركّز بعد إضافته.
+  ونجحت مجموعتا الاختبار قبل الإصلاح الأخير؛ الاختبارات محلية ولا تثبت قبول
+  Telegram الحي أو النشر.
+- **GitHub/النشر:** تغيير محلي فقط؛ لم يُنفذ commit أو push أو migration أو
+  `tgcloud push`، ولا Cloudflare deployment. يلزم اختبار Telegram الحي وتأكيد
+  أن Guest Mode مفعل في BotFather قبل النشر.
+
 ## 2026-12-20 — ظهور الصفحات وتتبع مصادر الحملات
 
 - **التغيير:** أضيف اختيار «خاصة/للجميع» في شاشة صفحة المالك؛ القيمة

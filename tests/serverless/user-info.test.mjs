@@ -603,6 +603,122 @@ test('guest requests distinguish username lookup from an explicitly named page a
   assert.doesNotMatch(JSON.stringify(idResult.input_message_content.rich_message), /Account ID: 123456/);
 });
 
+test('public page owner name resolves in guest and private mentions while code remains guest-public', async () => {
+  const h = await harness({
+    extraModules: {
+      guest: 'handlers/guest_message',
+      message: 'handlers/message',
+    },
+  });
+  h.records.richPages.push({
+    pageId: 'public-owner-code',
+    ownerId: 765432,
+    title: 'الصفحة العامة',
+    visibility: 'everyone',
+    blocks: [{ type: 'paragraph', text: 'Public owner page content' }],
+    buttons: [],
+    buttonsPerRow: 1,
+  });
+
+  await h.guest.default({
+    guest_query_id: 'guest-public-owner-name',
+    chat: { id: -100123, type: 'supergroup' },
+    from: { id: 765432, language_code: 'ar' },
+    text: '@RichCustomizebot /page الصفحة العامة',
+  }, { update: { update_id: 9030 } });
+  let guestResult = h.calls.filter((call) => call.method === 'answerGuestQuery').at(-1).args.result;
+  assert.equal(guestResult.id, 'page-public-owner-code');
+
+  h.calls.length = 0;
+  await h.guest.default({
+    guest_query_id: 'guest-public-owner-code',
+    chat: { id: -100123, type: 'supergroup' },
+    from: { id: 999999, language_code: 'ar' },
+    text: '@RichCustomizebot public-owner-code',
+  }, { update: { update_id: 9031 } });
+  guestResult = h.calls.filter((call) => call.method === 'answerGuestQuery').at(-1).args.result;
+  assert.equal(guestResult.id, 'page-public-owner-code');
+
+  h.calls.length = 0;
+  await h.message.default({
+    message_id: 9032,
+    chat: { id: 765432, type: 'private' },
+    from: { id: 765432, language_code: 'ar' },
+    text: '@RichCustomizebot الصفحة العامة',
+  }, { update: { update_id: 9032 } });
+  assert.ok(h.calls.some((call) =>
+    call.method === 'sendRichMessage'));
+});
+
+test('guest page mentions always answer missing names and private mentions resolve owner names', async () => {
+  const h = await harness({
+    extraModules: {
+      guest: 'handlers/guest_message',
+      message: 'handlers/message',
+    },
+  });
+  h.records.richPages.push({
+    pageId: 'private-name-code',
+    ownerId: 765432,
+    title: 'دليل الاستخدام',
+    visibility: 'private',
+    blocks: [{ type: 'paragraph', text: 'Saved private page' }],
+    buttons: [],
+    buttonsPerRow: 1,
+  });
+
+  await h.guest.default({
+    guest_query_id: 'guest-missing-page-name',
+    chat: { id: -100123, type: 'supergroup' },
+    from: { id: 765432, language_code: 'ar' },
+    text: '@RichCustomizebot اسم غير موجود',
+  }, { update: { update_id: 9020 } });
+  const missing = h.calls.filter((call) => call.method === 'answerGuestQuery').at(-1).args.result;
+  assert.equal(missing.id, 'page-unavailable');
+  assert.match(missing.input_message_content.message_text, /تعذر فتح الصفحة/);
+
+  h.calls.length = 0;
+  await h.message.default({
+    message_id: 9021,
+    chat: { id: 765432, type: 'private' },
+    from: { id: 765432, language_code: 'ar' },
+    text: '@RichCustomizebot دليل الاستخدام',
+  }, { update: { update_id: 9021 } });
+  assert.ok(h.calls.some((call) =>
+    call.method === 'sendRichMessage'));
+
+  h.calls.length = 0;
+  await h.message.default({
+    message_id: 9022,
+    chat: { id: 765432, type: 'private' },
+    from: { id: 765432, language_code: 'ar' },
+    text: '/page دليل الاستخدام',
+  }, { update: { update_id: 9022 } });
+  assert.ok(h.calls.some((call) =>
+    call.method === 'sendRichMessage'));
+
+  h.calls.length = 0;
+  await h.message.default({
+    message_id: 9024,
+    chat: { id: 765432, type: 'private' },
+    from: { id: 765432, language_code: 'ar' },
+    text: '/page private-name-code',
+  }, { update: { update_id: 9024 } });
+  assert.ok(h.calls.some((call) =>
+    call.method === 'sendRichMessage'));
+
+  h.calls.length = 0;
+  await h.message.default({
+    message_id: 9023,
+    chat: { id: 765432, type: 'private' },
+    from: { id: 765432, language_code: 'ar' },
+    text: '@RichCustomizebot اسم غير موجود',
+  }, { update: { update_id: 9023 } });
+  assert.ok(h.calls.some((call) =>
+    call.method === 'sendMessage'
+    && call.args.text.includes('تعذر فتح الصفحة')));
+});
+
 test('@RichCustomizebot @username uses the same stored profile lookup as /info', async () => {
   const h = await harness({ extraModules: { info: 'lib/user-info' } });
   h.records.usageUsers.push({

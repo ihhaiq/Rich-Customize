@@ -181,12 +181,10 @@ export default async function (message, ctx = {}) {
       },
     );
     if (resolved.status === 'missing') {
-      if (pageRequest.preferCode) {
-        await api.answerGuestQuery({
-          guest_query_id: message.guest_query_id,
-          result: unavailablePageQueryResult(language),
-        });
-      }
+      await api.answerGuestQuery({
+        guest_query_id: message.guest_query_id,
+        result: unavailablePageQueryResult(language),
+      });
       return;
     }
     const result = resolved.status === 'ambiguous'
@@ -214,17 +212,24 @@ export default async function (message, ctx = {}) {
   } catch (error) {
     failed = true;
     await logGuestError(error, message, updateId, infoArgument === null ? 'saved_page' : 'info');
-    if (infoArgument !== null && message?.guest_query_id && !infoReplyStarted) {
+    if (message?.guest_query_id && !infoReplyStarted) {
       infoReplyStarted = true;
-      const language = String(message?.from?.language_code || 'en');
+      let language = String(message?.from?.language_code || 'en');
+      try {
+        language = await resolveUserLanguage(message?.from);
+      } catch (languageError) {
+        console.warn('Could not resolve guest error language', languageError);
+      }
       try {
         await api.answerGuestQuery({
           guest_query_id: message.guest_query_id,
-          result: guestTextResult(
-            language,
-            'guest-info-error',
-            guestInfoErrorText(language, error, updateId),
-          ),
+          result: infoArgument !== null
+            ? guestTextResult(
+                language,
+                'guest-info-error',
+                guestInfoErrorText(language, error, updateId),
+              )
+            : unavailablePageQueryResult(language),
         });
       } catch (replyError) {
         failed = true;
