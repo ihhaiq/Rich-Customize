@@ -429,7 +429,7 @@ test('Mini App imported quotes preserve Telegram formatting and paragraph breaks
 test('Mini App reports imported-draft rendering failures to the client error relay',()=>{
   assert.match(miniAppSource,/source:"miniapp\.imported_draft\.render"/);
   assert.match(miniAppSource,/window\.RichMiniAppErrors\?\.report\?\.\(error/);
-  assert.match(editorHtml,/inline_text_tools\.js\?v=0\.3\.76/);
+  assert.match(editorHtml,/inline_text_tools\.js\?v=0\.3\.77/);
   assert.match(editorHtml,/app\.js\?v=0\.3\.\d+/);
 });
 

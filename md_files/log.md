@@ -1,3 +1,63 @@
+## 2026-12-22 - إبراز أسماء الأدوات وحقوق النشر
+
+- **التغيير:** أضيفت علامة © إلى أزرار الحقوق وإلى اسم الزر في الشرح.
+  أصبحت أسماء الأزرار في لوحة الأدوات واسم الميزة وعنوان قسم القنوات عريضة
+  عبر تنسيق HTML الممرر لتليكرام.
+- **السبب:** تمييز أسماء الخيارات والميزات في رسائل الشرح وإظهار علامة الحقوق
+  على زرها.
+- **الملفات:** `tgcloud/lib/editor-block-ui.js`,
+  `tgcloud/lib/editor-block-flow.js`, `tgcloud/lib/editor-premium-emoji.js`,
+  `tgcloud/lib/auto-complete.js`,
+  `tests/serverless/editor-main-keyboard.test.mjs`,
+  `tests/serverless/auto-complete.test.mjs`,
+  `tests/serverless/premium-emoji.test.mjs`,
+  `tests/serverless/welcome-tools.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح
+  `node --experimental-vm-modules --test tests/serverless/editor-main-keyboard.test.mjs tests/serverless/auto-complete.test.mjs tests/serverless/premium-emoji.test.mjs tests/serverless/welcome-tools.test.mjs`
+  (64/64)، ونجح `git diff --check`.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram.
+
+## 2026-12-22 - تنسيق عنوان أدوات القنوات
+
+- **التغيير:** أصبح عنوان شاشة «للقنوات» «أدوات غنية للقنوات»، وتحته سطر
+  فارغ، ثم اسم الإكمال التلقائي ووصفه، مع سطر فارغ بعده. عُرّب العنوان في
+  جميع اللغات العشرين؛ لم تتغير الأزرار أو callbacks.
+- **السبب:** ترتيب الرسالة وإبراز اسم القسم قبل شرح الميزة كما طلب المالك.
+- **الملفات:** `tgcloud/lib/feature-access.js`,
+  `tgcloud/lib/auto-complete.js`,
+  `tests/serverless/auto-complete.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح
+  `node --experimental-vm-modules --test tests/serverless/auto-complete.test.mjs`
+  (25/25)، ونجح `git diff --check`.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram.
+
+## 2026-12-22 - تعريب شرح الأدوات وميزة الإكمال التلقائي
+
+- **التغيير:** أضيف شرح القنوات والحقوق وصفحاتي إلى لوحة الأدوات الإضافية
+  بجميع اللغات العشرين المدعومة. تعرض شاشة «للقنوات» اسم ميزة الإكمال
+  التلقائي ووصفها المترجم، مع الإبقاء على الأزرار ومساراتها.
+- **السبب:** توضيح وظيفة الأقسام والميزة للمستخدم بلغته قبل فتحها.
+- **الملفات:** `tgcloud/lib/lang/*.js`, `tgcloud/lib/auto-complete.js`,
+  `tests/serverless/editor-main-keyboard.test.mjs`,
+  `tests/serverless/auto-complete.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح
+  `node --experimental-vm-modules --test tests/serverless/editor-main-keyboard.test.mjs tests/serverless/auto-complete.test.mjs`
+  (27/27)، ونجح `git diff --check`.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram.
+
+## 2026-12-22 - توضيح رسالة الأدوات الإضافية
+
+- **التغيير:** بقي عنوان «🛠 أدوات إضافية» كما هو، واستُبدل التوجيه المختصر
+  بشرح موجز للقنوات والنشر بتنسيقات غنية، وخيار إظهار الحقوق، وقسم «صفحاتي»،
+  مع سطر فارغ بين كل فقرة.
+- **السبب:** تعريف المستخدم بوظيفة كل زر/قسم قبل اختياره.
+- **الملفات:** `tgcloud/lib/lang/ar.js`,
+  `tests/serverless/editor-main-keyboard.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح
+  `node --experimental-vm-modules --test tests/serverless/editor-main-keyboard.test.mjs tests/serverless/welcome-tools.test.mjs`
+  (12/12)، ونجح `git diff --check`.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram.
+
 ## 2026-12-22 - إصلاح استدعاء الصفحات في وضع الضيف والمحاصة الخاصة
 
 - **التغيير:** صححت المعالجات حتى يستجيب `answerGuestQuery` أيضًا عند عدم
@@ -9,17 +69,30 @@
   نص المنشن مع اسم صفحة في الخاص يعالج كمدخل محرر بدل البحث عن الصفحة.
 - **الملفات:** `tgcloud/handlers/guest_message.js`,
   `tgcloud/handlers/message.js`,
-  `tests/serverless/user-info.test.mjs`, `md_files/log.md`.
+  `tgcloud/lib/operational-errors.js`,
+  `tests/serverless/user-info.test.mjs`,
+  `tests/serverless/operational-errors.test.mjs`, `md_files/log.md`.
 - **التحقق:** نجحت الاختبارات المركزة لـGuest Page وPage Name:
   `node --experimental-vm-modules --test --test-name-pattern="guest page mentions|exact multiword" tests/serverless/user-info.test.mjs tests/serverless/page-name-delivery.test.mjs`
   ونجح `npm.cmd test` كاملًا (622/622)، ونجح `git diff --check`.
   أُضيف تحقق تركيبي للصفحات العامة: اسمها يفتح للمالك في mention والخاص،
   والكود يفتح للضيف؛ نجح الاختبار المركّز بعد إضافته.
-  ونجحت مجموعتا الاختبار قبل الإصلاح الأخير؛ الاختبارات محلية ولا تثبت قبول
-  Telegram الحي أو النشر.
-- **GitHub/النشر:** تغيير محلي فقط؛ لم يُنفذ commit أو push أو migration أو
-  `tgcloud push`، ولا Cloudflare deployment. يلزم اختبار Telegram الحي وتأكيد
-  أن Guest Mode مفعل في BotFather قبل النشر.
+  أزيلت المطابقة الفاشلة كخطأ مُسجل؛ لأن الاسم/الكود غير الموجودين حالات
+  متوقعة من مدخلات المستخدم وليستا خللاً تقنيًا أو مدخلاً لقناة الأخطاء.
+  نجح تصنيف `PAGE_LOOKUP_MISSING` واختبارات مطابقة الاسم والكود (48/48).
+- أُصلح الفرق بين الاسم والكود للأسماء التي تشبه الكود: يصنف المنشن الآن
+  اسم صفحة المالك أولاً، ويستعمل الكود كبديل. يعمل المنشن و`/page` والكود،
+  وتُمنع مطابقة اسم صفحة غير مملوك للمرسل. نجح الاختبار المركّز 31/31.
+  أُضيفت تنبيهات صفحة أكثر لقناة الأخطاء: استدعاء اسم/كود غير متاح في الضيف
+  والخاص والInline، وفشل عرض صفحة تم العثور عليها. التنبيهات الحقيقية توافي
+  السياق دون الاسم أو محتوى الصفحة؛ المطابقات المفقودة تصنف `benign` وليست
+  خللاً تقنيًا. نجحت الاختبارات المركزة 50/50.
+  نُشرت هذه التنبيهات على Telegram Serverless revision 316 في 2026-12-22،
+  و`tgcloud diff` عاد بلا تغييرات و`tgcloud status` أكد webhook متزامناً.
+- **GitHub/النشر:** نُشرت على Telegram Serverless app8416656269 revision 314
+  عبر `npm.cmd run deploy` في 2026-12-22؛ رفع المعالجين وتصنيف الأخطاء،
+  و`tgcloud diff` عاد بلا تغييرات و`tgcloud status` أكد webhook متزامناً.
+  لم يُنفذ commit أو GitHub push ولا migration ولا نشر Cloudflare.
 
 ## 2026-12-20 — ظهور الصفحات وتتبع مصادر الحملات
 
@@ -2570,3 +2643,19 @@
   ونجح `npm run check:miniapp` (62 أصلاً ثابتاً)، ولا توجد مراجع
   للملفات التجريبية في الواجهة أو الاختبارات.
 - **GitHub/النشر:** لم يُنفذ commit/push أو نشر Telegram/Cloudflare.
+## 2026-12-22 - توحيد صيغة الأزرار الغنية في التذييل
+
+- **التغيير:** أصلح محلل الأزرار المضمنة في محرر Mini App ليقبل صيغة الشرطة
+  `{اسم الزر - الرابط}` وصيغة النقطتين `{اسم الزر:url:الرابط}`، ويحوّل زر
+  التذييل إلى نواة زر مرئية بدل إظهار العلامات كنص خام. رُفع رقم نسخة
+  `inline_text_tools.js` إلى `0.3.77` لمنع WebView من الاستمرار بعرض الأصل المخزّن.
+- **السبب:** كان محلل الواجهة يتعرف فقط على صيغة النقطتين، رغم أن الدليل
+  وخادم Telegram يدعمان صيغة الشرطة أيضًا، ما تسبب في تفاوت ظهور زر التذييل.
+- **الملفات:** `app/miniapp_static/inline_text_tools.js`,
+  `tests/serverless/miniapp-editor-library.test.mjs`,
+  `tests/serverless/large-button-block.test.mjs`,
+  `tests/serverless/miniapp-inline-button-selection.test.mjs`,
+  `tests/serverless/channel-post-edit-import.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح `npm run test:ci` الكامل، نجحت اختبارات الأزرار
+  واستيراد القناة (66/66)، ونجح `git diff --check`.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram.

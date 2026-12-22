@@ -12,6 +12,25 @@ const miniAppLocaleScripts = [
   '../../app/miniapp_static/miniapp_i18n_coverage.js',
 ].map(path => readFileSync(new URL(path, import.meta.url), 'utf8'));
 
+test('hyphen link markers render inside footer rich text', async () => {
+  const h = await harness();
+  for (const marker of [
+    '{القناة - https://t.me/example}',
+    '{القناة:url:https://t.me/example}',
+    '{القناة - @example}',
+  ]) {
+    const footer = h.blocks.makeBlock('footer', {
+      text: marker,
+      html: '<footer>' + marker + '</footer>',
+    });
+    const result = h.renderer.buildInputRichMessage([footer], { technicalOnly: true });
+    assert.equal(result.blocks[0].type, 'footer');
+    assert.equal(result.blocks[0].text.type, 'button');
+    assert.equal(result.blocks[0].text.button.text, 'القناة');
+    assert.equal(result.blocks[0].text.button.url, 'https://t.me/example');
+  }
+});
+
 test('large button blocks render Rich Message buttons and validate their actions', async () => {
   const h = await harness();
   const pageButton = h.blocks.makeBlock('buttons', {

@@ -92,7 +92,7 @@ test('button creation without composer text keeps using the active paragraph edi
 });
 
 test('editor serves the updated inline text tool asset',()=>{
-  assert.match(html,/inline_text_tools\.js\?v=0\.3\.76/);
+  assert.match(html,/inline_text_tools\.js\?v=0\.3\.77/);
 });
 
 test('inline text tools load before editor button consumers',()=>{

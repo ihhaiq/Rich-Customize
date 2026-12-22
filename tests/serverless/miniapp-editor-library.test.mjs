@@ -8,6 +8,13 @@ const read = name => readFileSync(new URL(name, root), 'utf8');
 const html = read('editor.html');
 const app = read('app.js');
 
+test('inline rich-button markers accept both hyphen and colon syntax', () => {
+  const tools = read('inline_text_tools.js');
+  assert.match(tools, /const hyphen = body\.indexOf\("-"\)/);
+  assert.match(tools, /const newSyntax = hyphen >= 0 && \(colon < 0 \|\| hyphen < colon\)/);
+  assert.match(tools, /if \(newSyntax\) \{[\s\S]*title = cleanTitle\(body\.slice\(0, hyphen\)\)/);
+});
+
 test('block toolbar is labeled and opens searchable, categorized block catalog', () => {
   assert.match(html, /id="allBlocksBtn"[^>]*data-i18n-label="top\.more_blocks"/);
   assert.match(html, /class="toolbar-label" data-i18n="top\.more_blocks"/);

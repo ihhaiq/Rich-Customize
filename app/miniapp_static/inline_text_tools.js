@@ -35,10 +35,19 @@
     const raw = String(marker || "");
     if (!raw.startsWith("{") || !raw.endsWith("}")) return null;
     const body = raw.slice(1, -1).trim();
+    const hyphen = body.indexOf("-");
     const colon = body.indexOf(":");
-    if (colon <= 0) return null;
-    const title = cleanTitle(body.slice(0, colon));
-    let spec = body.slice(colon + 1).trim();
+    const newSyntax = hyphen >= 0 && (colon < 0 || hyphen < colon);
+    let title;
+    let spec;
+    if (newSyntax) {
+      title = cleanTitle(body.slice(0, hyphen));
+      spec = body.slice(hyphen + 1).trim();
+    } else {
+      if (colon <= 0) return null;
+      title = cleanTitle(body.slice(0, colon));
+      spec = body.slice(colon + 1).trim();
+    }
     let color = null;
     const colorMatch = spec.match(/#\s*([rbpg])\s*$/i);
     if (colorMatch) {
@@ -53,8 +62,13 @@
       value = typed[2].trim();
     } else {
       const pieces = spec.split(/\s+/, 2);
-      type = ALIASES[(pieces[0] || "url").toLowerCase()] || (pieces[0] || "url").toLowerCase();
-      value = spec.slice((pieces[0] || "").length).trim();
+      if (newSyntax) {
+        type = "url";
+        value = spec;
+      } else {
+        type = ALIASES[(pieces[0] || "url").toLowerCase()] || (pieces[0] || "url").toLowerCase();
+        value = spec.slice((pieces[0] || "").length).trim();
+      }
     }
     if (!BUTTON_TYPES[type]) return null;
     return {marker:raw,title,type,value,color};
