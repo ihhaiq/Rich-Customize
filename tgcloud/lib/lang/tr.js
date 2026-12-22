@@ -129,7 +129,7 @@ export default Object.freeze([
   "İptal",
   "Sayfa silindi",
   "🛠 More tools",
-  "🛠 More tools\n\nChoose the tool you need:",
+  "🛠 More tools\n\nKanallar için: Kanallarında zengin biçimlendirilmiş gönderiler yayınlamana yardımcı olan araçlar.\n\nHakları göster: Hesabında bu seçenek açıksa, gönderilerinin altında botun haklarının gösterilip gösterilmeyeceğini belirle.\n\n📚 Sayfalarım: Zengin mesajlarını sayfa olarak kaydet; daha sonra aç, düzenle veya yeniden kullan.",
   "↩️ Undo",
   "There is no action to undo.",
   "Undone",

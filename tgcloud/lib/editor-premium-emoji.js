@@ -62,7 +62,8 @@ async function restoreToolsAfterDisable(session, userId, locale) {
   await api.editMessageText({
     chat_id: session.managementChatId,
     message_id: session.managementMessageId,
-    text: editorCopy(locale).toolsText,
+    text: editorCopy(locale).toolsTextHtml,
+    parse_mode: 'HTML',
     reply_markup: buildEditorToolsKeyboard(locale, {
       ...branding,
       premiumEmojiEnabled: false,
@@ -436,7 +437,8 @@ export async function handlePremiumEmojiCallback(query) {
         await resetEditorTransientState(query.from.id);
         const branding = await getBrandingSettings(query.from.id);
         await api.editMessageText({ chat_id: session.managementChatId, message_id: session.managementMessageId,
-          text: editorCopy(locale).toolsText,
+          text: editorCopy(locale).toolsTextHtml,
+          parse_mode: 'HTML',
           reply_markup: buildEditorToolsKeyboard(locale, {
             ...branding,
             premiumEmojiEnabled: true,

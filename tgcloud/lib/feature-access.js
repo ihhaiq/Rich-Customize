@@ -22,6 +22,8 @@ const REGISTRATION_PAGE_SIZE = 10;
 const COPY = Object.freeze({
   ar: {
     features: '✨ الميزات',
+    channelsToolsTitle: 'أدوات غنية للقنوات',
+    channelsToolsButton: 'أدوات القنوات',
     featureName: 'الإكمال التلقائي | التوقيع',
     description: 'إضافة بلوكات محفوظة تلقائياً إلى منشورات القناة.',
     comingSoon: 'قريباً :)',
@@ -45,6 +47,8 @@ const COPY = Object.freeze({
   },
   en: {
     features: '✨ Features',
+    channelsToolsTitle: 'Rich tools for channels',
+    channelsToolsButton: 'Channel tools',
     featureName: 'Auto-completion | Signature',
     description: 'Automatically add saved blocks to channel posts.',
     comingSoon: 'Coming soon :)',
@@ -68,6 +72,8 @@ const COPY = Object.freeze({
   },
   es: {
     features: '✨ Funciones',
+    channelsToolsTitle: 'Herramientas avanzadas para canales',
+    channelsToolsButton: 'Herramientas para canales',
     featureName: 'Autocompletado | Firma',
     description: 'Añade automáticamente bloques guardados a las publicaciones del canal.',
     comingSoon: 'Próximamente :)',
@@ -91,6 +97,8 @@ const COPY = Object.freeze({
   },
   de: {
     features: '✨ Funktionen',
+    channelsToolsTitle: 'Umfangreiche Kanal-Tools',
+    channelsToolsButton: 'Kanalwerkzeuge',
     featureName: 'Autovervollständigung | Signatur',
     description: 'Fügt gespeicherte Blöcke automatisch zu Kanalbeiträgen hinzu.',
     comingSoon: 'Demnächst :)',
@@ -114,6 +122,8 @@ const COPY = Object.freeze({
   },
   it: {
     features: '✨ Funzioni',
+    channelsToolsTitle: 'Strumenti avanzati per i canali',
+    channelsToolsButton: 'Strumenti per i canali',
     featureName: 'Completamento automatico | Firma',
     description: 'Aggiunge automaticamente blocchi salvati ai post del canale.',
     comingSoon: 'Prossimamente :)',
@@ -137,6 +147,8 @@ const COPY = Object.freeze({
   },
   pt: {
     features: '✨ Recursos',
+    channelsToolsTitle: 'Ferramentas avançadas para canais',
+    channelsToolsButton: 'Ferramentas para canais',
     featureName: 'Preenchimento automático | Assinatura',
     description: 'Adiciona automaticamente blocos salvos às publicações do canal.',
     comingSoon: 'Em breve :)',
@@ -160,6 +172,8 @@ const COPY = Object.freeze({
   },
   nl: {
     features: '✨ Functies',
+    channelsToolsTitle: 'Uitgebreide tools voor kanalen',
+    channelsToolsButton: 'Kanaalhulpmiddelen',
     featureName: 'Automatisch aanvullen | Handtekening',
     description: 'Voegt opgeslagen blokken automatisch toe aan kanaalberichten.',
     comingSoon: 'Binnenkort :)',
@@ -183,6 +197,8 @@ const COPY = Object.freeze({
   },
   pl: {
     features: '✨ Funkcje',
+    channelsToolsTitle: 'Rozbudowane narzędzia dla kanałów',
+    channelsToolsButton: 'Narzędzia kanału',
     featureName: 'Autouzupełnianie | Podpis',
     description: 'Automatycznie dodaje zapisane bloki do postów na kanale.',
     comingSoon: 'Wkrótce :)',
@@ -206,6 +222,8 @@ const COPY = Object.freeze({
   },
   uk: {
     features: '✨ Функції',
+    channelsToolsTitle: 'Розширені інструменти для каналів',
+    channelsToolsButton: 'Інструменти каналів',
     featureName: 'Автодоповнення | Підпис',
     description: 'Автоматично додає збережені блоки до дописів каналу.',
     comingSoon: 'Незабаром :)',
@@ -229,6 +247,8 @@ const COPY = Object.freeze({
   },
   ru: {
     features: '✨ Функции',
+    channelsToolsTitle: 'Расширенные инструменты для каналов',
+    channelsToolsButton: 'Инструменты каналов',
     featureName: 'Автодополнение | Подпись',
     description: 'Автоматически добавляет сохранённые блоки к публикациям канала.',
     comingSoon: 'Скоро :)',
@@ -252,6 +272,8 @@ const COPY = Object.freeze({
   },
   tr: {
     features: '✨ Özellikler',
+    channelsToolsTitle: 'Kanallar için zengin araçlar',
+    channelsToolsButton: 'Kanal araçları',
     featureName: 'Otomatik tamamlama | İmza',
     description: 'Kaydedilmiş blokları kanal gönderilerine otomatik ekler.',
     comingSoon: 'Yakında :)',
@@ -275,6 +297,8 @@ const COPY = Object.freeze({
   },
   ur: {
     features: '✨ خصوصیات',
+    channelsToolsTitle: 'چینلز کے لیے جدید ٹولز',
+    channelsToolsButton: 'چینل ٹولز',
     featureName: 'خودکار تکمیل | دستخط',
     description: 'محفوظ شدہ بلاکس چینل کی پوسٹس میں خودکار شامل کرتا ہے۔',
     comingSoon: 'جلد آرہا ہے :)',
@@ -298,6 +322,8 @@ const COPY = Object.freeze({
   },
   hi: {
     features: '✨ सुविधाएँ',
+    channelsToolsTitle: 'चैनलों के लिए उन्नत टूल',
+    channelsToolsButton: 'चैनल टूल',
     featureName: 'ऑटो-कम्प्लीट | हस्ताक्षर',
     description: 'चैनल पोस्ट में सहेजे गए ब्लॉक अपने-आप जोड़ता है।',
     comingSoon: 'जल्द आ रहा है :)',
@@ -321,6 +347,8 @@ const COPY = Object.freeze({
   },
   id: {
     features: '✨ Fitur',
+    channelsToolsTitle: 'Alat canggih untuk kanal',
+    channelsToolsButton: 'Alat kanal',
     featureName: 'Pelengkapan otomatis | Tanda tangan',
     description: 'Menambahkan blok tersimpan secara otomatis ke kiriman kanal.',
     comingSoon: 'Segera hadir :)',
@@ -344,6 +372,8 @@ const COPY = Object.freeze({
   },
   ja: {
     features: '✨ 機能',
+    channelsToolsTitle: 'チャンネル向けの便利なツール',
+    channelsToolsButton: 'チャンネルツール',
     featureName: '自動補完 | 署名',
     description: '保存したブロックをチャンネル投稿に自動追加します。',
     comingSoon: '近日公開 :)',
@@ -367,6 +397,8 @@ const COPY = Object.freeze({
   },
   ko: {
     features: '✨ 기능',
+    channelsToolsTitle: '채널을 위한 다양한 도구',
+    channelsToolsButton: '채널 도구',
     featureName: '자동 완성 | 서명',
     description: '저장된 블록을 채널 게시물에 자동으로 추가합니다.',
     comingSoon: '곧 제공됩니다 :)',
@@ -390,6 +422,8 @@ const COPY = Object.freeze({
   },
   vi: {
     features: '✨ Tính năng',
+    channelsToolsTitle: 'Công cụ nâng cao cho kênh',
+    channelsToolsButton: 'Công cụ kênh',
     featureName: 'Tự động hoàn thành | Chữ ký',
     description: 'Tự động thêm các khối đã lưu vào bài đăng của kênh.',
     comingSoon: 'Sắp ra mắt :)',
@@ -413,6 +447,8 @@ const COPY = Object.freeze({
   },
   th: {
     features: '✨ ฟีเจอร์',
+    channelsToolsTitle: 'เครื่องมือหลากหลายสำหรับช่อง',
+    channelsToolsButton: 'เครื่องมือช่อง',
     featureName: 'เติมข้อความอัตโนมัติ | ลายเซ็น',
     description: 'เพิ่มบล็อกที่บันทึกไว้ในโพสต์ช่องโดยอัตโนมัติ',
     comingSoon: 'เร็ว ๆ นี้ :)',
@@ -436,6 +472,8 @@ const COPY = Object.freeze({
   },
   'zh-hans': {
     features: '✨ 功能',
+    channelsToolsTitle: '频道增强工具',
+    channelsToolsButton: '频道工具',
     featureName: '自动补全 | 签名',
     description: '自动将已保存的内容块添加到频道帖子。',
     comingSoon: '即将推出 :)',
@@ -459,6 +497,8 @@ const COPY = Object.freeze({
   },
   'zh-hant': {
     features: '✨ 功能',
+    channelsToolsTitle: '頻道增強工具',
+    channelsToolsButton: '頻道工具',
     featureName: '自動補全 | 簽名',
     description: '自動將已儲存的區塊加入頻道貼文。',
     comingSoon: '即將推出 :)',

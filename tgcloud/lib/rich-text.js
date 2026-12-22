@@ -642,6 +642,35 @@ export function inlineButtonRichText(value) {
   return result.length === 1 ? result[0] : result;
 }
 
+export function messageWithoutPartialInlineButtonEntities(message) {
+  const text = String(message?.text || '');
+  const entities = Array.isArray(message?.entities) ? message.entities : [];
+  if (!text || !entities.length) return message;
+
+  const markers = [];
+  for (const match of text.matchAll(/\{([^{}\n]+)\}/g)) {
+    if (inlineButtonRichText(match[0]) !== match[0]) {
+      markers.push([match.index, match.index + match[0].length]);
+    }
+  }
+  if (!markers.length) return message;
+
+  const filtered = entities.filter((entity) => {
+    const start = Number(entity?.offset);
+    const length = Number(entity?.length);
+    if (!Number.isInteger(start) || !Number.isInteger(length) || length <= 0) return true;
+    const end = start + length;
+    return !markers.some(([markerStart, markerEnd]) => (
+      start < markerEnd
+      && end > markerStart
+      && !(start <= markerStart && end >= markerEnd)
+    ));
+  });
+  return filtered.length === entities.length
+    ? message
+    : { ...message, entities: filtered };
+}
+
 export function dataRichText(data, richKey = 'rich_text', htmlKey = 'html', textKey = 'text') {
   let value;
   if (data?.[richKey] !== null && data?.[richKey] !== undefined && data?.[richKey] !== '' && !(Array.isArray(data?.[richKey]) && !data[richKey].length)) {

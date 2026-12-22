@@ -19,9 +19,9 @@ function nowSeconds() {
 function brandingToggleButton(settings, languageCode) {
   const locale = resolveLanguage(languageCode);
   return {
-    text: locale === 'ar'
+    text: '© ' + (locale === 'ar'
       ? (settings.includeBranding ? 'إخفاء الحقوق' : 'إظهار الحقوق')
-      : tr(locale, settings.includeBranding ? 'Hide branding' : 'Show branding'),
+      : tr(locale, settings.includeBranding ? 'Hide branding' : 'Show branding')),
     callback_data: 'r:branding-toggle:' + (settings.includeBranding ? '0' : '1'),
   };
 }

@@ -129,7 +129,7 @@ export default Object.freeze([
   "Cancel",
   "Page deleted",
   "🛠 More tools",
-  "🛠 More tools\n\nChoose the tool you need:",
+  "🛠 More tools\n\nFor channels: Tools to help you publish richly formatted posts to your channels.\n\nShow branding: Control whether the bot's branding appears under your posts, if this option is available to your account.\n\n📚 My Pages: Save rich messages as pages so you can reopen, edit, and reuse them.",
   "↩️ Undo",
   "There is no action to undo.",
   "Undone",

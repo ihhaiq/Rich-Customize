@@ -13,6 +13,7 @@ async function autoHarness() {
       auto: 'lib/auto-complete',
       editorImport: 'lib/editor-import',
       editorSession: 'lib/editor-session',
+      feature: 'lib/feature-access',
     },
   });
   h.apiState.me = { id: botId, is_bot: true, username: 'RichCustomizebot' };
@@ -292,10 +293,36 @@ test('block selection includes supported media additions and channel settings re
 test('channels menu shows a plain auto-completion button and group state is controlled only inside group settings', async () => {
   const h = await autoHarness();
   await h.auto.handleAutoCompletionCallback(callback('r:channels_soon'));
-  const tools = h.calls.filter(call => call.method === 'editMessageText').at(-1)
-    .args.reply_markup.inline_keyboard.flat();
+  let screen = h.calls.filter(call => call.method === 'editMessageText').at(-1);
+  const tools = screen.args.reply_markup.inline_keyboard.flat();
+  assert.equal(
+    screen.args.text,
+    '<b>أدوات غنية للقنوات</b>\n\n'
+      + '<b>الإكمال التلقائي</b> : إضافة بلوكات محفوظة تلقائياً إلى منشورات القناة.\n\n',
+  );
+  assert.equal(screen.args.parse_mode, 'HTML');
   assert.equal(tools[0].text, 'الإكمال التلقائي');
   assert.equal(tools[0].callback_data, 'r:auto:entry');
+
+  for (const locale of h.i18n.supportedLocales()) {
+    await h.auto.openChannelsTools(userId, locale);
+    screen = h.calls.filter(call => call.method === 'sendMessage').at(-1);
+    const name = h.feature.featureText(locale, 'featureName').split('|')[0].trim();
+    const title = h.feature.featureText(locale, 'channelsToolsTitle');
+    assert.equal(
+      screen.args.text,
+      h.text.richTextToHtml([
+        { type: 'bold', text: title },
+        '\n\n',
+        { type: 'bold', text: name },
+        ' : ',
+        h.feature.featureText(locale, 'description'),
+        '\n\n',
+      ]),
+      `${locale} channel tools should explain auto-completion`,
+    );
+    assert.equal(screen.args.parse_mode, 'HTML', `${locale} channel tools should use HTML formatting`);
+  }
 
   await h.auto.handleAutoCompletionCallback(callback('r:auto:entry'));
   assert.match(h.calls.filter(call => call.method === 'editMessageText').at(-1)

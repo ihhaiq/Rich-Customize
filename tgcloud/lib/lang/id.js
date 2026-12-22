@@ -129,7 +129,7 @@ export default Object.freeze([
   "Batal",
   "Halaman dihapus",
   "🛠 More tools",
-  "🛠 More tools\n\nChoose the tool you need:",
+  "🛠 More tools\n\nUntuk kanal: alat yang membantu Anda menerbitkan posting dengan format kaya di kanal Anda.\n\nTampilkan kredit: atur apakah kredit bot ditampilkan di bawah posting Anda, jika opsi ini tersedia untuk akun Anda.\n\n📚 Halaman saya: simpan Rich Message sebagai halaman agar dapat dibuka kembali, diedit, atau digunakan lagi.",
   "↩️ Undo",
   "There is no action to undo.",
   "Undone",

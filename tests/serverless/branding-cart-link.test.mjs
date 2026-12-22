@@ -7,11 +7,12 @@ test('branding beneficiaries see publishing options instead of the removal purch
   const source=read('tgcloud/lib/editor-block-ui.js');
   const fn=source.slice(source.indexOf('export function buildEditorToolsKeyboard'),source.indexOf('export function buildAddBlockKeyboard')).replace('export ','');
   const build=new Function('editorCopy','t','tr','resolveLanguage',fn+';return buildEditorToolsKeyboard;')(
-    ()=>({}),(_,key)=>key,(_,text)=>text,l=>l);
+    ()=>({channelToolsButton:'Channel tools',pages:'Pages',back:'Back',manageButtons:'Manage buttons'}),
+    (_,key)=>key,(_,text)=>text,l=>l);
   const hidden=build('ar',{canManage:true,includeBranding:false}).inline_keyboard.flat().find(b=>b.callback_data==='r:branding-toggle:1');
   const visible=build('ar',{canManage:true,includeBranding:true}).inline_keyboard.flat().find(b=>b.callback_data==='r:branding-toggle:0');
-  assert.equal(hidden.text,'إظهار الحقوق');
-  assert.equal(visible.text,'إخفاء الحقوق');
+  assert.equal(hidden.text,'© إظهار الحقوق');
+  assert.equal(visible.text,'© إخفاء الحقوق');
   assert.equal(hidden.url,undefined);
   assert.equal(visible.url,undefined);
 });
@@ -19,7 +20,8 @@ test('users without branding benefits still see the removal purchase link',()=>{
   const source=read('tgcloud/lib/editor-block-ui.js');
   const fn=source.slice(source.indexOf('export function buildEditorToolsKeyboard'),source.indexOf('export function buildAddBlockKeyboard')).replace('export ','');
   const build=new Function('editorCopy','t','tr','resolveLanguage',fn+';return buildEditorToolsKeyboard;')(
-    ()=>({}),(_,key)=>key,(_,text)=>text,l=>l);
+    ()=>({channelToolsButton:'Channel tools',pages:'Pages',back:'Back',manageButtons:'Manage buttons'}),
+    (_,key)=>key,(_,text)=>text,l=>l);
   for(const lang of ['ar','en']){
     const button=build(lang).inline_keyboard.flat().find(b=>b.url===URL_CART);
     assert.ok(button);assert.equal(button.callback_data,undefined);
@@ -32,7 +34,7 @@ test('legacy branding callbacks show publishing settings to branding beneficiari
   const message=calls.find(call=>call.method==='sendMessage').args;
   const button=message.reply_markup.inline_keyboard.flat().find(item=>item.callback_data?.startsWith('r:branding-toggle:'));
   assert.equal(button.callback_data,'r:branding-toggle:1');
-  assert.equal(button.text,'إظهار الحقوق');
+  assert.equal(button.text,'© إظهار الحقوق');
 });
 test('branding selection callbacks remain covered by editor and publish guards',()=>{
   const editorGuard=read('tgcloud/lib/editor-guard.js');

@@ -59,7 +59,7 @@ test('welcome tools callback opens editor tools and removes the welcome message'
   assert.equal(h.records.editorSessions.length, 1);
   const opened = [...h.calls].reverse().find(call =>
     call.method === 'editMessageText' && typeof call.args.text === 'string');
-  assert.equal(opened.args.text, h.ui.editorCopy('ar').toolsText);
+  assert.equal(opened.args.text, h.ui.editorCopy('ar').toolsTextHtml);
   assert.equal(opened.args.message_id, h.records.editorSessions[0].managementMessageId);
   assert.equal(opened.args.reply_markup.inline_keyboard.flat()
     .some(button => button.callback_data === 'r:emoji:open'), false);
@@ -88,7 +88,7 @@ test('welcome tools sends a new tools message before deleting a reused editor we
   });
 
   const sendTools = h.calls.findIndex(call =>
-    call.method === 'sendMessage' && call.args.text === h.ui.editorCopy('ar').toolsText);
+    call.method === 'sendMessage' && call.args.text === h.ui.editorCopy('ar').toolsTextHtml);
   const deleteWelcome = h.calls.findIndex(call =>
     call.method === 'deleteMessage' && call.args.message_id === 50);
   assert.ok(sendTools >= 0);
@@ -139,7 +139,7 @@ test('welcome tools never exposes button management from an existing populated e
   });
 
   const opened = [...h.calls].reverse().find(call =>
-    call.method === 'sendMessage' && call.args.text === h.ui.editorCopy('ar').toolsText);
+    call.method === 'sendMessage' && call.args.text === h.ui.editorCopy('ar').toolsTextHtml);
   assert.ok(opened);
   assert.equal(opened.args.reply_markup.inline_keyboard.flat()
     .some(button => button.callback_data === 'r:buttons'), false);
@@ -158,7 +158,8 @@ test('/channels screen opens the channel section and returns to /tool', async ()
   await h.autoComplete.openChannelsTools(1, 'ar');
 
   const screen = h.calls.find(call => call.method === 'sendMessage');
-  assert.match(screen.args.text, /الميزات/);
+  assert.match(screen.args.text, /<b>أدوات غنية للقنوات<\/b>/);
+  assert.equal(screen.args.parse_mode, 'HTML');
   assert.deepEqual(
     screen.args.reply_markup.inline_keyboard.flat().map(button => button.callback_data),
     ['r:auto:entry', 'r:tool:open'],
@@ -175,7 +176,7 @@ test('/tool and /channels commands are routed from private messages', async () =
   }, { update: { update_id: 501 } });
   assert.equal(toolHarness.records.editorSessions.length, 1);
   const toolsPanel = [...toolHarness.calls].reverse().find(call =>
-    call.method === 'editMessageText' && call.args.text === toolHarness.ui.editorCopy('ar').toolsText);
+    call.method === 'editMessageText' && call.args.text === toolHarness.ui.editorCopy('ar').toolsTextHtml);
   assert.ok(toolsPanel);
   assert.equal(toolsPanel.args.reply_markup.inline_keyboard.flat()
     .some(button => button.callback_data === 'r:emoji:open'), false);
@@ -207,7 +208,7 @@ test('/tool sends a fresh tools message when an editor session already exists', 
   }, { update: { update_id: 507 } });
 
   const toolsPanel = h.calls.find(call =>
-    call.method === 'sendMessage' && call.args.text === h.ui.editorCopy('ar').toolsText);
+    call.method === 'sendMessage' && call.args.text === h.ui.editorCopy('ar').toolsTextHtml);
   assert.ok(toolsPanel);
   assert.equal(h.records.editorSessions[0].managementMessageId, 100);
 });
@@ -222,7 +223,7 @@ test('Telegram start links open tools, channel tools and about in private chat',
   }, { update: { update_id: 503 } });
   assert.ok(toolHarness.calls.some(call =>
     call.method === 'editMessageText'
-      && call.args.text === toolHarness.ui.editorCopy('ar').toolsText));
+      && call.args.text === toolHarness.ui.editorCopy('ar').toolsTextHtml));
 
   const channelsHarness = await harness({ extraModules: { message: 'handlers/message' } });
   await channelsHarness.message.default({

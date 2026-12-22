@@ -181,6 +181,18 @@ export default async function (message, ctx = {}) {
       },
     );
     if (resolved.status === 'missing') {
+      await logError(
+        'page_lookup.guest_missing',
+        new Error('PAGE_LOOKUP_MISSING: ' + (
+          pageRequest.preferCode ? 'code' : 'name'
+        ) + ' lookup did not resolve'),
+        {
+          updateId,
+          userId: message?.from?.id,
+          chatId: message?.chat?.id,
+          extra: 'lookup_kind=' + (pageRequest.preferCode ? 'code' : 'name'),
+        },
+      );
       await api.answerGuestQuery({
         guest_query_id: message.guest_query_id,
         result: unavailablePageQueryResult(language),
@@ -191,6 +203,16 @@ export default async function (message, ctx = {}) {
       ? ambiguousPageQueryResult(language)
       : await savedPageQueryResult(resolved.pageId, language, message?.from?.id);
     if (!result) {
+      await logError(
+        'page_lookup.guest_render_missing',
+        new Error('PAGE_LOOKUP_RENDER_MISSING: resolved page could not be rendered'),
+        {
+          updateId,
+          userId: message?.from?.id,
+          chatId: message?.chat?.id,
+          extra: 'resolved_page_id=' + String(resolved.pageId || ''),
+        },
+      );
       await api.answerGuestQuery({
         guest_query_id: message.guest_query_id,
         result: unavailablePageQueryResult(language),

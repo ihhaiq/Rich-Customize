@@ -129,7 +129,7 @@ export default Object.freeze([
   "취소",
   "페이지가 삭제되었습니다",
   "🛠 More tools",
-  "🛠 More tools\n\nChoose the tool you need:",
+  "🛠 More tools\n\n채널용: 채널에 다양한 서식이 적용된 게시물을 게시할 수 있도록 도와주는 도구입니다.\n\n권리 표시: 계정에서 이 옵션을 사용할 수 있다면 게시물 아래에 봇의 권리 표시를 표시할지 설정합니다.\n\n📚 내 페이지: 리치 메시지를 페이지로 저장해 나중에 다시 열고 수정하거나 재사용할 수 있습니다.",
   "↩️ Undo",
   "There is no action to undo.",
   "Undone",

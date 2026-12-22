@@ -129,7 +129,7 @@ export default Object.freeze([
   "キャンセル",
   "ページを削除しました",
   "🛠 More tools",
-  "🛠 More tools\n\nChoose the tool you need:",
+  "🛠 More tools\n\nチャンネル向け：チャンネルにリッチな書式の投稿を公開するためのツールです。\n\n権利表示：アカウントで利用できる場合、投稿の下にボットの権利表示を付けるかどうかを設定できます。\n\n📚 マイページ：リッチメッセージをページとして保存し、後から開いて編集したり再利用したりできます。",
   "↩️ Undo",
   "There is no action to undo.",
   "Undone",

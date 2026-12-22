@@ -76,7 +76,7 @@ test('branding toggle callbacks set an explicit target and refresh the action la
       chat: { id: 105, type: 'private' },
       message_id: 88,
       reply_markup: { inline_keyboard: [[{
-        text: 'إظهار الحقوق',
+        text: '© إظهار الحقوق',
         callback_data: 'r:branding-toggle:1',
       }]] },
     },
@@ -84,8 +84,10 @@ test('branding toggle callbacks set an explicit target and refresh the action la
 
   await h.branding.handleBrandingCallback(query);
   assert.equal(await h.branding.shouldIncludeBranding(105), true);
-  assert.equal(h.calls.find(call => call.method === 'editMessageReplyMarkup')
-    .args.reply_markup.inline_keyboard[0][0].callback_data, 'r:branding-toggle:0');
+  const updatedButton = h.calls.find(call => call.method === 'editMessageReplyMarkup')
+    .args.reply_markup.inline_keyboard[0][0];
+  assert.equal(updatedButton.callback_data, 'r:branding-toggle:0');
+  assert.equal(updatedButton.text, '© إخفاء الحقوق');
 
   await h.branding.handleBrandingCallback(query);
   assert.equal(await h.branding.shouldIncludeBranding(105), true);

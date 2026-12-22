@@ -540,8 +540,8 @@ export default async function (message, ctx = {}) {
           const commandCode = normalizePageCode(commandArgument(message?.text, 'page'));
           if (commandCode) {
             pageRequest.reference = commandCode;
-            pageRequest.preferName = false;
-            pageRequest.preferCode = true;
+            pageRequest.preferName = true;
+            pageRequest.preferCode = false;
             pageRequest.codeCandidates = [commandCode];
           }
         }
@@ -573,7 +573,36 @@ export default async function (message, ctx = {}) {
           );
         }
         if (resolved.status === 'missing' || !pageResult) {
-          pageResult = unavailablePageQueryResult(languageCode);
+          await logErrorSafely(
+            resolved.status === 'missing'
+              ? 'page_lookup.private_missing'
+              : 'page_lookup.private_render_missing',
+            new Error(
+              resolved.status === 'missing'
+                ? 'PAGE_LOOKUP_MISSING: ' + (
+                    pageRequest.preferCode ? 'code' : 'name'
+                  ) + ' lookup did not resolve'
+                : 'PAGE_LOOKUP_RENDER_MISSING: resolved page could not be rendered',
+            ),
+            {
+              updateId,
+              userId: message?.from?.id,
+              chatId: message?.chat?.id,
+              extra: resolved.status === 'missing'
+                ? 'lookup_kind=' + (pageRequest.preferCode ? 'code' : 'name')
+                : 'resolved_page_id=' + String(resolved.pageId || ''),
+            },
+          );
+          pageResult = pageRequest.preferName && !pageRequest.preferCode
+            ? {
+                ...unavailablePageQueryResult(languageCode),
+                input_message_content: {
+                  message_text: String(languageCode).startsWith('ar')
+                    ? 'لا توجد صفحة بهذا الاسم ضمن صفحاتك.'
+                    : 'No page with this name exists among your pages.',
+                },
+              }
+            : unavailablePageQueryResult(languageCode);
         }
         if (pageResult.input_message_content?.rich_message) {
           await api.sendRichMessage({

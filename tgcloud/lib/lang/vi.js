@@ -129,7 +129,7 @@ export default Object.freeze([
   "Hủy",
   "Đã xóa trang",
   "🛠 More tools",
-  "🛠 More tools\n\nChoose the tool you need:",
+  "🛠 More tools\n\nDành cho kênh: Công cụ giúp bạn đăng bài với định dạng phong phú lên các kênh của mình.\n\nHiển thị ghi công: Chọn có hiển thị ghi công của bot bên dưới bài đăng hay không, nếu tài khoản của bạn có tùy chọn này.\n\n📚 Trang của tôi: Lưu Rich Message thành trang để mở lại, chỉnh sửa hoặc sử dụng lại sau này.",
   "↩️ Undo",
   "There is no action to undo.",
   "Undone",

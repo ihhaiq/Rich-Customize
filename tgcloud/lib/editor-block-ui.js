@@ -21,6 +21,46 @@ import {
   tr,
 } from 'lib/i18n';
 import { buildSingleBlockRichMessage } from 'lib/editor-renderer';
+import { featureText } from 'lib/feature-access';
+import { richTextToHtml } from 'lib/rich-text';
+
+function labelSeparator(text) {
+  const separators = [text.indexOf(':'), text.indexOf('：')].filter(index => index >= 0);
+  const separator = Math.min(...separators);
+  if (!Number.isInteger(separator) || separator < 1) {
+    throw new Error('Editor tools copy section is missing its label separator');
+  }
+  return separator;
+}
+
+function localizeToolsChannelLabel(text, channelToolsButton) {
+  const sections = text.split('\n\n');
+  if (sections.length !== 4) throw new Error('Editor tools copy must contain three labeled sections');
+  const separator = labelSeparator(sections[1]);
+  sections[1] = channelToolsButton + sections[1].slice(separator);
+  return sections.join('\n\n');
+}
+
+function toolsTextHtml(text) {
+  const sections = text.split('\n\n');
+  if (sections.length !== 4) throw new Error('Editor tools copy must contain three labeled sections');
+  const boldLabel = (section, prefix = '') => {
+    const separator = labelSeparator(section);
+    return [
+      { type: 'bold', text: prefix + section.slice(0, separator) },
+      section.slice(separator),
+    ];
+  };
+  return richTextToHtml([
+    sections[0],
+    '\n\n',
+    ...boldLabel(sections[1]),
+    '\n\n',
+    ...boldLabel(sections[2], '© '),
+    '\n\n',
+    ...boldLabel(sections[3]),
+  ]);
+}
 
 export function editorLanguage(languageCode) {
   return resolveLanguage(languageCode);
@@ -28,6 +68,8 @@ export function editorLanguage(languageCode) {
 
 export function editorCopy(languageCode) {
   const locale = resolveLanguage(languageCode);
+  const channelToolsButton = '📣 ' + featureText(locale, 'channelsToolsButton');
+  const toolsText = localizeToolsChannelLabel(t(locale, 'editor.tools_text'), channelToolsButton);
   return {
     customize: t(locale, 'editor.customize_title'),
     savePage: t(locale, 'save_page'),
@@ -36,12 +78,14 @@ export function editorCopy(languageCode) {
     choosePosition: t(locale, 'common.choose_action'),
     addBlock: t(locale, 'add_block'),
     pages: t(locale, 'pages'),
+    channelToolsButton,
     preview: t(locale, 'ux.editor.preview'),
     emptyRecovery: tr(locale, 'The previous editor panel stopped working. I opened a fresh editor panel and kept any existing blocks. You can continue editing or add blocks.'),
     undo: t(locale, 'editor.undo_button'),
     redo: t(locale, 'editor.redo_button'),
     tools: t(locale, 'editor.tools_button'),
-    toolsText: t(locale, 'editor.tools_text'),
+    toolsText,
+    toolsTextHtml: toolsTextHtml(toolsText),
     manageButtons: t(locale, 'ux.editor.manage_buttons'),
     publish: t(locale, 'ux.editor.publish'),
     currentPositionNotice: t(locale, 'block.position_text', { current: 1, total: 1 }),
@@ -395,34 +439,30 @@ export function buildEditorToolsKeyboard(languageCode, {
   const brandingAction = canManage
     ? [{
         text: locale === 'ar'
-          ? (includeBranding ? 'إخفاء الحقوق' : 'إظهار الحقوق')
-          : (includeBranding ? tr(locale, 'Hide branding') : tr(locale, 'Show branding')),
+          ? '© ' + (includeBranding ? 'إخفاء الحقوق' : 'إظهار الحقوق')
+          : '© ' + (includeBranding ? tr(locale, 'Hide branding') : tr(locale, 'Show branding')),
         callback_data: 'r:branding-toggle:' + (includeBranding ? '0' : '1'),
       }]
     : [{
-        text: locale === 'ar'
+        text: '© ' + (locale === 'ar'
           ? 'إزالة الحقوق — 99 ⭐️'
-          : tr(locale, 'Remove branding — 99 ⭐️'),
+          : tr(locale, 'Remove branding — 99 ⭐️')),
         url: 'https://t.me/richDonateBot?start=cart_branding',
       }];
   const rows = [];
+  rows.push(
+    [{
+      text: copy.channelToolsButton,
+      callback_data: 'r:channels_soon',
+    }],
+    [brandingAction[0], { text: copy.pages, callback_data: 'r:pages' }],
+  );
   if (premiumEmojiEnabled) {
     rows.push([{ text: t(locale, 'emoji.title'), callback_data: 'r:emoji:open' }]);
   }
-  rows.push(
-    [{
-      text: 'للقنوات',
-      icon_custom_emoji_id: '4967657001023701985',
-      callback_data: 'r:channels_soon',
-    }],
-    brandingAction,
-  );
-  rows.push(includeManageButtons
-    ? [
-      { text: copy.pages, callback_data: 'r:pages' },
-      { text: copy.manageButtons, callback_data: 'r:buttons' },
-    ]
-    : [{ text: copy.pages, callback_data: 'r:pages' }]);
+  if (includeManageButtons) {
+    rows.push([{ text: copy.manageButtons, callback_data: 'r:buttons' }]);
+  }
   rows.push([{ text: copy.back, callback_data: 'r:back' }]);
   return { inline_keyboard: rows };
 }

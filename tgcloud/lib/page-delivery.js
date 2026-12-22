@@ -75,7 +75,7 @@ export function guestPageRequest(message) {
   return {
     reference,
     preferName,
-    preferCode: !preferName && Boolean(code),
+    preferCode: false,
     codeCandidates: !preferName && code ? [code] : [],
   };
 }

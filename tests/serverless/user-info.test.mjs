@@ -631,6 +631,16 @@ test('public page owner name resolves in guest and private mentions while code r
 
   h.calls.length = 0;
   await h.guest.default({
+    guest_query_id: 'guest-public-owner-bare-name',
+    chat: { id: -100123, type: 'supergroup' },
+    from: { id: 765432, language_code: 'ar' },
+    text: '@RichCustomizebot الصفحة العامة',
+  }, { update: { update_id: 9033 } });
+  guestResult = h.calls.filter((call) => call.method === 'answerGuestQuery').at(-1).args.result;
+  assert.equal(guestResult.id, 'page-public-owner-code');
+
+  h.calls.length = 0;
+  await h.guest.default({
     guest_query_id: 'guest-public-owner-code',
     chat: { id: -100123, type: 'supergroup' },
     from: { id: 999999, language_code: 'ar' },
@@ -666,6 +676,16 @@ test('guest page mentions always answer missing names and private mentions resol
     buttons: [],
     buttonsPerRow: 1,
   });
+  h.records.legacyStates.push({
+    namespace: 'error_log',
+    payload: {
+      enabled: true,
+      chat_id: -100999,
+      title: 'Error channel',
+      last_error_key: null,
+      last_error_at: 0,
+    },
+  });
 
   await h.guest.default({
     guest_query_id: 'guest-missing-page-name',
@@ -676,6 +696,11 @@ test('guest page mentions always answer missing names and private mentions resol
   const missing = h.calls.filter((call) => call.method === 'answerGuestQuery').at(-1).args.result;
   assert.equal(missing.id, 'page-unavailable');
   assert.match(missing.input_message_content.message_text, /تعذر فتح الصفحة/);
+  const guestErrorChannel = h.calls.find((call) =>
+    call.method === 'sendRichMessage' && call.args.chat_id === -100999);
+  assert.ok(guestErrorChannel);
+  assert.match(JSON.stringify(guestErrorChannel.args.rich_message), /تنبيه اسم أو كود صفحة في وضع الضيف/);
+  assert.doesNotMatch(JSON.stringify(guestErrorChannel.args.rich_message), /اسم غير موجود/);
 
   h.calls.length = 0;
   await h.message.default({
@@ -717,6 +742,10 @@ test('guest page mentions always answer missing names and private mentions resol
   assert.ok(h.calls.some((call) =>
     call.method === 'sendMessage'
     && call.args.text.includes('تعذر فتح الصفحة')));
+  const privateErrorChannel = h.calls.find((call) =>
+    call.method === 'sendRichMessage' && call.args.chat_id === -100999);
+  assert.ok(privateErrorChannel);
+  assert.match(JSON.stringify(privateErrorChannel.args.rich_message), /تنبيه اسم أو كود صفحة في المحادثة الخاصة/);
 });
 
 test('@RichCustomizebot @username uses the same stored profile lookup as /info', async () => {

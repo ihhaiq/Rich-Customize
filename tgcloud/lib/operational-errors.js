@@ -201,6 +201,20 @@ export function explainOperationalError(error, context = {}) {
     return guide('PAGE_NOT_FOUND','expected','الصفحة غير موجودة أو انحذفت. حدّث قائمة صفحاتك.',
       'The page no longer exists. Refresh your saved pages.',
       'معرّف الصفحة لم يعد مرتبطاً بصفحة محفوظة.','أعد تحميل الصفحات ولا تنفذ العملية على معرّف قديم.');
+  if (/PAGE_LOOKUP_MISSING/i.test(value))
+    return guide('PAGE_LOOKUP_MISSING','benign',
+      'تعذر فتح الصفحة: الاسم أو الكود غير متاح لهذا الحساب.',
+      'The page could not be opened: the name or code is not available to this account.',
+      'لم تطابق الصفحة اسماً مملوكاً للمستخدم أو كوداً مرئيًا له.',
+      'تحقق من الاسم/الكود وحالة ظهور الصفحة، ولا تسجل مطابقة غير موجودة كخلل تقني.',
+      {silent:true});
+  if (/PAGE_LOOKUP_RENDER_MISSING/i.test(value))
+    return guide('PAGE_LOOKUP_RENDER_MISSING','internal',
+      'تم العثور على الصفحة لكن تعذر بناؤها للعرض.',
+      'The page was found but could not be rendered.',
+      'تطابقت الصفحة أو الكود، لكن فشل فحص الظهور أو بناء Rich Message.',
+      'راجع نتيجة savedPageQueryResult وصلاحية الصفحة وبياناتها المخزونة.',
+      {silent:false});
   const normalized = normalizePublishError(error, { kind:'chat' });
   if (normalized.code !== 'PUBLISH_FAILED') {
     const actions = {

@@ -19,7 +19,7 @@ import {
   textData,
 } from 'lib/editor-blocks';
 import { alignLinkedAnchors, newAnchorData } from 'lib/editor-anchors';
-import { messageHtmlText, messageRichText } from 'lib/rich-text';
+import { messageHtmlText, messageRichText, richTextToHtml } from 'lib/rich-text';
 import { buildEditorGuideRichMessage, editorGuideFallback } from 'lib/editor-guide';
 import { buildInputRichMessage } from 'lib/editor-renderer';
 import { loadEditorSession } from 'lib/editor-session';
@@ -2198,7 +2198,7 @@ async function handleGroupButtonMessage(message, config) {
   return true;
 }
 
-async function sendScreen(chatId, text, buttons, messageId = null) {
+async function sendScreen(chatId, text, buttons, messageId = null, parseMode = null) {
   const rows = (Array.isArray(buttons) ? buttons : [])
     .map((row) => Array.isArray(row) ? row.filter(Boolean) : [row].filter(Boolean))
     .filter((row) => row.length);
@@ -2209,6 +2209,7 @@ async function sendScreen(chatId, text, buttons, messageId = null) {
         chat_id: chatId,
         message_id: messageId,
         text,
+        ...(parseMode ? { parse_mode: parseMode } : {}),
         reply_markup: replyMarkup,
       });
       return Number(messageId);
@@ -2218,7 +2219,12 @@ async function sendScreen(chatId, text, buttons, messageId = null) {
       console.warn('Could not edit auto-completion menu', error?.code || error?.name || 'Error');
     }
   }
-  const sent = await api.sendMessage({ chat_id: chatId, text, reply_markup: replyMarkup });
+  const sent = await api.sendMessage({
+    chat_id: chatId,
+    text,
+    ...(parseMode ? { parse_mode: parseMode } : {}),
+    reply_markup: replyMarkup,
+  });
   const sentMessageId = Number(sent?.message_id);
   return Number.isSafeInteger(sentMessageId) && sentMessageId > 0 ? sentMessageId : null;
 }
@@ -2268,8 +2274,16 @@ async function showAutoCompletionHome(query) {
 
 function channelsToolsContent(locale, backCallback) {
   const sectionName = featureText(locale, 'featureName').split('|')[0].trim();
+  const text = richTextToHtml([
+    { type: 'bold', text: featureText(locale, 'channelsToolsTitle') },
+    '\n\n',
+    { type: 'bold', text: sectionName },
+    ' : ',
+    featureText(locale, 'description'),
+    '\n\n',
+  ]);
   return {
-    text: featureText(locale, 'features'),
+    text,
     buttons: [
       callbackButton(sectionName, 'r:auto:entry'),
       callbackButton('🔙 رجوع', backCallback),
@@ -2279,7 +2293,7 @@ function channelsToolsContent(locale, backCallback) {
 
 export async function openChannelsTools(chatId, languageCode) {
   const content = channelsToolsContent(languageCode, 'r:tool:open');
-  await sendScreen(chatId, content.text, content.buttons);
+  await sendScreen(chatId, content.text, content.buttons, null, 'HTML');
 }
 
 async function showChannelsTools(query) {
@@ -2291,6 +2305,7 @@ async function showChannelsTools(query) {
     content.text,
     content.buttons,
     query.message.message_id || null,
+    'HTML',
   );
 }
 

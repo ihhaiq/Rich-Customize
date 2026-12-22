@@ -1,3 +1,23 @@
+## 2026-12-22 - إصلاح أزرار RichText داخل التذييل الحواري
+
+- **التغيير:** يمنع كيان URL جزئيًا من تقسيم علامة الزر المضمن قبل تحويل
+  نص التذييل إلى RichText؛ تبقى كيانات التنسيق المحيطة محفوظة. أضيف اختبار
+  لمسار إدخال التذييل عبر المحرر حتى حمولة المعاينة.
+- **السبب:** Telegram قد يرفق كيان URL تلقائيًا بالرابط داخل `{...}`؛ كان
+  ذلك يقسم العلامة إلى أجزاء، فتظهر خامًا بدل زر RichText قابل للضغط.
+- **الملفات:** `tgcloud/lib/rich-text.js`,
+  `tgcloud/lib/editor-block-flow.js`,
+  `tests/serverless/editor-inline-button-flow.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح
+  `node --experimental-vm-modules --test tests/serverless/editor-inline-button-flow.test.mjs tests/serverless/large-button-block.test.mjs`
+  (23/23)، ونجح `git diff --check`.
+- **GitHub/النشر:** أذن المالك بالنشر إلى `@RichCustomizebot`. فشلت محاولتا
+  `npm.cmd run deploy` قبل الرفع بسبب تعذر الوصول إلى
+  `https://cloud.telegram.org`. أكد `tgcloud status` بقاء التطبيق
+  `app8416656269` على revision 323 وبقاء الملفين ضمن الفرق المعلّق. لا commit
+  أو GitHub push أو نشر Telegram Serverless. يلزم إذن جديد قبل أي محاولة نشر
+  أخرى.
+
 ## 2026-12-22 - إبراز أسماء الأدوات وحقوق النشر
 
 - **التغيير:** أضيفت علامة © إلى أزرار الحقوق وإلى اسم الزر في الشرح.

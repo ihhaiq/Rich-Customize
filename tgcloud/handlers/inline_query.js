@@ -28,6 +28,17 @@ export default async function (query, ctx = {}) {
     }
     const resolved = await resolveSavedPageReference(raw, query?.from?.id);
     if (resolved.status !== 'found') {
+      if (resolved.status === 'missing') {
+        await logError(
+          'inline_query.lookup_missing',
+          new Error('PAGE_LOOKUP_MISSING: inline lookup did not resolve'),
+          {
+            updateId,
+            userId: query?.from?.id,
+            extra: 'lookup_kind=' + (normalizePageCode(raw) ? 'code' : 'name'),
+          },
+        );
+      }
       await api.answerInlineQuery({
         inline_query_id: query.id,
         results: resolved.status === 'ambiguous'
@@ -54,6 +65,17 @@ export default async function (query, ctx = {}) {
         userId: query?.from?.id,
         extra: pageId ? 'page=' + pageId : null,
       });
+    }
+    if (!result) {
+      await logError(
+        'page_lookup.inline_render_missing',
+        new Error('PAGE_LOOKUP_RENDER_MISSING: resolved inline page could not be rendered'),
+        {
+          updateId,
+          userId: query?.from?.id,
+          extra: 'resolved_page_id=' + String(pageId || ''),
+        },
+      );
     }
     await api.answerInlineQuery({
       inline_query_id: query.id,

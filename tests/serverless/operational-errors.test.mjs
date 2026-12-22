@@ -162,6 +162,23 @@ test('unexpected code errors are reported as technical defects', () => {
   assert.match(result.reason, /استيراد/);
   assert.doesNotMatch(userOperationalError(e, 'ar'), /logError|ReferenceError/);
 });
+test('missing saved-page lookup is benign and not a technical defect', () => {
+  const result = explainOperationalError(
+    new Error('PAGE_LOOKUP_MISSING: Saved page code lookup did not resolve'),
+  );
+  assert.equal(result.code, 'PAGE_LOOKUP_MISSING');
+  assert.equal(result.kind, 'benign');
+  assert.equal(result.expected, true);
+  assert.equal(result.silent, true);
+});
+test('resolved page render failure is classified as a technical incident', () => {
+  const result = explainOperationalError(
+    new Error('PAGE_LOOKUP_RENDER_MISSING: resolved page could not be rendered'),
+  );
+  assert.equal(result.code, 'PAGE_LOOKUP_RENDER_MISSING');
+  assert.equal(result.kind, 'internal');
+  assert.equal(result.expected, false);
+});
 test('unknown failures have a safe fallback without revealing technical text', () => {
   const e = new Error('SECRET_INTERNAL_DATABASE_MESSAGE');
   assert.equal(explainOperationalError(e).code, 'UNCLASSIFIED_ERROR');

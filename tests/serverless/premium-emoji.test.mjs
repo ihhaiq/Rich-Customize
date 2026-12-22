@@ -57,7 +57,8 @@ test('disabling premium emoji during an active flow returns to tools and stops c
   assert.equal(h.get().state, 'managing');
   assert.equal(h.get().addPayload.premiumEmoji, undefined);
   const tools = [...h.calls].reverse().find(call =>
-    call.method === 'editMessageText' && call.args.text === h.ui.editorCopy('ar').toolsText);
+    call.method === 'editMessageText' && call.args.text === h.ui.editorCopy('ar').toolsTextHtml);
+  assert.equal(tools.args.parse_mode, 'HTML');
   assert.equal(
     tools.args.reply_markup.inline_keyboard.flat()
       .some(button => button.callback_data === 'r:emoji:open'),
@@ -78,7 +79,8 @@ test('returning from premium emoji preserves editor-origin button management vis
   await h.press('back');
 
   const tools = [...h.calls].reverse().find(call =>
-    call.method === 'editMessageText' && call.args.text === h.ui.editorCopy('ar').toolsText);
+    call.method === 'editMessageText' && call.args.text === h.ui.editorCopy('ar').toolsTextHtml);
+  assert.equal(tools.args.parse_mode, 'HTML');
   assert.equal(tools.args.reply_markup.inline_keyboard.flat()
     .some(button => button.callback_data === 'r:buttons'), true);
 });

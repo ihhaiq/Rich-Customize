@@ -63,3 +63,21 @@ test('exact page codes beat colliding names; explicit page command preserves use
   assert.deepEqual(named,{reference:'reference',preferName:true,preferCode:false,codeCandidates:[]});
   assert.deepEqual(await d.resolveSavedPageReference(named.reference,1,named.codeCandidates,named),{status:'found',pageId:'plain'});
 });
+
+test('code-shaped owner page names work before guest code fallback', async () => {
+  const d = delivery([
+    ...rows,
+    { pageId: 'abc123', ownerId: 1, title: 'MyPage', visibility: 'private' },
+  ]);
+  assert.deepEqual(
+    await d.resolveSavedPageReference('MyPage', 1),
+    { status: 'found', pageId: 'abc123' },
+  );
+  assert.deepEqual(
+    await d.resolveSavedPageReference('MyPage', 1, ['MyPage'], {
+      preferName: false,
+      preferCode: false,
+    }),
+    { status: 'found', pageId: 'abc123' },
+  );
+});

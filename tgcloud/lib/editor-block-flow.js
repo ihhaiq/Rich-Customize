@@ -57,6 +57,7 @@ import {
   findUserButtonMarkers,
   messageHtmlText,
   messageRichText,
+  messageWithoutPartialInlineButtonEntities,
   plainRichText,
   resolveUserButtonMarker,
   richTextToHtml,
@@ -163,13 +164,14 @@ async function answerExpired(query) {
   });
 }
 
-async function editMessage(chatId, messageId, content, replyMarkup) {
+async function editMessage(chatId, messageId, content, replyMarkup, parseMode = null) {
   try {
     const rich = content && typeof content === 'object' && Array.isArray(content.blocks);
     await api.editMessageText({
       chat_id: chatId,
       message_id: messageId,
       ...(rich ? { rich_message: content } : { text: content }),
+      ...(parseMode ? { parse_mode: parseMode } : {}),
       reply_markup: replyMarkup,
     });
   } catch (error) {
@@ -768,7 +770,7 @@ export async function openEditorToolsPanel(
     : { toolsMenuManageButtons: showManageButtons };
   const branding = await getBrandingSettings(userId);
   const premiumEmojiEnabled = await isPremiumEmojiEnabled();
-  const text = editorCopy(language).toolsText;
+  const text = editorCopy(language).toolsTextHtml;
   const replyMarkup = buildEditorToolsKeyboard(language, {
     ...branding,
     premiumEmojiEnabled,
@@ -778,6 +780,7 @@ export async function openEditorToolsPanel(
     const sent = await api.sendMessage({
       chat_id: chatId,
       text,
+      parse_mode: 'HTML',
       reply_markup: replyMarkup,
     });
     const messageId = Number(sent?.message_id);
@@ -798,6 +801,7 @@ export async function openEditorToolsPanel(
     session.managementMessageId,
     text,
     replyMarkup,
+    'HTML',
   );
   return true;
 }
@@ -1948,6 +1952,9 @@ export async function handleEditorBlockMessage(message) {
   const inputMessage = richFooterInput
     ? { ...message, text: richFooterInput.text, entities: [] }
     : message;
+  const textInputMessage = inputType === 'footer'
+    ? messageWithoutPartialInlineButtonEntities(inputMessage)
+    : inputMessage;
 
   if (
     typeof inputMessage.text === 'string'
@@ -1976,8 +1983,8 @@ export async function handleEditorBlockMessage(message) {
       inputMessage,
       type,
       headingSize,
-      messageRichText(inputMessage),
-      richFooterInput?.html ?? messageHtmlText(inputMessage),
+      messageRichText(textInputMessage),
+      richFooterInput?.html ?? messageHtmlText(textInputMessage),
     );
     await finishAdd(userId, session, message, makeBlock(type, data), code);
     return true;
@@ -2003,8 +2010,8 @@ export async function handleEditorBlockMessage(message) {
     inputMessage,
     type,
     headingSize,
-    messageRichText(inputMessage),
-    richFooterInput?.html ?? messageHtmlText(inputMessage),
+    messageRichText(textInputMessage),
+    richFooterInput?.html ?? messageHtmlText(textInputMessage),
   );
   const blocks = JSON.parse(JSON.stringify(session.blocks || []));
   const updatedBlock = replaceBlockData(blocks, block.id, replacement, 'generated');
