@@ -58,8 +58,14 @@
     let value = "";
     const typed = spec.match(/^([\w-]+(?:\s+[\w-]+)*)\s*:\s*(.*)$/s);
     if (typed) {
-      type = ALIASES[typed[1].toLowerCase()] || typed[1].toLowerCase();
-      value = typed[2].trim();
+      const resolvedType = ALIASES[typed[1].toLowerCase()] || typed[1].toLowerCase();
+      if (BUTTON_TYPES[resolvedType]) {
+        type = resolvedType;
+        value = typed[2].trim();
+      } else {
+        type = "url";
+        value = spec;
+      }
     } else {
       const pieces = spec.split(/\s+/, 2);
       if (newSyntax) {

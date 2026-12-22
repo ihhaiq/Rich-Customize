@@ -2648,7 +2648,7 @@
 - **التغيير:** أصلح محلل الأزرار المضمنة في محرر Mini App ليقبل صيغة الشرطة
   `{اسم الزر - الرابط}` وصيغة النقطتين `{اسم الزر:url:الرابط}`، ويحوّل زر
   التذييل إلى نواة زر مرئية بدل إظهار العلامات كنص خام. رُفع رقم نسخة
-  `inline_text_tools.js` إلى `0.3.77` لمنع WebView من الاستمرار بعرض الأصل المخزّن.
+  `inline_text_tools.js` إلى `0.3.78` لمنع WebView من الاستمرار بعرض الأصل المخزّن.
 - **السبب:** كان محلل الواجهة يتعرف فقط على صيغة النقطتين، رغم أن الدليل
   وخادم Telegram يدعمان صيغة الشرطة أيضًا، ما تسبب في تفاوت ظهور زر التذييل.
 - **الملفات:** `app/miniapp_static/inline_text_tools.js`,
@@ -2656,6 +2656,6 @@
   `tests/serverless/large-button-block.test.mjs`,
   `tests/serverless/miniapp-inline-button-selection.test.mjs`,
   `tests/serverless/channel-post-edit-import.test.mjs`, `md_files/log.md`.
-- **التحقق:** نجح `npm run test:ci` الكامل، نجحت اختبارات الأزرار
-  واستيراد القناة (66/66)، ونجح `git diff --check`.
+- **التحقق:** نجح `npm run test:ci` الكامل، نجحت اختبارات المحلل والأزرار
+  واستيراد القناة (53/53 في الفحص المركّز)، ونجح `git diff --check`.
 - **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram.
