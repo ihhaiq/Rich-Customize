@@ -36,10 +36,12 @@ test('Christmas gift copy uses the requested Arabic/new-year and localized Chris
  const h=await fixture();
  const arabic=h.birthday.christmasAnnouncement('ar',{campaign:'christmas-2026-12'});
  assert.equal(arabic.is_rtl,true);
- assert.deepEqual(Array.from(arabic.blocks,block=>block.type),['heading','divider','buttons']);
+ assert.deepEqual(Array.from(arabic.blocks,block=>block.type),['heading','divider','paragraph','details','buttons']);
  assert.equal(arabic.blocks[0].text,'هدية رأس السنة ❄️🥳');
- assert.equal(arabic.blocks[2].buttons[0].text,'تفعيل الهدية');
- assert.match(arabic.blocks[2].buttons[0].callback_data,/^gift:activate:christmas-/);
+ assert.equal(arabic.blocks[2].text,'٣ أشهر من اشتراك التذكرة الذهبية بشكل مجاني');
+ assert.equal(arabic.blocks[3].summary,'ستحصل على ..');
+ assert.equal(arabic.blocks[4].buttons[0].text,'تفعيل الهدية');
+ assert.match(arabic.blocks[4].buttons[0].callback_data,/^gift:activate:christmas-/);
 
  for(const [lang,heading] of [
   ['en','Christmas gift ❄️🥳'],
@@ -48,14 +50,14 @@ test('Christmas gift copy uses the requested Arabic/new-year and localized Chris
  ]) {
   const rich=h.birthday.christmasAnnouncement(lang,{campaign:'christmas-2026-12'});
   assert.equal(rich.blocks[0].text,heading);
-  assert.equal(rich.blocks[2].buttons[0].style,'primary');
+  assert.equal(rich.blocks[4].buttons[0].style,'primary');
  }
 });
 test('Christmas previews use a public callback and do not require developer access',async()=>{
  const h=await fixture();
  const arabic=h.birthday.christmasAnnouncement('ar',{preview:true});
- assert.equal(arabic.blocks[2].buttons[0].callback_data,'christmas:preview');
- assert.doesNotMatch(arabic.blocks[2].buttons[0].callback_data,/^dev:/);
+ assert.equal(arabic.blocks[4].buttons[0].callback_data,'christmas:preview');
+ assert.doesNotMatch(arabic.blocks[4].buttons[0].callback_data,/^dev:/);
 });
 test('Chinese regional tags normalize to Simplified or Traditional Christmas copy',async()=>{
  const h=await fixture();

@@ -110,12 +110,28 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
     return {is_rtl:true,blocks:[
       {type:'heading',size:1,text:'هدية رأس السنة ❄️🥳'},
       {type:'divider'},
+      {type:'paragraph',text:'٣ أشهر من اشتراك التذكرة الذهبية بشكل مجاني'},
+      {type:'details',summary:'ستحصل على ..',blocks:[
+        {type:'paragraph',text:'حتى 32٬768 حرفاً للرسالة الواحدة'},
+        {type:'paragraph',text:'حتى 500 بلوكاً و16 مستوى تداخل'},
+        {type:'paragraph',text:'حتى 50 مرفقاً و20 عموداً في الجدول'},
+        {type:'paragraph',text:'150 صفحة محفوظة و50 حزمة إيموجي'},
+        {type:'paragraph',text:'إزالة العلامة التجارية وأهلية الوصول المبكر لـGolden'},
+      ]},
       {type:'buttons',buttons:[{text:'تفعيل الهدية',callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
     ]};
   }
   return {blocks:[
     {type:'heading',size:1,text:copy[0]},
     {type:'divider'},
+    {type:'paragraph',text:'3 months of Golden Ticket subscription free'},
+    {type:'details',summary:'You will get...',blocks:[
+      {type:'paragraph',text:'Up to 32,768 characters per message'},
+      {type:'paragraph',text:'Up to 500 blocks and 16 nesting levels'},
+      {type:'paragraph',text:'Up to 50 media attachments and 20 table columns'},
+      {type:'paragraph',text:'150 saved pages and 50 emoji packs'},
+      {type:'paragraph',text:'Branding removal and Golden early-access eligibility'},
+    ]},
     {type:'buttons',buttons:[{text:copy[1],callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
   ]};
 }
