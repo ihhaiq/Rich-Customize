@@ -57,6 +57,11 @@ test('Christmas previews use a public callback and do not require developer acce
  assert.equal(arabic.blocks[2].buttons[0].callback_data,'christmas:preview');
  assert.doesNotMatch(arabic.blocks[2].buttons[0].callback_data,/^dev:/);
 });
+test('Chinese regional tags normalize to Simplified or Traditional Christmas copy',async()=>{
+ const h=await fixture();
+ assert.equal(h.birthday.christmasAnnouncement('zh-CN',{campaign:'christmas-test'}).blocks[0].text,'圣诞礼物 ❄️🥳');
+ assert.equal(h.birthday.christmasAnnouncement('zh-TW',{campaign:'christmas-test'}).blocks[0].text,'聖誕禮物 ❄️🥳');
+});
 test('one announcement per eligible user, concurrent reminders do not duplicate, no auto activation',async()=>{
  const h=await fixture();
  h.records.usageUsers.push({userId:99,firstSeen:h.now+100});

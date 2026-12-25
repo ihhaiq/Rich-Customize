@@ -3,6 +3,7 @@ import { api, db } from 'sdk';
 import { eq } from 'sdk/db';
 import { goldenCampaigns, goldenClaims, usageUsers } from 'schema';
 import { isDeveloper } from 'lib/developer-access';
+import { resolveLanguage } from 'lib/i18n';
 
 export const GIFT_DURATION = 30 * 86400;
 // claimUntil=0 means no activation deadline; old deadlines are no longer enforced.
@@ -109,11 +110,16 @@ export async function receiveGiftReminder(source) {
 export async function handleGoldenGiftCallback(query) {
   if (String(query?.data||'')==='christmas:preview') {
     await api.answerCallbackQuery({callback_query_id:query.id});
-    const arabic=/^ar(?:[-_]|$)/i.test(String(query.from?.language_code||''));
+    const locale=resolveLanguage(query.from?.language_code);
+    const arabic=locale==='ar';
     await api.sendRichMessage({
       rich_message:{...(arabic?{is_rtl:true}:{}),blocks:[
-        {type:'heading',size:1,text:arabic?'معاينة Ephemeral — هدية رأس السنة ❄️🥳':'Ephemeral preview — Christmas gift ❄️🥳'},
-        {type:'paragraph',text:arabic?'هذه معاينة عامة ولا تُفعّل اشتراكاً.':'This is a public preview and does not activate a subscription.'},
+        {type:'heading',size:1,text:arabic?'معاينة Ephemeral — هدية رأس السنة ❄️🥳'
+          :(locale==='zh-hans'?'Ephemeral 预览 — 圣诞礼物 ❄️🥳'
+          :(locale==='zh-hant'?'Ephemeral 預覽 — 聖誕禮物 ❄️🥳':'Ephemeral preview — Christmas gift ❄️🥳'))},
+        {type:'paragraph',text:arabic?'هذه معاينة عامة ولا تُفعّل اشتراكاً.'
+          :(locale==='zh-hans'?'这是公开预览，不会激活订阅。'
+          :(locale==='zh-hant'?'這是公開預覽，不會啓用訂閱。':'This is a public preview and does not activate a subscription.'))},
       ]},
       ephemeral_message_parameters:{callback_query_id:query.id,replace_callback_query_message:true},
     });

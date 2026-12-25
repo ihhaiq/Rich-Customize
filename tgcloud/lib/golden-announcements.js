@@ -5,6 +5,7 @@ import { and, asc, desc, eq, gt, lt, lte, sql } from 'sdk/db';
 import { goldenCampaigns, goldenBroadcasts, goldenAnnouncements, legacyStates, usageUsers } from 'schema';
 import { logError } from 'lib/error-log';
 import { isDeveloper } from 'lib/developer-access';
+import { resolveLanguage } from 'lib/i18n';
 
 const now = () => Math.floor(Date.now()/1000);
 const BATCH_SIZE = 20;
@@ -103,10 +104,9 @@ const CHRISTMAS_COPY = {
   'zh-hant':['聖誕禮物 ❄️🥳','啟用禮物'],
 };
 export function christmasAnnouncement(languageCode, { preview=false, campaign=null }={}) {
-  const normalized=String(languageCode||'en').toLowerCase().replace(/_/g,'-');
-  const code=CHRISTMAS_COPY[normalized]?normalized:normalized.split('-')[0];
+  const code=resolveLanguage(languageCode);
   const copy=CHRISTMAS_COPY[code]||CHRISTMAS_COPY.en;
-  if (/^ar(?:[-_]|$)/i.test(String(languageCode||''))) {
+  if (code==='ar') {
     return {is_rtl:true,blocks:[
       {type:'heading',size:1,text:'هدية رأس السنة ❄️🥳'},
       {type:'divider'},
