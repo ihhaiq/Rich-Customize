@@ -32,6 +32,22 @@ test('Christmas campaign is developer-only and grants exactly 90 days from activ
   const claim=h.records.goldenClaims[0];
   assert.equal(claim.expiresAt-claim.activatedAt,90*86400);
 });
+test('Christmas public preview sends Ephemeral rich content without activation',async()=>{
+  const h=await fixture();
+  await h.gifts.handleGoldenGiftCallback({
+    id:'preview-query',
+    data:'christmas:preview',
+    from:{id:101,language_code:'ar'},
+    message:{chat:{id:-1001234567890,type:'channel'},message_id:77},
+  });
+  const sent=h.calls.find(call=>call.method==='sendRichMessage');
+  assert.ok(sent);
+  assert.deepEqual(sent.args.ephemeral_message_parameters,{
+    callback_query_id:'preview-query',
+    replace_callback_query_message:true,
+  });
+  assert.equal(h.records.goldenClaims.length,0);
+});
 test('manual claims are idempotent, expire individually, and do not overwrite paid subscriptions',async()=>{
   const h=await fixture(); await h.gifts.issueGoldenGift(developer,h.now);
   h.records.editorSubscriptions.push({userId:101,plan:'plus',status:'active',source:'richdonate:verified',expiresAt:h.now+40*86400});

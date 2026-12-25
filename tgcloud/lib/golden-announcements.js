@@ -110,13 +110,13 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
     return {is_rtl:true,blocks:[
       {type:'heading',size:1,text:'هدية رأس السنة ❄️🥳'},
       {type:'divider'},
-      {type:'buttons',buttons:[{text:'تفعيل الهدية',callback_data:preview?'dev:christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
+      {type:'buttons',buttons:[{text:'تفعيل الهدية',callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
     ]};
   }
   return {blocks:[
     {type:'heading',size:1,text:copy[0]},
     {type:'divider'},
-    {type:'buttons',buttons:[{text:copy[1],callback_data:preview?'dev:christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
+    {type:'buttons',buttons:[{text:copy[1],callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
   ]};
 }
 // Developer-only, single-recipient preview. Never creates a campaign, claim,

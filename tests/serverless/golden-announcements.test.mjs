@@ -51,6 +51,12 @@ test('Christmas gift copy uses the requested Arabic/new-year and localized Chris
   assert.equal(rich.blocks[2].buttons[0].style,'primary');
  }
 });
+test('Christmas previews use a public callback and do not require developer access',async()=>{
+ const h=await fixture();
+ const arabic=h.birthday.christmasAnnouncement('ar',{preview:true});
+ assert.equal(arabic.blocks[2].buttons[0].callback_data,'christmas:preview');
+ assert.doesNotMatch(arabic.blocks[2].buttons[0].callback_data,/^dev:/);
+});
 test('one announcement per eligible user, concurrent reminders do not duplicate, no auto activation',async()=>{
  const h=await fixture();
  h.records.usageUsers.push({userId:99,firstSeen:h.now+100});

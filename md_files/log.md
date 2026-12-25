@@ -16,6 +16,10 @@
   `node --experimental-vm-modules --test tests/serverless/golden-announcements.test.mjs tests/serverless/golden-gifts.test.mjs tests/serverless/developer-panel.test.mjs`
   (61/61). نجح فحص imports منفصل، ويبلغ تعداد وحدات tgcloud 100 بالتحقق الحالي،
   أي حد منصة 100 غير متجاوز. يلزم تحقق Telegram Ephemeral حي وdeployment منفصل.
+- **تحديث Ephemeral للمعاينة:** فصلت معاينة القناة العامة عن callback لوحة المطور:
+  تستخدم معاينة زراً عاماً `christmas:preview` ويرسل رد rich مؤقتاً من خلال
+  `ephemeral_message_parameters` دون تفعيل اشتراك. فحصت محلياً الإرسال المؤقت
+  وعدم إنشاء claim؛ يلزم اختبار Telegram حي في @richtests.
 - **GitHub/النشر:** تغيير محلي؛ لم يتم commit أو GitHub push أو نشر Telegram.
 
 - **التغيير:** أضيفت حالة D1 وتحكم RCB1 لجدولة تذكير الميزات: إجراء فحص أولي

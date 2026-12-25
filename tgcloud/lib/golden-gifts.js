@@ -107,6 +107,18 @@ export async function receiveGiftReminder(source) {
   return true;
 }
 export async function handleGoldenGiftCallback(query) {
+  if (String(query?.data||'')==='christmas:preview') {
+    await api.answerCallbackQuery({callback_query_id:query.id});
+    const arabic=/^ar(?:[-_]|$)/i.test(String(query.from?.language_code||''));
+    await api.sendRichMessage({
+      rich_message:{...(arabic?{is_rtl:true}:{}),blocks:[
+        {type:'heading',size:1,text:arabic?'معاينة Ephemeral — هدية رأس السنة ❄️🥳':'Ephemeral preview — Christmas gift ❄️🥳'},
+        {type:'paragraph',text:arabic?'هذه معاينة عامة ولا تُفعّل اشتراكاً.':'This is a public preview and does not activate a subscription.'},
+      ]},
+      ephemeral_message_parameters:{callback_query_id:query.id,replace_callback_query_message:true},
+    });
+    return true;
+  }
   const match=String(query?.data||'').match(/^gift:(show|activate)(?::([0-9A-Za-z_-]+))?$/);
   if(!match)return false;
   const target=match[2]||'legacy';
