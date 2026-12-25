@@ -79,6 +79,23 @@ test('Christmas public preview sends Ephemeral rich content without activation',
   });
   assert.equal(h.records.goldenClaims.length,0);
 });
+test('Christmas channel activation uses private fallback when Ephemeral is not allowed',async()=>{
+  const h=await fixture();
+  h.apiState.richSendError='EPHEMERAL_QUERY_NOT_ALLOWED';
+  await h.gifts.handleGoldenGiftCallback({
+    id:'channel-gift-query',
+    data:'gift:activate:christmas-2026-12',
+    from:{id:101,language_code:'en'},
+    message:{chat:{id:-1004339567896,type:'channel'},message_id:79},
+  });
+  assert.ok(h.calls.some(call=>call.method==='sendMessage'
+    &&call.args.chat_id===101
+    &&call.args.reply_markup?.inline_keyboard?.[0]?.[0]?.url
+      ==='https://t.me/RichCustomizebot?start=cgift_christmas-2026-12'));
+  assert.ok(h.calls.some(call=>call.method==='answerCallbackQuery'
+    &&call.args.callback_query_id==='channel-gift-query'
+    &&call.args.show_alert===true));
+});
 test('Christmas translate callback sends a localized Ephemeral campaign',async()=>{
   const h=await fixture();
   await h.gifts.handleGoldenGiftCallback({

@@ -175,6 +175,7 @@ function errorTypeTitle(scope) {
     'christmas.gift.translate_participant': 'بوت غير مشارك أثناء ترجمة هدية الكريسماس',
     'christmas.gift.translate_private_fallback': 'تعذر إرسال fallback خاص لترجمة هدية الكريسماس',
     'christmas.gift.channel': 'تعذر عرض هدية الكريسماس في القناة',
+    'christmas.gift.channel_private_fallback': 'تعذر إرسال fallback خاص لهدية الكريسماس',
     'christmas.gift.start': 'تعذر تفعيل هدية الكريسماس',
     'request_guard.claim': 'خطأ حماية الطلبات',
     'editor.premium_emoji.pack': 'خطأ تحميل حزمة إيموجي',

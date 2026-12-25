@@ -228,9 +228,36 @@ export async function handleGoldenGiftCallback(query) {
       });
     } catch(error) {
       await logError('christmas.gift.channel',error,{userId:query?.from?.id,chatId:query?.message?.chat?.id,callbackData:query?.data});
+      const description=String(error?.description||error?.message||error);
+      const ephemeralUnavailable=/EPHEMERAL_QUERY_NOT_ALLOWED|BOT_NOT_PARTICIPANT|bot.*not.*participant/i.test(description);
+      if (ephemeralUnavailable) {
+        const fallback={
+          ar:['افتح البوت في الخاص لإكمال هدية الكريسماس.','فتح البوت'],
+          en:['Open the bot in private chat to continue the Christmas gift.','Open bot'],
+          es:['Abre el bot en privado para continuar con el regalo.','Abrir bot'],
+          de:['Öffne den Bot privat, um das Geschenk fortzusetzen.','Bot öffnen'],
+          'zh-hans':['请在私聊中打开机器人以继续领取圣诞礼物。','打开机器人'],
+          'zh-hant':['請在私人對話中開啟機器人以繼續領取聖誕禮物。','開啟機器人'],
+        }[locale]||['Open the bot in private chat to continue the Christmas gift.','Open bot'];
+        try {
+          await api.sendMessage({
+            chat_id:query.from.id,
+            text:withSupportContact(fallback[0]),
+            reply_markup:{inline_keyboard:[[{text:fallback[1],url:'https://t.me/RichCustomizebot?start=cgift_'+target}]]},
+          });
+        } catch(privateError) {
+          await logError('christmas.gift.channel_private_fallback',privateError,{userId:query?.from?.id,chatId:query?.message?.chat?.id,callbackData:query?.data});
+        }
+        await api.answerCallbackQuery({
+          callback_query_id:query.id,
+          text:fallback[0],
+          show_alert:true,
+        });
+        return true;
+      }
       await api.answerCallbackQuery({callback_query_id:query.id,text:withSupportContact(ar
-        ? 'تعذر عرض هدية الكريسماس. حاول مجدداً أو تواصل مع الدعم.'
-        : 'Could not show the Christmas gift. Try again or contact support.'),show_alert:true});
+        ? 'تعذر عرض هدية الكريسماس. تواصل مع الدعم.'
+        : 'Could not show the Christmas gift. Contact support.'),show_alert:true});
     }
     return true;
   }

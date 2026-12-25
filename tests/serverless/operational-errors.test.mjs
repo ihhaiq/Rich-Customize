@@ -26,6 +26,14 @@ test('BOT_NOT_PARTICIPANT is classified for Ephemeral Christmas callbacks', () =
   assert.equal(result.expected,true);
 });
 
+test('EPHEMERAL_QUERY_NOT_ALLOWED is classified instead of unclassified', () => {
+  const result=explainOperationalError(
+    new Error('BotApiError [400]: Bad Request: EPHEMERAL_QUERY_NOT_ALLOWED'),
+  );
+  assert.equal(result.code,'EPHEMERAL_QUERY_NOT_ALLOWED');
+  assert.equal(result.expected,true);
+});
+
 test('expired callbacks and unchanged edits are harmless, not internal errors', () => {
   for (const [message, code] of [
     ['Bad Request: query is too old and response timeout expired', 'CALLBACK_EXPIRED'],

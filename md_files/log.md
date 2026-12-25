@@ -36,6 +36,10 @@
 - **تصنيف BOT_NOT_PARTICIPANT التشغيلي:** أُضيفت معالجة صريحة في
   `operational-errors.js` وعنوان سجل في `error-log.js`؛ الاختبارات تثبت أن Telegram
   rejection هذا لا يظهر كـUNCLASSIFIED_ERROR.
+- **معالجة EPHEMERAL_QUERY_NOT_ALLOWED في قناة الهدية:** أُضيف تصنيف تشغيلي،
+  وfallback خاص للمستخدم برابط `/start=cgift_<campaign>` عند رفض Telegram
+  Ephemeral لهذا callback، بدل رسالة «حاول مجدداً». اختبارات golden-gifts
+  وoperational-errors تغطي الردين.
 - **تحسين fallback ترجمة Christmas:** عند رفض Ephemeral بسبب عدم المشاركة،
   تغيّر النص ليشرح أن النسخة المؤقتة لا تُعرض في هذه المحادثة ويوجه المستخدم
   إلى الخاص للوصول للترجمة، بدل وصف المشكلة بأنها خطأ قابل للإصلاح بإعادة الضغط.

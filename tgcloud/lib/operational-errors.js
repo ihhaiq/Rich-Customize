@@ -171,6 +171,12 @@ export function explainOperationalError(error, context = {}) {
       'The bot is not a participant in this chat, so the temporary message could not be shown. Add the bot to the chat or open the bot in private chat.',
       'Telegram رفض عرض Ephemeral لأن Bot API لا يرى البوت مشاركاً في المحادثة/القناة المستهدفة.',
       'تحقق من عضوية البوت ونوع المحادثة، ولا تعاود الإرسال الأعمى؛ استخدم fallback خاص أو قناة قابلة للاستخدام.');
+  if (/EPHEMERAL_QUERY_NOT_ALLOWED/i.test(value))
+    return guide('EPHEMERAL_QUERY_NOT_ALLOWED','expected',
+      'هذه المحادثة أو الاستعلام لا يسمح بعرض رد مؤقت. استخدم الرابط الخاص لإكمال العملية.',
+      'This chat or callback does not allow a temporary response. Use the private link to continue.',
+      'Telegram رفض Ephemeral للـcallback في سياق المحادثة؛ قد يكون direct-messages أو callback بدون صلاحية/دعم مؤقت.',
+      'لا تعاود الإرسال الأعمى؛ استخدم fallback خاص أو قناة مناسبة للاختبار.');
   if (/STICKERSET_INVALID|STICKERSET_NOT_FOUND|STICKER_SET_INVALID|sticker set not found/i.test(value))
     return guide('EMOJI_PACK_UNAVAILABLE','expected','رابط حزمة الإيموجي غير صالح أو انحذفت الحزمة.','The emoji pack link is invalid or the pack was removed.',
       'حزمة الملصقات غير موجودة أو لم يعد الوصول إليها متاحاً.','اطلب رابطاً صالحاً وتأكد من اسم مجموعة الملصقات.');
