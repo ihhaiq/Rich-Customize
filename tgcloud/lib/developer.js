@@ -55,7 +55,8 @@ const BROADCAST_ACTIVE_NAMESPACE = 'developer_broadcast:v1:active';
 const BROADCAST_MEMBERSHIP_CHANNEL = '@RichCustomize';
 const BROADCAST_CONTROL_CHAT_ID = -1003993506865;
 const BROADCAST_CONTROL_RELAY_BOT = 'Richminiappsbot';
-const CHRISTMAS_CHANNEL = '@richtests';
+const CHRISTMAS_PREVIEW_CHANNEL = '@richtests';
+const CHRISTMAS_CHANNEL = '@RichCustomize';
 const CONTRIBUTOR_STATE_NAMESPACE = 'about:contributors:v1';
 const CONTRIBUTOR_LIMIT = 50;
 const BETA_PAGE_SIZE = 10;
@@ -561,10 +562,10 @@ async function previewChristmasLocales(chatId) {
   await api.sendMessage({chat_id:chatId,text:'معاينة أعلى 5 لغات حسب الاستخدام:\n'
     +(locales.map((item,index)=>`${index+1}. ${item.locale} — ${item.total}`).join('\n')||'لا توجد إحصاءات لغات كافية.')});
   await api.sendRichMessage({
-    chat_id:CHRISTMAS_CHANNEL,
+    chat_id:CHRISTMAS_PREVIEW_CHANNEL,
     rich_message:christmasAnnouncement('en',{preview:true}),
   });
-  await api.sendMessage({chat_id:chatId,text:'تم إرسال منشور معاينة واحد إلى قناة '+CHRISTMAS_CHANNEL+'.'});
+  await api.sendMessage({chat_id:chatId,text:'تم إرسال منشور معاينة واحد إلى قناة '+CHRISTMAS_PREVIEW_CHANNEL+'.'});
 }
 
 async function showBackupMenu(query, chatId) {
