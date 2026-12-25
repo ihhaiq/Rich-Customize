@@ -3157,7 +3157,7 @@ export async function handleDeveloperCallback(query) {
     if (result.campaign) {
       await api.sendRichMessage({
         chat_id:CHRISTMAS_CHANNEL,
-        rich_message:christmasAnnouncement('ar',{campaign:result.campaign.month}),
+        rich_message:christmasAnnouncement('en',{campaign:result.campaign.month}),
       });
     }
     await sendPanel(chatId,

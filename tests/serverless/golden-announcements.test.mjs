@@ -52,6 +52,10 @@ test('Christmas gift copy uses the requested Arabic/new-year and localized Chris
   assert.equal(rich.blocks[0].text,heading);
   assert.equal(rich.blocks[4].buttons[0].style,'primary');
  }
+ const english=h.birthday.christmasAnnouncement('en',{campaign:'christmas-2026-12'});
+ assert.equal(english.blocks[5].text.type,'button');
+ assert.equal(english.blocks[5].text.button.text,'Translate');
+ assert.equal(english.blocks[5].text.button.callback_data,'christmas:translate:christmas-2026-12');
 });
 test('Christmas previews use a public callback and do not require developer access',async()=>{
  const h=await fixture();

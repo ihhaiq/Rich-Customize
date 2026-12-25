@@ -1,4 +1,4 @@
-import { ensureBirthdayBroadcast } from 'lib/golden-announcements';
+import { christmasAnnouncement, ensureBirthdayBroadcast } from 'lib/golden-announcements';
 import { api, db } from 'sdk';
 import { eq } from 'sdk/db';
 import { goldenCampaigns, goldenClaims, usageUsers } from 'schema';
@@ -108,6 +108,20 @@ export async function receiveGiftReminder(source) {
   return true;
 }
 export async function handleGoldenGiftCallback(query) {
+  const translateMatch=String(query?.data||'').match(/^christmas:translate(?::([0-9A-Za-z_-]+))?$/);
+  if (translateMatch) {
+    await api.answerCallbackQuery({callback_query_id:query.id});
+    const locale=resolveLanguage(query.from?.language_code);
+    const campaign=translateMatch[1]||null;
+    await api.sendRichMessage({
+      rich_message: {
+        ...christmasAnnouncement(locale,{campaign}),
+        ...(locale==='ar'?{is_rtl:true}:{}),
+      },
+      ephemeral_message_parameters:{callback_query_id:query.id,replace_callback_query_message:true},
+    });
+    return true;
+  }
   if (String(query?.data||'')==='christmas:preview') {
     await api.answerCallbackQuery({callback_query_id:query.id});
     const locale=resolveLanguage(query.from?.language_code);

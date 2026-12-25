@@ -121,7 +121,7 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
       {type:'buttons',buttons:[{text:'تفعيل الهدية',callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
     ]};
   }
-  return {blocks:[
+  const blocks=[
     {type:'heading',size:1,text:copy[0]},
     {type:'divider'},
     {type:'paragraph',text:'3 months of Golden Ticket subscription free'},
@@ -133,7 +133,17 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
       {type:'paragraph',text:'Branding removal and Golden early-access eligibility'},
     ]},
     {type:'buttons',buttons:[{text:copy[1],callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
-  ]};
+  ];
+  if (code==='en') {
+    blocks.push({
+      type:'paragraph',
+      text:{type:'button',button:{
+        text:'Translate',
+        callback_data:campaign?'christmas:translate:'+campaign:'christmas:translate',
+      }},
+    });
+  }
+  return {blocks};
 }
 // Developer-only, single-recipient preview. Never creates a campaign, claim,
 // broadcast, scheduler job or recipient list; callback is deliberately inert.
