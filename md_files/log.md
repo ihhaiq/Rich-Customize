@@ -43,6 +43,9 @@
 - **زر رابط الهدية بدلاً من callback Ephemeral:** زر Rich Text «translate A文»
   صار رابطاً خاصاً إلى `RichCustomizebot?start=cgift_<campaign>` حتى يكتمل
   تفعيل الاشتراك في الخاص ولا يعتمد على callback Ephemeral للترجمة.
+- **زر تفعيل داخل Ephemeral:** رسائل الترجمة تمرر خيار privateLink، فتستخدم
+  زر التفعيل رابطاً إلى الخاص بدل callback داخل Ephemeral؛ منشور القناة يبقى
+  callback مع fallback الخاص عند رفض Telegram للرد المؤقت.
 - **تحسين fallback ترجمة Christmas:** عند رفض Ephemeral بسبب عدم المشاركة،
   تغيّر النص ليشرح أن النسخة المؤقتة لا تُعرض في هذه المحادثة ويوجه المستخدم
   إلى الخاص للوصول للترجمة، بدل وصف المشكلة بأنها خطأ قابل للإصلاح بإعادة الضغط.

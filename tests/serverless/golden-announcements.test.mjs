@@ -68,6 +68,13 @@ test('Chinese regional tags normalize to Simplified or Traditional Christmas cop
  assert.equal(h.birthday.christmasAnnouncement('zh-CN',{campaign:'christmas-test'}).blocks[0].text,'圣诞礼物 ❄️🥳');
  assert.equal(h.birthday.christmasAnnouncement('zh-TW',{campaign:'christmas-test'}).blocks[0].text,'聖誕禮物 ❄️🥳');
 });
+test('Ephemeral Christmas activation uses a private URL instead of callback',async()=>{
+ const h=await fixture();
+ const rich=h.birthday.christmasAnnouncement('en',{campaign:'christmas-2026-12',privateLink:true});
+ const activation=rich.blocks.find(block=>block.type==='buttons').buttons[0];
+ assert.equal(activation.url,'https://t.me/RichCustomizebot?start=cgift_christmas-2026-12');
+ assert.equal(activation.callback_data,undefined);
+});
 test('one announcement per eligible user, concurrent reminders do not duplicate, no auto activation',async()=>{
  const h=await fixture();
  h.records.usageUsers.push({userId:99,firstSeen:h.now+100});

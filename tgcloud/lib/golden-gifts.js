@@ -123,7 +123,7 @@ export async function handleGoldenGiftCallback(query) {
     const locale=resolveLanguage(query.from?.language_code);
     const campaign=translateMatch[1]||null;
     const richMessage={
-      ...christmasAnnouncement(locale,{campaign}),
+      ...christmasAnnouncement(locale,{campaign,privateLink:Boolean(campaign)}),
       ...(locale==='ar'?{is_rtl:true}:{}),
     };
     try {

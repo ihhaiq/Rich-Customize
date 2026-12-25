@@ -103,9 +103,12 @@ const CHRISTMAS_COPY = {
   'zh-hans':['圣诞礼物 ❄️🥳','激活礼物','免费获得 3 个月 Golden Ticket','您将获得...','每条消息最多 32,768 个字符\n最多 500 个块和 16 层嵌套\n最多 50 个媒体附件和 20 列表格\n150 个保存页面和 50 个表情包\n移除品牌标识和 Golden 早期访问资格'],
   'zh-hant':['聖誕禮物 ❄️🥳','啟用禮物','免費獲得 3 個月 Golden Ticket','您將獲得...','每則訊息最多 32,768 個字元\n最多 500 個區塊和 16 層巢狀\n最多 50 個媒體附件和 20 列表格\n150 個儲存頁面和 50 個表情包\n移除品牌標識與 Golden 搶先體驗資格'],
 };
-export function christmasAnnouncement(languageCode, { preview=false, campaign=null }={}) {
+export function christmasAnnouncement(languageCode, { preview=false, campaign=null, privateLink=false }={}) {
   const code=resolveLanguage(languageCode);
   const copy=CHRISTMAS_COPY[code]||CHRISTMAS_COPY.en;
+  const activateButton=(callbackText, previewCallback) => privateLink && campaign
+    ? {text:callbackText,url:'https://t.me/RichCustomizebot?start=cgift_'+campaign,style:'primary'}
+    : {text:callbackText,callback_data:preview?previewCallback:campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'};
   if (code==='ar') {
     return {is_rtl:true,blocks:[
       {type:'heading',size:1,text:'هدية رأس السنة ❄️🥳'},
@@ -118,7 +121,7 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
         {type:'paragraph',text:'150 صفحة محفوظة و50 حزمة إيموجي'},
         {type:'paragraph',text:'إزالة الحقوق والوصول المبكر للميزات قبل الجميع '},
       ]},
-      {type:'buttons',buttons:[{text:'تفعيل الهدية',callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
+      {type:'buttons',buttons:[activateButton('تفعيل الهدية','christmas:preview')],align:'center'},
     ]};
   }
   const blocks=[
@@ -126,7 +129,7 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
     {type:'divider'},
     {type:'paragraph',text:copy[2]},
     {type:'details',summary:copy[3],blocks:copy[4].split('\n').map(text=>({type:'paragraph',text}))},
-    {type:'buttons',buttons:[{text:copy[1],callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
+    {type:'buttons',buttons:[activateButton(copy[1],'christmas:preview')],align:'center'},
   ];
   if (code==='en') {
     blocks.push({
