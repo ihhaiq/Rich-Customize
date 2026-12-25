@@ -40,6 +40,9 @@
   وfallback خاص للمستخدم برابط `/start=cgift_<campaign>` عند رفض Telegram
   Ephemeral لهذا callback، بدل رسالة «حاول مجدداً». اختبارات golden-gifts
   وoperational-errors تغطي الردين.
+- **زر رابط الهدية بدلاً من callback Ephemeral:** زر Rich Text «translate A文»
+  صار رابطاً خاصاً إلى `RichCustomizebot?start=cgift_<campaign>` حتى يكتمل
+  تفعيل الاشتراك في الخاص ولا يعتمد على callback Ephemeral للترجمة.
 - **تحسين fallback ترجمة Christmas:** عند رفض Ephemeral بسبب عدم المشاركة،
   تغيّر النص ليشرح أن النسخة المؤقتة لا تُعرض في هذه المحادثة ويوجه المستخدم
   إلى الخاص للوصول للترجمة، بدل وصف المشكلة بأنها خطأ قابل للإصلاح بإعادة الضغط.

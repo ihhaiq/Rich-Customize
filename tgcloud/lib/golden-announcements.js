@@ -116,7 +116,7 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
         {type:'paragraph',text:'حتى 500 بلوكاً و16 مستوى تداخل'},
         {type:'paragraph',text:'حتى 50 مرفقاً و20 عموداً في الجدول'},
         {type:'paragraph',text:'150 صفحة محفوظة و50 حزمة إيموجي'},
-        {type:'paragraph',text:'إزالة العلامة التجارية وأهلية الوصول المبكر لـGolden'},
+        {type:'paragraph',text:'إزالة الحقوق والوصول المبكر للميزات قبل الجميع '},
       ]},
       {type:'buttons',buttons:[{text:'تفعيل الهدية',callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
     ]};
@@ -133,7 +133,7 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
       type:'paragraph',
       text:{type:'button',button:{
         text:'translate A文',
-        callback_data:campaign?'christmas:translate:'+campaign:'christmas:translate',
+        url:'https://t.me/RichCustomizebot?start='+ (campaign?'cgift_'+campaign:'tool'),
       }},
     });
   }
