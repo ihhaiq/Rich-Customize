@@ -140,13 +140,13 @@ export async function handleGoldenGiftCallback(query) {
         callbackData:query?.data,
       });
       const localized={
-        ar:'تعذر عرض النسخة المؤقتة لأن البوت غير مشترك في هذه المحادثة. افتح البوت في الخاص وحاول مجدداً.',
-        en:'The temporary message could not be shown because the bot is not a participant in this chat. Open the bot in private chat and try again.',
-        es:'No se pudo mostrar el mensaje temporal porque el bot no participa en este chat. Abre el bot en privado y vuelve a intentarlo.',
-        de:'Die temporäre Nachricht konnte nicht angezeigt werden, weil der Bot kein Teilnehmer dieses Chats ist. Öffne den Bot im Privat-Chat und versuche es erneut.',
-        'zh-hans':'机器人不是此聊天的成员，无法显示临时消息。请在私聊中打开机器人并重试。',
-        'zh-hant':'機器人不是此聊天的成員，無法顯示暫時訊息。請在私人對話中開啟機器人並重試。',
-      }[locale]||'The temporary message could not be shown because the bot is not a participant in this chat.';
+        ar:'تعذر عرض النسخة المؤقتة في هذه المحادثة. افتح البوت في الخاص للوصول إلى الترجمة.',
+        en:'The temporary message could not be shown in this chat. Open the bot in private chat to access the translation.',
+        es:'No se pudo mostrar el mensaje temporal en este chat. Abre el bot en privado para acceder a la traducción.',
+        de:'Die temporäre Nachricht konnte in diesem Chat nicht angezeigt werden. Öffne den Bot im Privat-Chat für die Übersetzung.',
+        'zh-hans':'无法在此聊天中显示临时消息。请在私聊中打开机器人查看翻译。',
+        'zh-hant':'無法在此聊天中顯示暫時訊息。請在私人對話中開啟機器人查看翻譯。',
+      }[locale]||'The temporary message could not be shown in this chat. Open the bot in private chat to access the translation.';
       try {
         await api.sendMessage({
           chat_id:query.from.id,
