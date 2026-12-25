@@ -558,15 +558,13 @@ async function showChristmasMenu(query, chatId) {
 
 async function previewChristmasLocales(chatId) {
   const locales=await topChristmasLocales(5);
-  await api.sendMessage({chat_id:CHRISTMAS_CHANNEL,text:'معاينة أعلى 5 لغات حسب الاستخدام:\n'
+  await api.sendMessage({chat_id:chatId,text:'معاينة أعلى 5 لغات حسب الاستخدام:\n'
     +(locales.map((item,index)=>`${index+1}. ${item.locale} — ${item.total}`).join('\n')||'لا توجد إحصاءات لغات كافية.')});
-  for (const item of locales) {
-    await api.sendRichMessage({
-      chat_id:CHRISTMAS_CHANNEL,
-      rich_message:christmasAnnouncement(item.locale,{preview:true}),
-    });
-  }
-  await api.sendMessage({chat_id:chatId,text:'تم إرسال معاينة أعلى 5 لغات إلى قناة '+CHRISTMAS_CHANNEL+'.'});
+  await api.sendRichMessage({
+    chat_id:CHRISTMAS_CHANNEL,
+    rich_message:christmasAnnouncement('en',{preview:true}),
+  });
+  await api.sendMessage({chat_id:chatId,text:'تم إرسال منشور معاينة واحد إلى قناة '+CHRISTMAS_CHANNEL+'.'});
 }
 
 async function showBackupMenu(query, chatId) {
