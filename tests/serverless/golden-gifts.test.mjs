@@ -32,6 +32,24 @@ test('Christmas campaign is developer-only and grants exactly 90 days from activ
   const claim=h.records.goldenClaims[0];
   assert.equal(claim.expiresAt-claim.activatedAt,90*86400);
 });
+test('channel and private Christmas callbacks share one campaign claim',async()=>{
+  const h=await fixture();
+  const issued=await h.gifts.issueChristmasGift(developer,h.now);
+  const campaign=issued.campaign.month;
+  await h.gifts.handleGoldenGiftCallback({
+    id:'channel-query',data:'gift:activate:'+campaign,
+    from:{id:101,language_code:'ar'},
+    message:{chat:{id:-1001234567890,type:'channel'},message_id:77},
+  });
+  await h.gifts.handleGoldenGiftCallback({
+    id:'private-query',data:'gift:activate:'+campaign,
+    from:{id:101,language_code:'ar'},
+    message:{chat:{id:101,type:'private'},message_id:78},
+  });
+  assert.equal(h.records.goldenClaims.length,1);
+  assert.equal(h.records.goldenClaims[0].key,campaign+':101');
+  assert.equal(h.records.goldenClaims[0].expiresAt-h.records.goldenClaims[0].activatedAt,90*86400);
+});
 test('Christmas public preview sends Ephemeral rich content without activation',async()=>{
   const h=await fixture();
   await h.gifts.handleGoldenGiftCallback({

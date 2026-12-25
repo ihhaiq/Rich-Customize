@@ -81,12 +81,16 @@ export async function goldenGiftStatus(userId, now=stamp(), targetMonth=null) {
     available:Boolean(campaign),claim_until:0,campaign:campaign?.month||null};
 }
 export async function activateGoldenGift(userId, now=stamp(), targetMonth=null) {
+  const id=Number(userId);
   const state=await goldenGiftStatus(userId,now,targetMonth);
   if(!state.available) return state;
   const campaign=await db.select().from(goldenCampaigns).where(eq(goldenCampaigns.month,state.campaign)).get();
+  const claimKey=campaign.month+':'+id;
+  const existing=await db.select().from(goldenClaims).where(eq(goldenClaims.key,claimKey)).get();
+  if(existing) return goldenGiftStatus(userId,now,targetMonth);
   // Concurrent clicks on old/new notifications resolve to the same earliest
   // outstanding campaign and share its primary key. Never update expiry.
-  await db.insert(goldenClaims).values({key:campaign.month+':'+Number(userId),userId:Number(userId),
+  await db.insert(goldenClaims).values({key:claimKey,userId:id,
     jobId:newId(),activatedAt:now,expiresAt:now+campaign.duration,reminderReady:0})
     .onConflictDoNothing({target:goldenClaims.key}).run();
   return goldenGiftStatus(userId,now,targetMonth);
