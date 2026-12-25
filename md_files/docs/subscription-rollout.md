@@ -14,16 +14,16 @@ which is generated from the server-side policy, not maintained independently.
 To update quotas: edit the Serverless policy, run `npm run generate:plans`,
 review the diff, and run `npm run test:ci`. The CI `check:plans` fails on drift.
 
-| Limit | Free | Plus | Golden Ticket |
+| Limit | Free (permanent Plus benefits) | Legacy Plus | Golden Ticket |
 | --- | ---: | ---: | ---: |
-| Visible text | 20,000 | 25,000 | 32,768 |
-| Total blocks | 50 | 200 | 500 |
-| Nesting depth | 4 | 8 | 16 |
-| Media attachments | 10 | 25 | 50 |
-| Table columns | 8 | 12 | 20 |
-| Saved pages | 12 | 50 | 150 |
-| Emoji packs | 2 | 8 | 50 |
-| Plan price (Stars / 30 days) | 0 | 150 | 350 |
+| Visible text | 25,000 | Removed | 32,768 |
+| Total blocks | 200 | Removed | 500 |
+| Nesting depth | 8 | Removed | 16 |
+| Media attachments | 25 | Removed | 50 |
+| Table columns | 12 | Removed | 20 |
+| Saved pages | 50 | Removed | 150 |
+| Emoji packs | 8 | Removed | 50 |
+| Plan price (Stars / 30 days) | 0 | Removed | 350 |
 
 The technical table maximum is 20 columns × 26 rows even for developer accounts.
 Additional runtime decisions may apply; the server performs authoritative checks.
@@ -227,12 +227,13 @@ Templates and saved-page version history are intentionally excluded from scope.
   expiry), uses per-day CAS cursors, and records one delivery per
   user, expiry timestamp and notice stage. The Worker still stores no
   subscriber IDs.
-- Expiry notices include renewal deep links for Plus (`buyPlus`) and Golden
-  (`buyGT`). Those links are source-level integration points only; this
-  repository does not establish Rich Donate's current cart behavior, invoice
-  amount, or live purchase acceptance. Verify those in Rich Donate before
-  changing or advertising a purchase flow. `/testsubexpiry` renders the Golden
-  notice for configured developers in private chat.
+- Expiry notices offer a renewal link only for Golden (`buyGT`). Legacy Plus
+  expiry notices no longer link to the retired Plus offer. The Golden link is
+  a source-level integration point only; this repository does not establish
+  Rich Donate's current cart behavior, invoice amount, or live purchase
+  acceptance. Verify those in Rich Donate before changing or advertising a
+  purchase flow. `/testsubexpiry` renders the Golden notice for configured
+  developers in private chat.
 - Caveat: the 10-per-source-per-batch limit bounds throughput; the scan now
   starts at 09:00 UTC and follow-up batches run at least 75 seconds apart,
   so finishing very large campaigns before UTC midnight is not guaranteed.

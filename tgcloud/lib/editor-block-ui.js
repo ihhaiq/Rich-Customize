@@ -683,13 +683,19 @@ export function buildBlockEditorKeyboard(block, blocks, languageCode) {
   return { inline_keyboard: rows };
 }
 
-export function buildDetailsContentKeyboard(childCount, languageCode) {
+export function buildDetailsContentKeyboard(childCount, languageCode, nestedDetails = false) {
   const locale = resolveLanguage(languageCode);
   const rows = [[{
     text: t(locale, 'details.inner_add_button'),
     callback_data: 'r:details:add',
     style: 'primary',
   }]];
+  if (nestedDetails) {
+    rows.push([{
+      text: tr(locale, 'Add a sibling block'),
+      callback_data: 'r:details:add_sibling',
+    }]);
+  }
   if (Number(childCount) > 0) {
     rows.push([{
       text: t(locale, 'details.finish_button', { count: Number(childCount) }),
@@ -735,7 +741,13 @@ export function buildDetailsInnerBlockKeyboard(details, child, languageCode) {
   const locale = resolveLanguage(languageCode);
   const rows = [];
   if (child?.type !== 'divider') rows.push([{ text: t(locale, 'edit'), callback_data: 'r:die:' + prefix }]);
-  if (child?.type === 'slideshow') {
+  if (child?.type === 'details') {
+    rows.push([{
+      text: t(locale, 'details.inner_manage_button'),
+      callback_data: 'r:dim:' + childId,
+      style: 'primary',
+    }]);
+  } else if (child?.type === 'slideshow') {
     rows.push([{
       text: tr(locale, 'Add media to slideshow'),
       callback_data: 'r:dslides:edit:add:' + prefix,

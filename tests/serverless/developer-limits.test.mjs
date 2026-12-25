@@ -9,8 +9,8 @@ const regular = 123;
 const paragraph = text => ({ id: crypto.randomUUID(), type: 'paragraph', position: 0, data: { text } });
 const table = (rows, cols) => ({ id: 'table', type: 'table', data: { rows: Array.from({length: rows}, () => Array.from({length: cols}, () => ({text:'x'}))) } });
 const cases = [
-  ['blocks', Array.from({length:51}, () => paragraph('x')), true],
-  ['characters', [paragraph('x'.repeat(20001))], true],
+  ['blocks', Array.from({length:201}, () => paragraph('x')), true],
+  ['characters', [paragraph('x'.repeat(25001))], true],
   ['table_rows', [table(27, 1)], false],
   ['table_columns', [table(1, 21)], false],
   ['table_rows', [{id:'nested', type:'details', data:{summary_text:'Details', children:[table(27, 1)]}}], false],
@@ -49,7 +49,7 @@ test('Serverless Free quotas and technical ceilings apply consistently; client d
 
 test('regular users may reach the exact existing thresholds', async () => {
   const h = await harness();
-  for (const blocks of [Array.from({length:50},()=>paragraph('x')), [paragraph('x'.repeat(20000))], [table(26,8)]]) {
+  for (const blocks of [Array.from({length:200},()=>paragraph('x')), [paragraph('x'.repeat(25000))], [table(26,12)]]) {
     assert.equal(h.blocks.validateEditorLimits(blocks, regular).ok, true);
     assert.doesNotThrow(() => validatePagePayload({blocks}, null, regular));
   }
@@ -92,21 +92,21 @@ test('developer slideshow Add more remains available after fifty media', async (
 
 test('bridge publishing accepts developer content and blocks ordinary over-quota content before sending', async () => {
   const h = await harness({extraModules:{publish:'lib/publish'}});
-  const blocks=Array.from({length:51},()=>paragraph('x'));
+  const blocks=Array.from({length:201},()=>paragraph('x'));
   await h.publish.publishPageContentFromBridge({ownerId:developer,blocks});
-  assert.ok(h.calls.some(call=>call.method==='sendRichMessage' && call.args.rich_message.blocks.length>=51));
+  assert.ok(h.calls.some(call=>call.method==='sendRichMessage' && call.args.rich_message.blocks.length>=201));
   const sends=h.calls.filter(call=>call.method==='sendRichMessage').length;
-  await assert.rejects(()=>h.publish.publishPageContentFromBridge({ownerId:regular,blocks}),/EDITOR_LIMIT/);
+  await assert.rejects(()=>h.publish.publishPageContentFromBridge({ownerId:regular,blocks:Array.from({length:501},()=>paragraph('x'))}),/EDITOR_LIMIT/);
   assert.equal(h.calls.filter(call=>call.method==='sendRichMessage').length,sends);
 });
 
 test('saving an existing developer page preserves over-quota content', async () => {
   const h = await harness({extraModules:{pages:'lib/editor-pages'}});
-  const blocks=Array.from({length:51},()=>paragraph('x'));
+  const blocks=Array.from({length:201},()=>paragraph('x'));
   h.records.richPages.push({pageId:'large',ownerId:developer,blocks:[],title:'Old',quotaVersion:2,revision:1,updatedAt:1});
   await h.session.createEditorSession(developer,developer,100);
   await h.session.updateEditorSession(developer,{state:'saving_page_name',currentPageId:'large',blocks});
   await h.pages.handleEditorPageMessage({from:{id:developer,language_code:'en'},chat:{id:developer,type:'private'},message_id:101,text:'Large page'});
-  assert.equal(h.records.richPages[0].blocks.length,51);
+  assert.equal(h.records.richPages[0].blocks.length,201);
   assert.equal(h.records.richPages[0].title,'Large page');
 });

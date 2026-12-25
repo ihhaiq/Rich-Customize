@@ -56,7 +56,7 @@ export const QUOTE_TYPES = Object.freeze(['blockquote', 'pullquote']);
 export const DETAILS_CHILD_TYPES = Object.freeze([
   'paragraph', 'heading', 'preformatted', 'footer', 'divider',
   'mathematical_expression', 'anchor', 'list', 'blockquote', 'pullquote',
-  'expandable_blockquote',
+  'expandable_blockquote', 'buttons', 'details',
   'table', 'collage', 'slideshow', 'map', 'animation', 'audio',
   'document', 'photo', 'video', 'voice',
 ]);

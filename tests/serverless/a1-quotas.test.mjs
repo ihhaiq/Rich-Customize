@@ -8,39 +8,39 @@ import { quotaSafeMirrorBaseline } from '../../functions/_lib/quota-baseline.js'
 const ordinary=123;
 const text=n=>[{id:'a',type:'paragraph',position:0,data:{text:'x'.repeat(n)}}];
 
-test('A1 Free text is 20k at the Serverless authority, not at Cloudflare transport',async()=>{
+test('A1 permanent Plus text is 25k at the Serverless authority, not at Cloudflare transport',async()=>{
   const h=await harness();
-  assert.equal(h.blocks.validateEditorLimits(text(20000),ordinary).ok,true);
-  assert.equal(h.blocks.validateEditorLimits(text(20001),ordinary).code,'characters');
-  assert.doesNotThrow(()=>validatePagePayload({blocks:text(20000)},null,ordinary));
+  assert.equal(h.blocks.validateEditorLimits(text(25000),ordinary).ok,true);
+  assert.equal(h.blocks.validateEditorLimits(text(25001),ordinary).code,'characters');
+  assert.doesNotThrow(()=>validatePagePayload({blocks:text(25000)},null,ordinary));
   // Cloudflare cannot infer verified Plus/Golden from browser claims. It only
   // enforces the 32,768-character technical ceiling; Serverless checks plans.
-  assert.doesNotThrow(()=>validatePagePayload({blocks:text(20001),is_developer:true},null,ordinary));
+  assert.doesNotThrow(()=>validatePagePayload({blocks:text(25001),is_developer:true},null,ordinary));
   assert.throws(()=>validatePagePayload({blocks:text(32769)},null,ordinary),/characters/);
-  assert.throws(()=>h.renderer.buildInputRichMessage(text(20001),{userId:ordinary}),/EDITOR_LIMIT:characters/);
-  assert.equal(h.renderer.buildInputRichMessage(text(20000),{userId:ordinary}).blocks.length,1);
+  assert.throws(()=>h.renderer.buildInputRichMessage(text(25001),{userId:ordinary}),/EDITOR_LIMIT:characters/);
+  assert.equal(h.renderer.buildInputRichMessage(text(25000),{userId:ordinary}).blocks.length,1);
 });
 
-test('A1 legacy pages remain unchanged and publish-only; previousBlocks cannot grant editing',async()=>{
+test('A1 legacy pages within permanent Plus quota remain writable; previousBlocks cannot expand quota',async()=>{
   const h=await harness({extraModules:{legacy:'lib/saved-page-policy'}});
   const original=text(24000);
   const row={pageId:'legacy',ownerId:ordinary,quotaVersion:1,blocks:original,
     buttons:[],buttonsPerRow:1,buttonsAlign:'center'};
-  assert.equal(h.legacy.isLegacySavedPage(row,ordinary),true);
-  assert.throws(()=>h.legacy.assertWritableSavedPage(row,ordinary),/LEGACY_PAGE_READ_ONLY/);
-  for(const size of [20000,23000,24000]){
+  assert.equal(h.legacy.isLegacySavedPage(row,ordinary),false);
+  assert.doesNotThrow(()=>h.legacy.assertWritableSavedPage(row,ordinary));
+  for(const size of [23000,24000,25000]){
     const result=h.blocks.validateEditorLimits(text(size),ordinary,{previousBlocks:original});
-    assert.equal(result.ok,size<=20000,'previous snapshot never increases writable Free quota');
+    assert.equal(result.ok,size<=25000,'previous snapshot never increases writable permanent Plus quota');
     // Gateway accepts payloads within Telegram's technical ceiling; it cannot
     // decide whether a page is legacy or whether its revision is authoritative.
     assert.doesNotThrow(()=>validatePagePayload({blocks:text(size)}, {blocks:original},ordinary));
   }
-  assert.equal(h.blocks.validateEditorLimits(text(24001),ordinary,{previousBlocks:original}).code,'characters');
-  assert.equal(h.legacy.legacyPagePublishOptions(row,ordinary).technicalOnly,true);
+  assert.equal(h.blocks.validateEditorLimits(text(25001),ordinary,{previousBlocks:original}).code,'characters');
+  assert.equal(h.legacy.legacyPagePublishOptions(row,ordinary).technicalOnly,false);
   assert.doesNotThrow(()=>h.renderer.buildInputRichMessage(original,{
     userId:ordinary,technicalOnly:true,
   }));
-  assert.throws(()=>h.renderer.buildInputRichMessage(original,{userId:ordinary}),/EDITOR_LIMIT:characters/);
+  assert.doesNotThrow(()=>h.renderer.buildInputRichMessage(original,{userId:ordinary}));
 });
 
 test('developer product exemptions never bypass the Telegram transport ceiling',async()=>{
@@ -58,9 +58,9 @@ test('developer product exemptions never bypass the Telegram transport ceiling',
 test('nested and native rich text are counted at the Serverless authority',async()=>{
   const h=await harness();
   const blocks=[{id:'nested',type:'details',data:{summary_text:'heading',children:[{
-    id:'n',type:'paragraph',data:{text:'x'.repeat(19994)}
+    id:'n',type:'paragraph',data:{text:'x'.repeat(24994)}
   }]}}];
-  assert.equal(h.blocks.visibleCharacterCount(blocks),20001);
+  assert.equal(h.blocks.visibleCharacterCount(blocks),25001);
   assert.equal(h.blocks.validateEditorLimits(blocks,ordinary).code,'characters');
   // Gateway transport checks do not convert a browser-provided plan to Plus.
   assert.doesNotThrow(()=>validatePagePayload({blocks},null,ordinary));
@@ -76,12 +76,12 @@ test('Cloudflare cached revision is advisory, owner-scoped and cannot authorize 
     const baseline=await quotaSafeMirrorBaseline({},ordinary,'p',body,service);
     assert.equal(baseline,null);
     assert.doesNotThrow(()=>validatePagePayload({blocks:text(23000)},baseline,ordinary));
-    assert.equal(h.blocks.validateEditorLimits(text(23000),ordinary).code,'characters');
+    assert.equal(h.blocks.validateEditorLimits(text(23000),ordinary).ok,true);
   }
   const verified=await quotaSafeMirrorBaseline({},ordinary,'p',{base_revision:7},service);
   assert.ok(verified);
   assert.doesNotThrow(()=>validatePagePayload({blocks:text(22000)},verified,ordinary));
-  assert.equal(h.blocks.validateEditorLimits(text(22000),ordinary,{previousBlocks:verified.blocks}).code,'characters');
+  assert.equal(h.blocks.validateEditorLimits(text(25001),ordinary,{previousBlocks:verified.blocks}).code,'characters');
   const missing=await quotaSafeMirrorBaseline({},ordinary,'p',{base_revision:7},{
     ...service,ready:async()=>false,
   });

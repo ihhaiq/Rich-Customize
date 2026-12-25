@@ -120,6 +120,13 @@ test('nested format menus retain their Details root when replacing a selected ch
   assert.match(source, /replaceNestedBlock\(parentBlock, replaceChildId, type, options, rootBlock\)/);
 });
 
+test('nested Details rendering is recursive and exposes large buttons as editable children', () => {
+  const source = read('details_nested_editor.js');
+  assert.match(source, /d\.children\.forEach\(grandchild => section\.appendChild\(buildNestedChild\(child, grandchild, depth \+ 1, rootBlock\)\)\)/);
+  assert.match(source, /else if \(child\.type === "details"\) editor = nestedDetailsEditor/);
+  assert.doesNotMatch(source, /if \(depth < 2\)/);
+});
+
 test('collage and slideshow media uploads append to existing media across selections', async () => {
   for (const type of ['collage', 'slideshow']) {
     const {addContainerMedia, events} = buildAddContainerMedia(async file => ({file_id:file.name}));

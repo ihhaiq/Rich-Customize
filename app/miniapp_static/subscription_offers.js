@@ -21,13 +21,12 @@
     nesting:catalog.limits[id].nestingDepth,
     pages:catalog.limits[id].pages,
     blocks:catalog.limits[id].blocks,
-    rights:id==="free"?"separate":"included",
+    rights:"included",
     price:catalog.prices[id],
     earlyAccess:id==="golden",
   });
   const OFFERS=Object.freeze([
     fromPlan("free","Free"),
-    fromPlan("plus","Plus"),
     fromPlan("golden","Golden Ticket"),
   ]);
   const strings = {
@@ -64,7 +63,7 @@
       monthlyPrice: "{count} نجمة / ٣٠ يوم",
       freePrice: "مجاناً",
 
-      notice: "الباقات في الإصدار التجريبي وغير متاحة للبيع حالياً.",
+      notice: "مميزات Plus أصبحت مجانية للجميع إلى أجل غير مسمى. التغيير قد يتطور وفق سياسات تليكرام.",
       link: "افتح بوت التبرع لمعرفة الخطط",
       dismiss: "رجوع إلى المحرر",
       close: "إغلاق",
@@ -102,7 +101,7 @@
       monthlyPrice: "{count} Stars / 30 days",
       freePrice: "Free",
 
-      notice: "Subscriptions are in beta and not available for purchase yet.",
+      notice: "Plus benefits are now free for everyone for as long as the policy remains active. Telegram policy changes may require future updates.",
       link: "Open donation bot to see plans",
       dismiss: "Back to editor",
       close: "Close",
@@ -180,7 +179,7 @@
       target.append(item);
     }
     for (const [index, plan] of OFFERS.entries()) {
-      const tier = index === 0 ? "free" : index === 1 ? "plus" : "golden";
+      const tier = index === 0 ? "free" : "golden";
       const card = element("article", "rich-subscription-plan is-" + tier);
       const top = element("div", "rich-subscription-plan-head");
       const identity = element("div", "rich-subscription-plan-identity");
@@ -209,7 +208,7 @@
       perk(benefits, "pages", format(plan.pages));
       perk(benefits, "blocks", format(plan.blocks));
       perk(benefits, "rights",
-        index === 0 ? tr("separatePurchase") : tr("couldInclude"));
+        tr("couldInclude"));
       if (plan.earlyAccess) {
         perk(benefits, "earlyAccess", tr("earlyProposed"));
       }

@@ -19,30 +19,29 @@ test('A1 D1 mirror baseline is owner/revision scoped but never grants Serverless
   assert.ok(valid);
   const h=await harness({extraModules:{legacy:'lib/saved-page-policy'}});
   // The Cloudflare bridge validates transport maxima (32,768 characters).
-  // Only Telegram Serverless authoritatively enforces the user's 20k quota.
-  assert.doesNotThrow(()=>validatePagePayload({blocks:blocks(24001)},valid,userId));
-  assert.equal(h.blocks.validateEditorLimits(blocks(24001),userId,{previousBlocks:stored.blocks}).code,'characters');
-  assert.equal(h.legacy.isLegacySavedPage({...stored,quotaVersion:1},userId),true);
+  // Telegram Serverless authoritatively enforces the permanent 25k Plus quota.
+  assert.doesNotThrow(()=>validatePagePayload({blocks:blocks(25001)},valid,userId));
+  assert.equal(h.blocks.validateEditorLimits(blocks(25001),userId,{previousBlocks:stored.blocks}).code,'characters');
+  assert.equal(h.legacy.isLegacySavedPage({...stored,quotaVersion:1},userId),false);
   for(const bad of [{base_revision:8},{base_updated_at:301},{}]){
     const previous=await quotaSafeMirrorBaseline({},userId,'legacy',bad,gateway);
     assert.equal(previous,null);
     assert.doesNotThrow(()=>validatePagePayload({blocks:blocks(22000)},previous,userId));
-    assert.equal(h.blocks.validateEditorLimits(blocks(22000),userId).code,'characters');
+    assert.equal(h.blocks.validateEditorLimits(blocks(22000),userId).ok,true);
   }
   assert.throws(()=>validatePagePayload({blocks:blocks(32769)},valid,userId),/characters/);
   assert.equal(await quotaSafeMirrorBaseline({},999,'legacy',{base_revision:7},gateway),null);
 });
 
-test('A1 direct publishing is rejected by Serverless; Cloudflare never trusts a claimed Free plan',async()=>{
+test('A1 direct publishing uses permanent Plus-equivalent Free quota; Cloudflare remains advisory',async()=>{
   const h=await harness({extraModules:{publish:'lib/publish'}});
-  // 24k is transport-valid but over Free's 20k product quota.
+  // 24k is valid under the permanent Plus-equivalent Free quota.
   assert.doesNotThrow(()=>validatePagePayload({blocks:blocks(24000),is_developer:true},null,userId));
-  assert.equal(h.blocks.validateEditorLimits(blocks(24000),userId).code,'characters');
-  await assert.rejects(
+  assert.equal(h.blocks.validateEditorLimits(blocks(24000),userId).ok,true);
+  await assert.doesNotReject(
     ()=>h.publish.publishPageContentFromBridge({ownerId:userId,blocks:blocks(24000)}),
-    /EDITOR_LIMIT/,
   );
-  assert.equal(h.calls.filter(c=>c.method==='sendRichMessage').length,0);
+  assert.equal(h.calls.filter(c=>c.method==='sendRichMessage').length,1);
 });
 
 test('A1 saved legacy page can still be delivered with content unchanged',async()=>{
@@ -61,7 +60,7 @@ test('A1 editor baseline is scoped to the actual owner, not the draft',async()=>
   h.records.richPages.push(page());
   const baseline=await h.session.trustedEditorQuotaBaseline(userId,draft);
   assert.equal(h.blocks.visibleCharacterCount(baseline),24000);
-  assert.equal(h.blocks.validateEditorLimits(blocks(24001),userId,{previousBlocks:baseline}).code,'characters');
+  assert.equal(h.blocks.validateEditorLimits(blocks(25001),userId,{previousBlocks:baseline}).code,'characters');
   assert.equal(await h.session.trustedEditorQuotaBaseline(999,draft),null);
 });
 

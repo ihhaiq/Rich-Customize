@@ -660,7 +660,7 @@ test('public page owner name resolves in guest and private mentions while code r
     call.method === 'sendRichMessage'));
 });
 
-test('guest page mentions always answer missing names and private mentions resolve owner names', async () => {
+test('guest page misses are ignored and private mentions resolve owner names', async () => {
   const h = await harness({
     extraModules: {
       guest: 'handlers/guest_message',
@@ -693,14 +693,10 @@ test('guest page mentions always answer missing names and private mentions resol
     from: { id: 765432, language_code: 'ar' },
     text: '@RichCustomizebot اسم غير موجود',
   }, { update: { update_id: 9020 } });
-  const missing = h.calls.filter((call) => call.method === 'answerGuestQuery').at(-1).args.result;
-  assert.equal(missing.id, 'page-unavailable');
-  assert.match(missing.input_message_content.message_text, /تعذر فتح الصفحة/);
-  const guestErrorChannel = h.calls.find((call) =>
-    call.method === 'sendRichMessage' && call.args.chat_id === -100999);
-  assert.ok(guestErrorChannel);
-  assert.match(JSON.stringify(guestErrorChannel.args.rich_message), /تنبيه اسم أو كود صفحة في وضع الضيف/);
-  assert.doesNotMatch(JSON.stringify(guestErrorChannel.args.rich_message), /اسم غير موجود/);
+  assert.equal(h.calls.some((call) => call.method === 'answerGuestQuery'), false);
+  assert.equal(h.calls.some((call) =>
+    ['sendRichMessage', 'sendMessage'].includes(call.method)
+      && call.args.chat_id === -100999), false);
 
   h.calls.length = 0;
   await h.message.default({
@@ -742,10 +738,9 @@ test('guest page mentions always answer missing names and private mentions resol
   assert.ok(h.calls.some((call) =>
     call.method === 'sendMessage'
     && call.args.text.includes('تعذر فتح الصفحة')));
-  const privateErrorChannel = h.calls.find((call) =>
-    call.method === 'sendRichMessage' && call.args.chat_id === -100999);
-  assert.ok(privateErrorChannel);
-  assert.match(JSON.stringify(privateErrorChannel.args.rich_message), /تنبيه اسم أو كود صفحة في المحادثة الخاصة/);
+  assert.equal(h.calls.some((call) =>
+    ['sendRichMessage', 'sendMessage'].includes(call.method)
+      && call.args.chat_id === -100999), false);
 });
 
 test('@RichCustomizebot @username uses the same stored profile lookup as /info', async () => {
@@ -803,7 +798,7 @@ test('/info in a group returns the target profile photo and trusted subscription
   assert.equal(sent.args.rich_message.blocks[4].type, 'divider');
   assert.equal(sent.args.rich_message.blocks[5].summary, 'Account photo');
   assert.equal(sent.args.rich_message.blocks[5].blocks[0].photo.media, 'profile-large');
-  assert.match(JSON.stringify(sent.args.rich_message), /Plus/);
+  assert.match(JSON.stringify(sent.args.rich_message), /Free/);
 });
 
 test('/info shows the configured developer tier instead of downgrading it to Free', async () => {

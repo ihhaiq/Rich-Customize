@@ -27,7 +27,7 @@ test('/sup blocks have exact rich types and policy-backed benefits',()=>{
     assert.ok(msg.blocks[1].blocks.length>=7);
     assert.match(buildSubscriptionPlain({plan,locale:'en'}),/Your subscription benefits/);
   }
-  assert.equal(PLAN_LIMITS.free.pages,12);
+  assert.equal(PLAN_LIMITS.free.pages,50);
   assert.equal(PLAN_LIMITS.plus.pages,50);
   assert.equal(PLAN_LIMITS.golden.pages,150);
 });

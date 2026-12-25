@@ -48,8 +48,7 @@ export async function isBrandingRemoved(userId) {
 export async function canManageBranding(userId) {
   const id = Number(userId);
   if (!Number.isSafeInteger(id) || id <= 0) return false;
-  if (await isBrandingRemoved(id)) return true;
-  return planBenefit(await getEditorEntitlement(id), 'brandingIncluded');
+  return true;
 }
 
 export async function getBrandingPreference(userId) {
@@ -60,7 +59,8 @@ export async function getBrandingPreference(userId) {
   }).from(brandingPreferences)
     .where(eq(brandingPreferences.userId, id))
     .get();
-  return Number(row?.includeBranding) === 1;
+  if (!row) return false;
+  return Number(row.includeBranding) === 1;
 }
 
 export async function getBrandingSettings(userId) {

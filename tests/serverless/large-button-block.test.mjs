@@ -86,14 +86,14 @@ test('large button blocks render Rich Message buttons and validate their actions
 test('large button labels count toward the text quota and are trimmed safely', async () => {
   const h = await harness();
   const blocks = [
-    h.blocks.makeBlock('paragraph', { text: 'p'.repeat(19950) }),
+    h.blocks.makeBlock('paragraph', { text: 'p'.repeat(24950) }),
     h.blocks.makeBlock('buttons', { buttons: [{ text: 'b'.repeat(64), url: 'https://example.com' }] }),
   ];
 
-  assert.equal(h.blocks.visibleCharacterCount(blocks), 20014);
+  assert.equal(h.blocks.visibleCharacterCount(blocks), 25014);
   const trimmed = h.blocks.trimEditorBlocksToLimits(blocks, 999999).blocks;
   assert.equal(trimmed[1].data.buttons[0].text.length, 50);
-  assert.equal(h.blocks.visibleCharacterCount(trimmed), 20000);
+  assert.equal(h.blocks.visibleCharacterCount(trimmed), 25000);
   assert.equal(blocks[1].data.buttons[0].text.length, 64);
 });
 

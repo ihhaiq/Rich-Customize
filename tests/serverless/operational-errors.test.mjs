@@ -12,7 +12,7 @@ const errors = new Function(
 const { explainOperationalError, userOperationalError, isEditorLimitFailure, isDatabaseFailure } = errors;
 
 test('editor quota rejections are recognized as expected preview failures', () => {
-  const failure = new Error('EDITOR_LIMIT:media_attachments:11:10');
+  const failure = new Error('EDITOR_LIMIT:media_attachments:26:25');
   assert.equal(isEditorLimitFailure(failure), true);
   assert.equal(explainOperationalError(failure).expected, true);
   assert.equal(isEditorLimitFailure(new Error('RICH_MESSAGE_TABLE_COLS_TOO_MANY')), false);

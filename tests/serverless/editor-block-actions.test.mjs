@@ -13,6 +13,28 @@ function query(id, data, messageId = 50, languageCode = 'en') {
   };
 }
 
+test('nested Details manager callbacks recursively locate the inner Details block', async () => {
+  const fs = await import('node:fs');
+  const source = fs.readFileSync(new URL('../../tgcloud/lib/editor-extra-blocks.js', import.meta.url), 'utf8');
+  assert.match(source, /function findDetailsById\(blocks, detailsId\)/);
+  assert.match(source, /const found = findDetailsById\(\[child\], detailsId\)/);
+  assert.ok((source.match(/findDetailsById\(session\.blocks, parts\[2\]\)/g) || []).length >= 4);
+  assert.ok((source.match(/findDetailsById\(blocks, parts\[2\]\)/g) || []).length >= 2);
+});
+
+test('nested Details finish merges the inner block back into its parent builder', async () => {
+  const fs = await import('node:fs');
+  const source = fs.readFileSync(new URL('../../tgcloud/lib/editor-extra-blocks.js', import.meta.url), 'utf8');
+  assert.match(source, /if \(payload\.nested_details\)/);
+  assert.match(source, /const inner = makeBlock\('details',/);
+  assert.match(source, /delete parentPayload\.nested_details/);
+  assert.match(source, /delete parentPayload\.parent_payload/);
+  assert.match(source, /addBlock\(parentChildren, inner\)/);
+  assert.match(source, /buildDetailsContentKeyboard\(parentChildren\.length/);
+  assert.match(source, /r:details:add_sibling/);
+  assert.match(source, /Choose a sibling block type:/);
+});
+
 test('pull-quote author can be skipped using its inline button', async () => {
   const h = await harness({ extraModules: { extra: 'lib/editor-extra-blocks' } });
   await h.session.createEditorSession(userId, userId, 50);

@@ -85,6 +85,7 @@ function copy(languageCode){
     selected:tr(locale,'Selected: '),
     select:tr(locale,'Select'),
     back:i18nT(locale,'ux.common.back'),
+    backToEditor:locale==='ar'?'رجوع للمحرر':tr(locale,'Back to editor'),
     silentOn:i18nT(locale,'ux.publish.silent_on'),
     silentOff:i18nT(locale,'ux.publish.silent_off'),
     protectedOn:i18nT(locale,'ux.publish.protected_on'),
@@ -196,6 +197,16 @@ function chatLink(chat){
   if(['channel','supergroup'].includes(String(chat.type||''))&&numeric.startsWith('100'))return 'https://t.me/c/'+numeric.slice(3)+'/1';
   return 'tg://openmessage?chat_id='+numeric;
 }
+function publishedPostLink(chat, sent) {
+  const messageId = Number(sent?.message_id || 0);
+  const username = String(chat?.username || '').replace(/^@+/, '');
+  if (messageId > 0 && username) return 'https://t.me/' + username + '/' + messageId;
+  const numeric = String(Math.abs(Number(chat?.chatId || chat?.id || 0)));
+  if (messageId > 0 && numeric.startsWith('100')) {
+    return 'https://t.me/c/' + numeric.slice(3) + '/' + messageId;
+  }
+  return chatLink(chat);
+}
 function shortChatTitle(title){
   const chars=Array.from(String(title||''));
   return chars.length>36?chars.slice(0,35).join('')+'…':chars.join('');
@@ -287,6 +298,31 @@ function settingsRich(n,silent,protectedValue,includeBranding,canManageBranding,
   ]};
 }
 function backKeyboard(data='r:back',c='en'){return {inline_keyboard:[[{text:copy(c).back,callback_data:data}]]};}
+function publishResultRich(succeeded, failed, c) {
+  const locale = resolveLanguage(c);
+  const successLabel = locale === 'ar' ? 'نجح' : 'Succeeded';
+  const failureLabel = locale === 'ar' ? 'فشل' : 'Failed';
+  const supportLabel = locale === 'ar' ? 'الدعم' : 'Support';
+  const lines = [
+    '✅ ' + successLabel + ': ' + succeeded.length,
+    '❌ ' + failureLabel + ': ' + failed.length,
+    supportLabel + ' : @Rlchsupportbot',
+  ];
+  const blocks = [{ type: 'paragraph', text: lines.join('\n') }];
+  if (succeeded.length > 0) {
+    const links = succeeded.length === 1
+      ? [{ text: locale === 'ar' ? 'المنشور' : 'Post', url: succeeded[0].url, style: 'primary' }]
+      : succeeded.map((item) => {
+          const title = String(item.title || '').trim();
+          return {
+            text: title || (locale === 'ar' ? 'المحادثة' : 'Chat'),
+            url: item.url,
+          };
+        });
+    blocks.push(richButtonsBlock(links, 'center'));
+  }
+  return { blocks, ...(locale === 'ar' ? { is_rtl: true } : {}) };
+}
 function editErrorText(error){return String(error?.description||error?.message||error).toLowerCase();}
 async function editRich(query,rich,markup){
   const payload={chat_id:query.message.chat.id,message_id:query.message.message_id,rich_message:rich,reply_markup:markup};
@@ -532,8 +568,16 @@ export async function handlePublishCallback(query){
             publishBlocks || [],
             latest.currentPageId || null,
           );
-          await sendRichMessageSafe({chat_id:chatId,...topicOptions,rich_message:buildInputRichMessage(destinationBlocks,{userId:query.from.id,sourcePageId:latest.currentPageId||null,includeBranding,entitlement,technicalOnly:Boolean(legacy)}),...(markup?{reply_markup:markup}:{}),disable_notification:Boolean(latest.postSilent),protect_content:Boolean(latest.postProtected)});
-          succeeded.push(title);
+          const sent = await sendRichMessageSafe({chat_id:chatId,...topicOptions,rich_message:buildInputRichMessage(destinationBlocks,{userId:query.from.id,sourcePageId:latest.currentPageId||null,includeBranding,entitlement,technicalOnly:Boolean(legacy)}),...(markup?{reply_markup:markup}:{}),disable_notification:Boolean(latest.postSilent),protect_content:Boolean(latest.postProtected)});
+          succeeded.push({
+            title,
+            chatId,
+            messageId: Number(sent?.message_id || 0) || null,
+            url: publishedPostLink(
+              { ...access.chat, chatId, id: chatId, title, username: registered.get(chatId)?.username || access.chat?.username },
+              sent,
+            ),
+          });
         }catch(error){
           failed.push(title);
           const normalized=normalizePublishError(error,{kind:'chat'});
@@ -556,13 +600,10 @@ export async function handlePublishCallback(query){
         }
         if(failed.length)await recordOperation('publish',false,failed.length);
       }catch(statsError){console.warn('Could not record publish stats',statsError);}
-      const lines=[cc.result,'✅ '+cc.ok+succeeded.length,'❌ '+cc.fail+failed.length,...succeeded.slice(0,10).map(x=>'✅ '+x),...failed.slice(0,10).map(x=>'❌ '+x)];
-      if(reasons.length)lines.push('',cc.reason+reasons.join('\n'));
-      if(failed.length>reasons.length)lines.push('… '+(failed.length-reasons.length)+' مجموعات أخرى لم يمكن عرض سببها هنا.');
-      if(succeeded.length+failed.length>20)lines.push(cc.shortened);
-      lines.push('',cc.again);
       const ui=await withEditorMessageLock(query.message.chat.id,query.message.message_id,async()=>{
-        await editRich(query,settingsRich(selected.length,Boolean(latest.postSilent),Boolean(latest.postProtected),includeBranding,branding.canManage,c,lines.join('\n')),backKeyboard('r:postlist',c));
+        await editRich(query,publishResultRich(succeeded,failed,c),{
+          inline_keyboard:[[{text:cc.backToEditor,callback_data:'r:back'}]],
+        });
       });
       if(!ui.acquired)console.warn('Skipped publish result UI update because the message is busy',query.message.chat.id,query.message.message_id);
       return true;

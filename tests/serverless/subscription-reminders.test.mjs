@@ -57,7 +57,7 @@ test('daily scan sends an expiry notice with a localized renewal cart button onc
   assert.equal(h.calls.filter(call=>call.method==='sendRichMessage'&&call.args.chat_id===123).length,1);
 });
 
-test('Plus expiry notice links to the Plus-only cart',async()=>{
+test('legacy Plus expiry notice has no retired renewal button',async()=>{
   const h=await reminderHarness();
   h.records.editorSubscriptions.push({
     userId:234,plan:'plus',status:'active',source:'richdonate:verified',
@@ -67,8 +67,7 @@ test('Plus expiry notice links to the Plus-only cart',async()=>{
 
   await h.reminders.runSubscriptionReminderTick(NOW);
   const send=h.calls.find(call=>call.method==='sendRichMessage'&&call.args.chat_id===234);
-  assert.equal(send.args.reply_markup.inline_keyboard[0][0].url,
-    'https://t.me/RichDonateBot?start=buyPlus');
+  assert.equal(send.args.reply_markup,undefined);
 });
 
 test('Golden expiry notice avoids bundling branding for an existing permanent-rights holder',async()=>{

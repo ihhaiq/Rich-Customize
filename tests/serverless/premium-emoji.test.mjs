@@ -373,7 +373,7 @@ test('picker has exact three columns, merged finish/more rows and complete extra
   for (let page = 0; 9 + page * 18 < emojis.length; page++) {
     const v = h.flow.emojiPickerView({ ...flow, page }, 'en');
     for (const row of v.blocks[2].blocks[0].cells.slice(1,-1)) seen.add(row[1].text.custom_emoji_id);
-    assert.ok(JSON.stringify(v).length < 20000);
+    assert.ok(JSON.stringify(v).length < 25000);
     const visit = x => { if (!x || typeof x !== 'object') return; if (x.callback_data) assert.ok(Buffer.byteLength(x.callback_data) <= 64); Object.values(x).forEach(visit); };
     visit(v);
   }
@@ -494,11 +494,11 @@ test('table field selection inserts into the chosen cell without losing merge or
 
 test('text quota rejects insertion before changing draft or history; stale target cannot overwrite edits', async () => {
   const h = await setup();
-  await h.session.updateEditorSession(1, { blocks: [h.blocks.makeBlock('paragraph', { text: 'x'.repeat(20000) })] });
+  await h.session.updateEditorSession(1, { blocks: [h.blocks.makeBlock('paragraph', { text: 'x'.repeat(25000) })] });
   await h.open(); await h.press('select', 0); await h.press('finish'); await h.press('block', 0);
   assert.equal(h.get().addPayload.premiumEmoji.stage, 'blocks');
   assert.equal(h.get().undoStack.length, 0);
-  assert.equal(h.get().blocks[0].data.text.length, 20000);
+  assert.equal(h.get().blocks[0].data.text.length, 25000);
   assert.ok(h.calls.at(-1).args.show_alert);
   await h.session.updateEditorSession(1, { blocks: [h.blocks.makeBlock('paragraph', { text: 'short' })] });
   await h.press('block', 0);

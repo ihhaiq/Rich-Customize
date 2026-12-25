@@ -339,6 +339,7 @@ function plainErrorFallback(scope, error, context, isoTime) {
 
 export async function logError(scope, error, context = {}) {
   try {
+    if (explainOperationalError(error, { ...context, scope }).silent) return false;
     const config = await readConfig();
     if (!config.enabled || config.chatId == null) return false;
 

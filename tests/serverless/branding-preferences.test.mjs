@@ -27,7 +27,7 @@ test('eligible accounts default to hidden branding and retain the account prefer
   assert.equal(h.records.brandingPreferences.length, 1);
 });
 
-test('free and expired accounts cannot change branding preferences', async () => {
+test('permanent Plus benefits let all accounts manage branding', async () => {
   const h = await harness({ extraModules: { branding: 'lib/branding' } });
   const now = Math.floor(Date.now() / 1000);
   h.records.editorSubscriptions.push({
@@ -39,12 +39,12 @@ test('free and expired accounts cannot change branding preferences', async () =>
   });
 
   const free = await h.branding.getBrandingSettings(103);
-  assert.equal(free.canManage, false);
-  assert.equal(free.includeBranding, true);
-  assert.equal(await h.branding.setBrandingPreference(103, false), false);
-  assert.equal(await h.branding.setBrandingPreference(102, false), false);
-  assert.equal(await h.branding.shouldIncludeBranding(102), true);
-  assert.equal(h.records.brandingPreferences.length, 0);
+  assert.equal(free.canManage, true);
+  assert.equal(free.includeBranding, false);
+  assert.equal(await h.branding.setBrandingPreference(103, false), true);
+  assert.equal(await h.branding.setBrandingPreference(102, false), true);
+  assert.equal(await h.branding.shouldIncludeBranding(102), false);
+  assert.equal(h.records.brandingPreferences.length, 2);
 });
 
 test('permanent branding entitlement also allows a persistent preference', async () => {

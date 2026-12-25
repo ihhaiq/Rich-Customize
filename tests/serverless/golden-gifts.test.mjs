@@ -30,7 +30,7 @@ test('manual claims are idempotent, expire individually, and do not overwrite pa
   assert.equal(h.records.goldenClaims.length,2);
   assert.equal(h.records.goldenClaims[1].expiresAt-h.records.goldenClaims[0].expiresAt,60);
   assert.equal((await h.subscriptions.getEditorEntitlement(101,{now:h.now})).plan,'golden');
-  assert.equal((await h.subscriptions.getEditorEntitlement(101,{now:h.now+30*86400})).plan,'plus');
+  assert.equal((await h.subscriptions.getEditorEntitlement(101,{now:h.now+30*86400})).plan,'free');
   assert.equal((await h.subscriptions.getEditorEntitlement(102,{now:h.now+30*86400+60})).plan,'free');
   assert.equal(h.records.editorSubscriptions[0].plan,'plus');
   await h.gifts.goldenGiftStatus(101,h.now);

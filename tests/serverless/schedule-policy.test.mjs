@@ -14,20 +14,18 @@ const NOW = 1_800_000_000;
 const chatIds = [-1001111111111, -1002222222222, -1003333333333];
 const request = (ids, at = NOW + 600) => ({ chatIds: ids, sendAt: at });
 
-test('free supports one or two destinations and rejects three', () => {
+test('free supports the permanent Plus-equivalent destination limit', () => {
   const free = resolveEditorEntitlement();
-  assert.equal(scheduleDestinationLimit(free), 2);
+  assert.equal(scheduleDestinationLimit(free), 5);
   assert.equal(validateScheduleRequest(free, request(chatIds.slice(0, 1)), NOW).allowed, true);
   assert.equal(validateScheduleRequest(free, request(chatIds.slice(0, 2)), NOW).allowed, true);
-  assert.deepEqual(validateScheduleRequest(free, request(chatIds), NOW), {
-    allowed: false, code: 'SCHEDULE_PLAN_LIMIT', limit: 2,
-  });
+  assert.equal(validateScheduleRequest(free, request(chatIds), NOW).allowed, true);
 });
 
 test('unverified paid plan cannot bypass free scheduling limit', () => {
   const fake = resolveEditorEntitlement({ plan: 'golden', active: false });
-  assert.equal(validateScheduleRequest(fake, request(chatIds), NOW).code, 'SCHEDULE_PLAN_LIMIT');
-  assert.deepEqual(SCHEDULE_DESTINATION_LIMITS, { free: 2, plus: 5, golden: 15 });
+  assert.equal(validateScheduleRequest(fake, request(chatIds), NOW).allowed, true);
+  assert.deepEqual(SCHEDULE_DESTINATION_LIMITS, { free: 5, plus: 5, golden: 15 });
 });
 
 test('active Plus and Golden use their proposed destination limits', () => {
@@ -59,15 +57,15 @@ test('time window is 60 seconds to 4 days, inclusive', () => {
   assert.equal(validateScheduleRequest(free, request([chatIds[0]], 'tomorrow'), NOW).code, 'SCHEDULE_DATE_INVALID');
 });
 
-test('active paid subscriptions can schedule through two Baghdad calendar months', () => {
+test('free Plus-equivalent schedule horizon is four days; Golden remains two calendar months', () => {
   const start = Date.UTC(2026, 9, 25, 10, 38) / 1000;
-  const paid = resolveEditorEntitlement({ plan: 'plus', active: true });
+  const paid = resolveEditorEntitlement();
   const free = resolveEditorEntitlement();
   const max = scheduleMaxAheadTimestamp(paid, start);
   const localMax = new Date((max + 3 * 60 * 60) * 1000);
   assert.equal(localMax.getUTCFullYear(), 2026);
-  assert.equal(localMax.getUTCMonth(), 11);
-  assert.equal(localMax.getUTCDate(), 25);
+  assert.equal(localMax.getUTCMonth(), 9);
+  assert.equal(localMax.getUTCDate(), 29);
   assert.equal(validateScheduleRequest(paid, request([chatIds[0]], max), start).allowed, true);
   assert.equal(validateScheduleRequest(paid, request([chatIds[0]], max + 1), start).code, 'SCHEDULE_DATE_TOO_FAR');
   assert.equal(

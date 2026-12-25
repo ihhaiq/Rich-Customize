@@ -18,6 +18,14 @@
   أو GitHub push أو نشر Telegram Serverless. يلزم إذن جديد قبل أي محاولة نشر
   أخرى.
 
+## 2026-12-23 — تجاهل استدعاء الصفحات غير المطابق في وضع الضيف
+
+- **التغيير:** أصبح `logError` يحترم تصنيف `silent`. إذا لم يطابق نص Guest اسم صفحة يملكها المرسل أو كوداً مرئياً، يتوقف المعالج بلا `answerGuestQuery` أو رسالة للمستخدم. بقاء الصفحة المطابقة وعرضها، وأخطاء العرض الفعلية، لم يتغيرا.
+- **السبب:** كانت المطابقة المفقودة تُعرض كخطأ للمستخدم وتُرسل لقناة الأخطاء رغم أنها حالة متوقعة.
+- **الملفات:** `tgcloud/handlers/guest_message.js`, `tgcloud/lib/error-log.js`, `tests/serverless/user-info.test.mjs`, `md_files/docs/serverless.md`, `md_files/log.md`.
+- **التحقق:** نجح `node --experimental-vm-modules --test tests/serverless/user-info.test.mjs tests/serverless/page-name-delivery.test.mjs tests/serverless/operational-errors.test.mjs tests/serverless/developer-panel.test.mjs` (82/82)، ونجح `git diff --check`.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram Serverless.
+
 ## 2026-12-22 - إبراز أسماء الأدوات وحقوق النشر
 
 - **التغيير:** أضيفت علامة © إلى أزرار الحقوق وإلى اسم الزر في الشرح.
@@ -2679,3 +2687,102 @@
 - **التحقق:** نجح `npm run test:ci` الكامل، نجحت اختبارات المحلل والأزرار
   واستيراد القناة (53/53 في الفحص المركّز)، ونجح `git diff --check`.
 - **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram.
+## 2026-12-23 - تداخل التفاصيل وأزرار قابلة لإعادة تخصيصها
+
+- **التغيير:** وسّعت البلوكات الداخلية المدعومة داخل `Details` لتشمل بلوك
+  تفاصيل متداخل وبلوك أزرار، وأصبح عرض التفاصيل المتداخلة في Mini App متكررًا
+  بدلاً من التوقف عند عمقين، مع استمرار زر تعديل الزر لتغيير النص واللون والرابط
+  دون إعادة إنشاء المحتوى. أصلحت إدارة Telegram الداخلية لتحديد التفاصيل
+  المتداخلة بالبحث المتكرر داخل شجرة الأبناء، وليس بالبحث في البلوكات العلوية فقط.
+  أصلحت تكرار الإنهاء أيضًا: الإنهاء يدمج التفاصيل الداخلية كطفل واحد في
+  payload الأب، ويعيد الواجهة إلى شاشة بناء التفاصيل الأصلية بدل إبقائها في
+  وضع التفاصيل الداخلية مرارًا. أضيف زر «إضافة بلوك أخ»؛ يحفظ التفاصيل
+  الداخلية ويعرض مباشرةً قائمة أنواع الأخوة، فتُضاف وسائط أو بلوكات أخرى
+  من دون إنهاء التفاصيل الداخلية ثم فتح الإضافة مرة أخرى.
+- **السبب:** إضافة بلوك تفاصيل داخل بلوك تفاصيل وإدارة الأزرار داخل المحتوى
+  الداخلي دون فقدان التنسيق أو إدخال النص من جديد.
+- **الملفات:** `tgcloud/lib/editor-blocks.js`,
+  `tgcloud/lib/editor-block-ui.js`,
+  `tgcloud/lib/editor-extra-blocks.js`,
+  `app/miniapp_static/details_nested_editor.js`,
+  `tests/serverless/miniapp-composite-blocks.test.mjs`,
+  `tests/serverless/editor-unified-limits.test.mjs`,
+  `tests/serverless/editor-block-actions.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجحت 62/62 اختبارًا مركزة عبر
+  `node --experimental-vm-modules --test tests/serverless/editor-block-actions.test.mjs tests/serverless/miniapp-composite-blocks.test.mjs tests/serverless/editor-unified-limits.test.mjs tests/serverless/large-button-block.test.mjs`
+  ونجح `git diff --check`. لم تُجرَ التجربة الإنتاجية لاختصار إضافة
+  البلوك الأخوي حتى اكتمال نشر Telegram Serverless المصرح به.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram
+  Serverless أو Cloudflare.
+## 2026-12-23 - جعل مميزات Plus مجانية وإلغاء باقة Plus
+
+- **التغيير:** حوّلت حدود Plus إلى المميزات الدائمة للحساب المجاني:
+  25,000 حرف، 200 بلوك، عمق تداخل 8، 25 وسائط، 12 عمود جدول،
+  50 صفحة و8 حزم إيموجي. أزيلت باقة Plus من سياسة الأسعار وكتالوج Mini App،
+  وأصبحت إزالة الحقوق قابلة للإدارة لكل الحسابات مع بقاء الإخفاء الافتراضي.
+- **الإشعار والسياسة:** أضيف تنبيه ترحيبي يوضح أن مميزات Plus مجانية للجميع،
+  وأن Plus اختفت وأن Golden Ticket هو الاشتراك المدفوع الوحيد المتبقي.
+  أُضيفت في `/privacy` عبارة أن الوعد الدائم قد يتغير مستقبلاً وفق سياسات
+  تليكرام أو قيود المنصة أو قرارات تشغيل البوت.
+- **الملفات:** `tgcloud/lib/subscription-policy.js`,
+  `app/miniapp_static/subscription_offers.js`,
+  `app/miniapp_static/plan_catalog.generated.js`,
+  `tgcloud/lib/welcome.js`, `tgcloud/lib/privacy.js`,
+  `tgcloud/lib/branding.js`, `tgcloud/lib/schedule-policy.js`,
+  `md_files/sups.md`, `md_files/docs/subscription-rollout.md`,
+  واختبارات اشتراكات/حصص/ترويسات مرتبطة، `md_files/log.md`.
+- **Rich Donate:** يلزم تغيير مستقل في مستودع `ihhaiq/richDonate` لإزالة بيع
+  أو سلة Plus وإيقاف قبول الفواتير أو منح Plus كاشتراك قابل للشراء؛ لا يمس
+  سجلات الهدايا أو Golden. المالك أجاز هذا النطاق، لكن المستودع غير متاح
+  حاليًا لمصادقة Git المحلية واستجابة GitHub أعادت 404 للحساب المتاح؛ لم يُنفذ
+  أي تغيير أو commit أو push أو نشر في ذلك المستودع.
+- **التحقق:** نجحت مواءمة كتالوج الخطط وMini App، ونجحت مجموعة CI كاملة:
+  634/634 اختبارًا، ونجح فحص `check:plans` و`check:miniapp`.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو migration أو نشر
+  Telegram Serverless أو Cloudflare.
+
+## 2026-12-23 - لوحة نتائج النشر بروابط المحادثات
+
+- **التغيير:** استبدلت شاشة نتيجة النشر بالقائمة المختصرة فقط:
+  نجح، فشل، بوت الدعم عند وجود فشل، وأزرار Rich بزر رابط المنشور.
+  منشور ناجح واحد يظهر بزر «المنشور»، بينما النجاح في محادثات متعددة يظهر
+  زرًا غنيًا باسم كل محادثة مع رابط رسالتها المنشورة. أزيلت إعدادات النشر
+  وتأكيد الإرسال من شاشة النتيجة النهائية.
+- **الملفات:** `tgcloud/lib/publish.js`,
+  `tests/serverless/publish-flow.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجحت 30/30 فحوصًا مركزة لتدفق النشر والأخطاء والحدود.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو migration أو نشر
+  Telegram Serverless أو Cloudflare.
+
+## 2026-12-23 - إزالة رابط تجديد Plus المتقاعد
+
+- **التغيير:** أزلت رابط `buyPlus` من إشعارات انتهاء الاشتراك؛ تبقى رسالة Plus
+  القديمة بلا زر تجديد، وتظل روابط Golden كما هي.
+- **السبب:** أفاد المالك بأن Rich Donate أوقف بيع Plus، فلا ينبغي توجيه
+  أصحاب السجلات القديمة إلى عرض متقاعد.
+- **الملفات:** `tgcloud/lib/subscription-reminders.js`,
+  `tests/serverless/subscription-reminders.test.mjs`,
+  `md_files/docs/subscription-rollout.md`, `md_files/log.md`.
+- **التحقق:** نجحت 19/19 اختبارات مركزة لتدفق النشر وإشعارات الاشتراك،
+  ونجح `git diff --check`. يتضمن اختبار النشر مسار ضغط `r:post` عبر معالج
+  callback الفعلي إلى قائمة الوجهات.
+- **Rich Donate:** أفاد المالك أن وكيل Rich Donate أزال Plus من البيع والهدايا
+  الجديدة وأبقى السجلات القديمة؛ أُعلن عن نجاح 101/101 اختبارًا. لم يُفحص
+  المستودع الآخر هنا، ولم يُنشر التغيير أو يُتحقق حيًا من العقد.
+- **GitHub/النشر:** تعديل محلي فقط؛ لا commit أو GitHub push أو migration أو
+  نشر Telegram Serverless أو Cloudflare.
+
+## 2026-12-23 - تحسين نتيجة النشر والعودة للمحرر
+
+- **التغيير:** أضفت علامتي ✅ و❌ قبل عددي النجاح والفشل، وأظهرت دائمًا سطر
+  «الدعم : @Rlchsupportbot»، وأضفت زر «رجوع للمحرر» يعيد عرض
+  المحرر بعد ظهور نتيجة النشر مع إبقاء روابط المنشورات.
+- **السبب:** تسهيل قراءة نتيجة الإرسال والعودة لمتابعة التحرير دون بدء جلسة جديدة.
+- **الملفات:** `tgcloud/lib/publish.js`,
+  `tests/serverless/publish-flow.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجحت 30/30 اختبارات مركزة للنشر والأخطاء وإشعارات الاشتراك،
+  ثم نجحت 10/10 اختبارات تدفق النشر بعد جعل سطر الدعم دائمًا؛ ونجح
+  `git diff --check`. اختُبر رجوع الزر فعليًا عبر معالج callback في
+  الاختبار، وليس على Telegram حي.
+- **GitHub/النشر:** تعديل محلي؛ لا commit أو GitHub push أو نشر Telegram
+  Serverless أو Cloudflare.

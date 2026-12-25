@@ -5,7 +5,7 @@ import { normalizePlan } from './subscription-policy.js';
 // Free limit is approved. Paid limits are proposals pending product approval.
 // Paid destination limits remain provisional pending final product approval.
 export const SCHEDULE_DESTINATION_LIMITS = Object.freeze({
-  free: 2,
+  free: 5,
   plus: 5,
   golden: 15,
 });

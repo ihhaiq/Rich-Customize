@@ -2,7 +2,7 @@
 // Foundation only: payment verification, entitlement persistence and runtime
 // integration must be completed before enabling paid tiers.
 export const PLAN_LIMITS = Object.freeze({
-  free: Object.freeze({ text: 20000, pages: 12, blocks: 50, emojiPacks: 2, tableColumns: 8, nestingDepth: 4, mediaAttachments: 10 }),
+  free: Object.freeze({ text: 25000, pages: 50, blocks: 200, emojiPacks: 8, tableColumns: 12, nestingDepth: 8, mediaAttachments: 25 }),
   plus: Object.freeze({ text: 25000, pages: 50, blocks: 200, emojiPacks: 8, tableColumns: 12, nestingDepth: 8, mediaAttachments: 25 }),
   golden: Object.freeze({ text: 32768, pages: 150, blocks: 500, emojiPacks: 50, tableColumns: 20, nestingDepth: 16, mediaAttachments: 50 }),
 });
@@ -10,11 +10,12 @@ export const PLAN_LIMITS = Object.freeze({
 // Owner-approved plan benefits. They remain inaccessible until a server-verified
 // active subscription exists; this constant does not authorize payments.
 export const APPROVED_LIMITS = Object.freeze(['text', 'emojiPacks', 'pages', 'blocks', 'tableColumns', 'nestingDepth', 'mediaAttachments']);
-export const PLAN_PRICES_STARS = Object.freeze({ free:0, plus:150, golden:350 });
+export const PLAN_PRICES_STARS = Object.freeze({ free:0, golden:350 });
 export const PLAN_PERIOD_DAYS = 30;
-export const PLAN_NAMES = Object.freeze(['free', 'plus', 'golden']);
+export const PLAN_NAMES = Object.freeze(['free', 'golden']);
 
 export function normalizePlan(value) {
+  if (value === 'plus') return 'free';
   return PLAN_NAMES.includes(value) ? value : 'free';
 }
 
@@ -56,7 +57,7 @@ export function checkEditorTextQuota(entitlement, count, { previousCount = 0 } =
 export function planBenefit(entitlement, key) {
   const developer = entitlement?.unlimitedProductQuotas === true;
   const plan = developer ? 'golden' : normalizePlan(entitlement?.plan);
-  if (key === 'brandingIncluded') return developer || plan !== 'free';
+  if (key === 'brandingIncluded') return true;
   if (key === 'earlyAccess') return developer || plan === 'golden';
   throw new Error('Unsupported benefit ' + key);
 }

@@ -19,7 +19,6 @@ const BATCH=10;
 const stamp=()=>Math.floor(Date.now()/1000);
 const today=(now)=>Math.floor(now/86400);
 const RENEWAL_CART_URLS=Object.freeze({
-  plus:'https://t.me/RichDonateBot?start=buyPlus',
   golden:'https://t.me/RichDonateBot?start=buyGT',
   goldenWithoutBranding:'https://t.me/RichDonateBot',
 });
@@ -38,8 +37,7 @@ export const subscriptionReminderKey=(_source,userId,expiresAt,stage)=>
   [userId,expiresAt,stage].join(':');
 const renewalMarkup=(locale,plan,brandingRemoved=false)=>({
   inline_keyboard:[[{text:subscriptionText(locale,'renew'),url:
-    plan==='plus'?RENEWAL_CART_URLS.plus
-      :brandingRemoved?RENEWAL_CART_URLS.goldenWithoutBranding:RENEWAL_CART_URLS.golden}]],
+    brandingRemoved?RENEWAL_CART_URLS.goldenWithoutBranding:RENEWAL_CART_URLS.golden}]],
 });
 
 async function entitlementExtendsBeyond(userId,expiresAt) {
@@ -96,7 +94,8 @@ async function deliverReminder(delivery,row,now) {
         expiresAt:delivery.expiresAt,now,locale,
         reminder:!expired,expired,
       }),
-      ...(expired?{reply_markup:renewalMarkup(locale,row.plan,brandingRemoved)}:{}),
+      ...(expired&&plan==='golden'
+        ?{reply_markup:renewalMarkup(locale,row.plan,brandingRemoved)}:{}),
     });
   } catch(error) {
     const normalized=normalizePublishError(error);

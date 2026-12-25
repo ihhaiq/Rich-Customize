@@ -21,10 +21,24 @@ function userDisplayName(user) {
   return name || String(user.id || '');
 }
 
+function plusFreeAnnouncement(locale) {
+  const text = {
+    ar: 'أصبحت مميزات اشتراك Plus مجانية للجميع وبصفة دائمة. باقة Plus اختفت؛ يبقى اشتراك Golden Ticket هو الاشتراك المدفوع المتاح. قد تتغير هذه الميزة مستقبلاً وفق سياسات وتغييرات تليكرام أو تحديثات الخدمة.',
+    en: 'Plus subscription features are now free for everyone. Plus as a paid plan has been removed; only Golden Ticket remains available as a paid subscription. This benefit may change in the future because of Telegram policy or service updates.',
+  };
+  return text[locale] || text[locale?.split?.('-')?.[0]] || text.en;
+}
+
+function plusFreeAnnouncementText(locale) {
+  const heading = locale === 'ar' ? 'تحديث مميزات الاشتراك' : 'Subscription update';
+  return { heading, text: plusFreeAnnouncement(locale) };
+}
+
 export function buildWelcomeRichMessage(user, languageCode) {
   const locale = resolveLanguage(languageCode);
   const mentionText = userDisplayName(user);
   const greeting = [t(locale, 'welcome.greeting') + ' '];
+  const announcement = plusFreeAnnouncementText(locale);
 
   if (user?.id && mentionText) {
     greeting.push({
@@ -40,6 +54,11 @@ export function buildWelcomeRichMessage(user, languageCode) {
   const richMessage = {
     blocks: [
       { type: 'heading', text: greeting, size: 3 },
+      {
+        type: 'details',
+        summary: announcement.heading,
+        blocks: [{ type: 'paragraph', text: announcement.text }],
+      },
       { type: 'footer', text: '- ' + BOT_USERNAME },
       {
         type: 'paragraph',

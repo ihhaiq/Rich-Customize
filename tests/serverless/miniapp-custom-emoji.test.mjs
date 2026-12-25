@@ -33,7 +33,7 @@ test('Serverless emoji pack state is owner-scoped and imports legacy names only 
     {action:'custom_emoji_packs'},
     ownerContext,
   );
-  assert.deepEqual(Array.from(stored.access.custom_emoji_packs), ['first_pack','second_pack']);
+  assert.deepEqual(Array.from(stored.access.custom_emoji_packs), ['third_pack','first_pack','second_pack']);
   assert.equal(stored.access.custom_emoji_pack_count, 3);
   assert.equal(stored.access.custom_emoji_pinned_pack, 'third_pack');
   assert.equal(stored.access.migration_required, false);
@@ -50,7 +50,7 @@ test('Serverless emoji pack state is owner-scoped and imports legacy names only 
     file_id:'sticker-file',
     thumbnail:{file_id:'preview-file'},
   }];
-  await assert.rejects(
+  await assert.doesNotReject(
     h.miniapp.handleMiniAppServerlessEndpoint({
       action:'custom_emoji_pack',
       set:'https://t.me/addemoji/third_pack',

@@ -827,6 +827,22 @@ function findDetailsChild(details, childId) {
   return detailsChildren(details).find((item) => String(item?.id) === String(childId)) || null;
 }
 
+function findDetailsById(blocks, detailsId) {
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (String(block?.id) === String(detailsId) && block?.type === 'details') return block;
+    if (['details', 'expandable_blockquote'].includes(String(block?.type || ''))) {
+      for (const child of Array.isArray(block?.data?.children) ? block.data.children : []) {
+        if (String(child?.id) === String(detailsId) && child?.type === 'details') return child;
+        if (child?.type === 'details') {
+          const found = findDetailsById([child], detailsId);
+          if (found) return found;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 function replaceDetailsChild(details, childId, replacement) {
   const children = detailsChildren(details);
   const index = children.findIndex((item) => String(item?.id) === String(childId));
@@ -871,6 +887,21 @@ function moveDetailsChild(details, childId, delta) {
 function detailsBuilderText(payload, languageCode) {
   const count = Array.isArray(payload?.children) ? payload.children.length : 0;
   return t(localeOf(languageCode), 'details.builder_text', { count });
+}
+
+function mergeNestedDetailsPayload(payload) {
+  const nested = clone(payload || {});
+  const inner = makeBlock('details', {
+    summary_html: String(nested.summary_html || ''),
+    children: Array.isArray(nested.children) ? nested.children : [],
+  });
+  const parent = clone(nested.parent_payload || {});
+  delete parent.nested_details;
+  delete parent.parent_payload;
+  const parentChildren = Array.isArray(parent.children) ? parent.children : [];
+  addBlock(parentChildren, inner);
+  parent.children = parentChildren;
+  return parent;
 }
 
 function detailsInnerListText(details, languageCode) {
@@ -2486,7 +2517,7 @@ async function handleDetailsBuilderCallback(query, session, data, languageCode) 
       chatId,
       messageId,
       detailsBuilderText(payload, languageCode),
-      buildDetailsContentKeyboard(children.length, languageCode),
+      buildDetailsContentKeyboard(children.length, languageCode, Boolean(payload.nested_details)),
     );
     await answer(query);
     return true;
@@ -2508,6 +2539,33 @@ async function handleDetailsBuilderCallback(query, session, data, languageCode) 
     return true;
   }
 
+  if (data === 'r:details:add_sibling') {
+    if (session.pendingAddType !== 'details') return false;
+    const payload = clone(session.addPayload || {});
+    if (!payload.nested_details) return false;
+    const summaryHtml = String(payload.summary_html || '');
+    const children = Array.isArray(payload.children) ? payload.children : [];
+    if (!summaryHtml || !children.length) {
+      await answer(query, tr(localeOf(languageCode), 'Add at least one inner block.'), true);
+      return true;
+    }
+    const parentPayload = mergeNestedDetailsPayload(payload);
+    await updateEditorSession(userId, {
+      pendingAddType: 'details',
+      pendingChildType: null,
+      addStep: 'details_child_select',
+      addPayload: parentPayload,
+    });
+    await editMessage(
+      chatId,
+      messageId,
+      tr(localeOf(languageCode), 'Choose a sibling block type:'),
+      buildDetailsChildTypeKeyboard(languageCode),
+    );
+    await answer(query);
+    return true;
+  }
+
   if (data === 'r:details:finish') {
     if (session.pendingAddType !== 'details') return false;
     const payload = clone(session.addPayload || {});
@@ -2515,6 +2573,24 @@ async function handleDetailsBuilderCallback(query, session, data, languageCode) 
     const summaryHtml = String(payload.summary_html || '');
     if (!summaryHtml || !children.length) {
       await answer(query, tr(localeOf(languageCode), 'Add at least one inner block.'), true);
+      return true;
+    }
+    if (payload.nested_details) {
+      const parentPayload = mergeNestedDetailsPayload(payload);
+      const parentChildren = Array.isArray(parentPayload.children) ? parentPayload.children : [];
+      const updated = await updateEditorSession(userId, {
+        pendingAddType: 'details',
+        pendingChildType: null,
+        addStep: 'details_content',
+        addPayload: parentPayload,
+      });
+      await editMessage(
+        chatId,
+        messageId,
+        detailsBuilderText(parentPayload, languageCode),
+        buildDetailsContentKeyboard(parentChildren.length, languageCode),
+      );
+      await answer(query);
       return true;
     }
     const block = makeBlock('details', {
@@ -2574,6 +2650,43 @@ async function handleDetailsBuilderCallback(query, session, data, languageCode) 
     if (session.pendingAddType !== 'details') return false;
     const type = data.slice('r:details:type:'.length);
     if (!DETAILS_CHILD_TYPES.includes(type)) return false;
+    if (type === 'details') {
+      const payload = clone(session.addPayload || {});
+      const parentPayload = clone(payload);
+      delete parentPayload.nested_details;
+      delete parentPayload.parent_payload;
+      await updateEditorSession(userId, {
+        addStep: 'details_summary',
+        pendingChildType: 'details',
+        addPayload: {
+          nested_details: true,
+          parent_payload: parentPayload,
+          children: [],
+        },
+      });
+      await editMessage(
+        chatId,
+        messageId,
+        tr(localeOf(languageCode), 'Send the nested Details title.'),
+        { inline_keyboard: [[{ text: editorCopy(languageCode).back, callback_data: 'r:details:add' }]] },
+      );
+      await answer(query);
+      return true;
+    }
+    if (type === 'buttons') {
+      await updateEditorSession(userId, {
+        addStep: 'details_child_buttons',
+        pendingChildType: 'buttons',
+      });
+      await editMessage(
+        chatId,
+        messageId,
+        largeButtonInputPrompt(languageCode),
+        { inline_keyboard: [[{ text: editorCopy(languageCode).back, callback_data: 'r:details:add' }]] },
+      );
+      await answer(query);
+      return true;
+    }
     if (type === 'divider') {
       await storeDetailsChild(userId, session, query.message, makeBlock('divider', { html: '<hr/>' }), languageCode);
       await answer(query);
@@ -2636,7 +2749,7 @@ async function handleDetailsManagerCallback(query, session, data, languageCode) 
 
   if (data.startsWith('r:dim:')) {
     const id = data.slice('r:dim:'.length);
-    const details = getBlockById(session.blocks, id);
+    const details = findDetailsById(session.blocks, id);
     if (!details || details.type !== 'details') return false;
     await editMessage(chatId, messageId, detailsInnerListText(details, languageCode), buildDetailsInnerBlocksKeyboard(details, languageCode));
     await answer(query);
@@ -2646,7 +2759,7 @@ async function handleDetailsManagerCallback(query, session, data, languageCode) 
   if (data.startsWith('r:di:')) {
     const parts = data.split(':');
     if (parts.length !== 4) return false;
-    const details = getBlockById(session.blocks, parts[2]);
+    const details = findDetailsById(session.blocks, parts[2]);
     const child = details ? findDetailsChild(details, parts[3]) : null;
     if (!details || details.type !== 'details' || !child) return false;
     await editMessage(chatId, messageId, detailsInnerPage(details, child, languageCode), buildDetailsInnerBlockKeyboard(details, child, languageCode));
@@ -2657,7 +2770,7 @@ async function handleDetailsManagerCallback(query, session, data, languageCode) 
   if (data.startsWith('r:dip:')) {
     const parts = data.split(':');
     if (parts.length !== 4) return false;
-    const details = getBlockById(session.blocks, parts[2]);
+    const details = findDetailsById(session.blocks, parts[2]);
     const child = details ? findDetailsChild(details, parts[3]) : null;
     if (!child) return false;
     try {
@@ -2675,7 +2788,7 @@ async function handleDetailsManagerCallback(query, session, data, languageCode) 
   if (data.startsWith('r:die:')) {
     const parts = data.split(':');
     if (parts.length !== 4) return false;
-    const details = getBlockById(session.blocks, parts[2]);
+    const details = findDetailsById(session.blocks, parts[2]);
     const child = details ? findDetailsChild(details, parts[3]) : null;
     if (!child || child.type === 'divider') return false;
     await setEditorState(userId, 'editing_block', {
@@ -2697,7 +2810,7 @@ async function handleDetailsManagerCallback(query, session, data, languageCode) 
   if (data.startsWith('r:dif:')) {
     const parts = data.split(':');
     if (parts.length !== 5) return false;
-    const details = getBlockById(session.blocks, parts[2]);
+    const details = findDetailsById(session.blocks, parts[2]);
     const child = details ? findDetailsChild(details, parts[3]) : null;
     const action = parts[4];
     const allowed = Boolean(
@@ -2749,7 +2862,7 @@ async function handleDetailsManagerCallback(query, session, data, languageCode) 
   if (data.startsWith('r:did:')) {
     const parts = data.split(':');
     if (parts.length !== 4) return false;
-    const details = getBlockById(session.blocks, parts[2]);
+    const details = findDetailsById(session.blocks, parts[2]);
     const child = details ? findDetailsChild(details, parts[3]) : null;
     if (!child) return false;
     await editMessage(
@@ -2766,14 +2879,14 @@ async function handleDetailsManagerCallback(query, session, data, languageCode) 
     const parts = data.split(':');
     if (parts.length !== 4) return false;
     const blocks = clone(session.blocks);
-    const details = getBlockById(blocks, parts[2]);
+    const details = findDetailsById(blocks, parts[2]);
     if (!details || !deleteDetailsChild(details, parts[3])) return false;
     const saved = await saveMutatedBlocks(userId, session, blocks);
     if (!saved.ok) {
       await answer(query, limitText(saved.limit, languageCode), true);
       return true;
     }
-    const current = getBlockById(saved.updated.blocks, parts[2]);
+    const current = findDetailsById(saved.updated.blocks, parts[2]);
     await editMessage(chatId, messageId, detailsInnerListText(current, languageCode), buildDetailsInnerBlocksKeyboard(current, languageCode));
     await answer(query, tr(localeOf(languageCode), 'Deleted.'));
     return true;
@@ -2784,7 +2897,7 @@ async function handleDetailsManagerCallback(query, session, data, languageCode) 
     const parts = data.split(':');
     if (parts.length !== 4) return false;
     const blocks = clone(session.blocks);
-    const details = getBlockById(blocks, parts[2]);
+    const details = findDetailsById(blocks, parts[2]);
     if (!details || !moveDetailsChild(details, parts[3], up ? -1 : 1)) {
       await answer(query, tr(localeOf(languageCode), 'Already at this edge.'));
       return true;
@@ -2794,7 +2907,7 @@ async function handleDetailsManagerCallback(query, session, data, languageCode) 
       await answer(query, limitText(saved.limit, languageCode), true);
       return true;
     }
-    const current = getBlockById(saved.updated.blocks, parts[2]);
+    const current = findDetailsById(saved.updated.blocks, parts[2]);
     const child = findDetailsChild(current, parts[3]);
     await editMessage(chatId, messageId, detailsInnerPage(current, child, languageCode), buildDetailsInnerBlockKeyboard(current, child, languageCode));
     await answer(query);
@@ -2811,6 +2924,7 @@ export function isExtraBlockCallback(data) {
     || value === 'r:add:media'
     || value === 'r:add:listmenu'
     || value === 'r:details:add'
+    || value === 'r:details:add_sibling'
     || value === 'r:details:content'
     || value === 'r:details:cancel'
     || value === 'r:details:finish'
@@ -3333,9 +3447,44 @@ async function handleDetailsAddMessage(message, session, languageCode) {
       return true;
     }
     await clearInputMessages(session, message);
-    const next = { summary_html: messageHtmlText(message), children: [] };
+    const next = String(session.pendingChildType || '') === 'details'
+      ? {
+          nested_details: true,
+          parent_payload: clone(payload.parent_payload || payload),
+          summary_html: messageHtmlText(message),
+          children: [],
+        }
+      : {
+          summary_html: messageHtmlText(message),
+          children: [],
+        };
     await updateEditorSession(userId, { addStep: 'details_content', addPayload: next });
-    await sendPrompt(userId, message.chat.id, detailsBuilderText(next, languageCode), buildDetailsContentKeyboard(0, languageCode));
+    await sendPrompt(
+      userId,
+      message.chat.id,
+      detailsBuilderText(next, languageCode),
+      buildDetailsContentKeyboard(0, languageCode, Boolean(next.nested_details)),
+    );
+    return true;
+  }
+
+  if (step === 'details_child_buttons') {
+    if (!message?.text) {
+      await api.sendMessage({ chat_id: message.chat.id, text: tr(localeOf(languageCode), 'Send the large-button format.') });
+      return true;
+    }
+    const parsed = await parseLargeButtonInput(message.text, userId);
+    if (parsed.error) {
+      await api.sendMessage({ chat_id: message.chat.id, text: tr(localeOf(languageCode), 'Invalid large-button format.') });
+      return true;
+    }
+    await storeDetailsChild(
+      userId,
+      session,
+      message,
+      makeBlock('buttons', { buttons: parsed.buttons, align: 'center' }),
+      languageCode,
+    );
     return true;
   }
 
@@ -3517,6 +3666,18 @@ async function handleDetailsAddMessage(message, session, languageCode) {
     }
     const children = Array.isArray(payload.children) ? payload.children : [];
     for (const child of incoming) addBlock(children, child);
+    if (payload.nested_details) {
+      await clearInputMessages(session, message);
+      const next = { ...payload, children };
+      await updateEditorSession(userId, { addPayload: next });
+      await sendPrompt(
+        userId,
+        message.chat.id,
+        detailsBuilderText(next, languageCode),
+        buildDetailsContentKeyboard(children.length, languageCode, true),
+      );
+      return true;
+    }
     await finishAdd(
       userId,
       session,

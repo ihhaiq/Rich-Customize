@@ -535,9 +535,7 @@
     const section = document.createElement("div");
     section.className = "details-nested-editable";
     section.appendChild(summaryEditor(child, rootBlock.id));
-    if (depth < 2) {
-      d.children.forEach(grandchild => section.appendChild(buildNestedChild(child, grandchild, depth + 1, rootBlock)));
-    }
+    d.children.forEach(grandchild => section.appendChild(buildNestedChild(child, grandchild, depth + 1, rootBlock)));
     return section;
   }
 

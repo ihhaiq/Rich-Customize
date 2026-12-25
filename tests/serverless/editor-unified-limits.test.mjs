@@ -9,14 +9,20 @@ const table = (h, columns, rows=1) => h.blocks.makeBlock('table', {
 const text = (h, size=1) => h.blocks.makeBlock('paragraph', { text:'x'.repeat(size) });
 const entitlement = (h, plan) => h.policy.resolveEditorEntitlement({plan,active:true});
 
-test('quota policies match the approved Free, Plus and Golden tiers', async () => {
+test('Details inner-block types include nested Details and large buttons', async () => {
+  const h = await harness();
+  assert.ok(h.blocks.DETAILS_CHILD_TYPES.includes('details'));
+  assert.ok(h.blocks.DETAILS_CHILD_TYPES.includes('buttons'));
+});
+
+test('quota policies match permanent Plus benefits and paid Golden tier', async () => {
   const h = await harness({extraModules:{policy:'lib/subscription-policy'}});
-  assert.equal(h.policy.PLAN_LIMITS.free.blocks, 50);
+  assert.equal(h.policy.PLAN_LIMITS.free.blocks, 200);
   assert.equal(h.policy.PLAN_LIMITS.plus.blocks, 200);
   assert.equal(h.policy.PLAN_LIMITS.golden.blocks, 500);
   assert.equal(h.policy.PLAN_LIMITS.golden.text, 32768);
   for(const [plan, columns, blocks, nested, media] of [
-    ['free',8,50,4,10], ['plus',12,200,8,25], ['golden',20,500,16,50],
+    ['free',12,200,8,25], ['plus',12,200,8,25], ['golden',20,500,16,50],
   ]) {
     const limits=h.policy.PLAN_LIMITS[plan];
     assert.equal(limits.tableColumns,columns);
@@ -28,48 +34,48 @@ test('quota policies match the approved Free, Plus and Golden tiers', async () =
 
 test('table rows consume the message block budget, but cells do not', async () => {
   const h = await harness();
-  const full = table(h,8,26);
+  const full = table(h,12,26);
   assert.equal(h.blocks.editorQuotaUsage([full]).blocks,27);
   assert.equal(h.blocks.validateEditorLimits([full],999999).ok,true);
-  const three = [full,table(h,8,26)];
+  const three = Array.from({length:8},()=>table(h,12,26));
   const over=h.blocks.validateEditorLimits(three,999999);
   assert.equal(over.code,'blocks');
-  assert.equal(over.limit,50);
+  assert.equal(over.limit,200);
 });
 
 test('media and nested details are counted across every child block', async () => {
   const h=await harness();
-  const media=Array.from({length:11},()=>h.blocks.makeBlock('photo',{file:{file_id:'test'}}));
+  const media=Array.from({length:26},()=>h.blocks.makeBlock('photo',{file:{file_id:'test'}}));
   const collage=h.blocks.makeBlock('collage',{children:media});
   const exceeded=h.blocks.validateEditorLimits([collage],999999);
   assert.equal(exceeded.code,'media_attachments');
-  assert.equal(exceeded.limit,10);
+  assert.equal(exceeded.limit,25);
   const nested=(levels)=>{
     let inner=text(h);
     for(let i=1;i<levels;i++)inner=h.blocks.makeBlock('details',{summary_text:'title',children:[inner]});
     return inner;
   };
   assert.equal(h.blocks.validateEditorLimits([nested(4)],999999).ok,true);
-  assert.equal(h.blocks.validateEditorLimits([nested(5)],999999).code,'nesting_depth');
+  assert.equal(h.blocks.validateEditorLimits([nested(9)],999999).code,'nesting_depth');
 });
 
 test('user cannot avoid plan quotas via bulk session changes or undo/redo', async () => {
   const h=await harness();
   await h.session.createEditorSession(999999,999999,100);
-  const bulk=Array.from({length:51},()=>text(h));
+  const bulk=Array.from({length:201},()=>text(h));
   await assert.rejects(
     h.session.updateEditorSession(999999,{blocks:bulk}),
-    /EDITOR_LIMIT:blocks:51:50/,
+    /EDITOR_LIMIT:blocks:201:200/,
   );
   assert.equal(h.records.editorSessions[0].blocks.length,0);
-  const tooLarge=[text(h,20001)];
+  const tooLarge=[text(h,25001)];
   await assert.rejects(
     h.session.updateEditorSession(999999,{blocks:tooLarge}),
-    /EDITOR_LIMIT:characters:20001:20000/,
+    /EDITOR_LIMIT:characters:25001:25000/,
   );
 });
 
-test('legacy page hydration is allowed, but all subsequent content edits are rejected', async () => {
+test('legacy page hydration is allowed and fitting content remains editable', async () => {
   const h=await harness({extraModules:{legacy:'lib/saved-page-policy'}});
   await h.session.createEditorSession(999999,999999,100);
   const saved=table(h,12,2);
@@ -80,19 +86,11 @@ test('legacy page hydration is allowed, but all subsequent content edits are rej
   h.records.richPages.push(record);
   const options={blocks:[saved],messageButtons:[],buttonsPerRow:1,buttonsAlign:'center',
     currentPageId:'old-page',currentPageTitle:'Old'};
-  assert.equal(h.legacy.isLegacySavedPage(record,999999),true);
+  assert.equal(h.legacy.isLegacySavedPage(record,999999),false);
   await h.session.updateEditorSession(999999,options);
-  await assert.rejects(
-    h.session.updateEditorSession(999999,{blocks:[table(h,8,2)]}),
-    /LEGACY_PAGE_READ_ONLY/,
-  );
-  await assert.rejects(
-    h.session.updateEditorSession(999999,{messageButtons:[{text:'changed'}]}),
-    /LEGACY_PAGE_READ_ONLY/,
-  );
+  await h.session.updateEditorSession(999999,{blocks:[table(h,12,2)]});
+  await h.session.updateEditorSession(999999,{messageButtons:[{text:'changed'}]});
   assert.equal(h.records.richPages[0].blocks[0].data.rows[0].length,12);
-  assert.equal(h.legacy.isSavedPageUnchanged(record,options),true);
-  assert.equal(h.legacy.isSavedPageUnchanged(record,{...options,messageButtons:[{text:'changed'}]}),false);
 });
 
 test('only a trusted persisted legacy page receives the technical-only publish path', async () => {
@@ -116,9 +114,9 @@ test('only a trusted persisted legacy page receives the technical-only publish p
 test('unverified plan claims remain Free', async () => {
   const h=await harness({extraModules:{policy:'lib/subscription-policy'}});
   const claimed=h.policy.resolveEditorEntitlement({plan:'golden',active:false});
-  const result=h.blocks.validateEditorLimits([table(h,9)],999999,{entitlement:claimed});
+  const result=h.blocks.validateEditorLimits([table(h,13)],999999,{entitlement:claimed});
   assert.equal(result.code,'table_columns');
-  assert.equal(result.limit,8);
+  assert.equal(result.limit,12);
   const verified=h.policy.resolveEditorEntitlement({plan:'plus',active:true});
   assert.equal(h.blocks.validateEditorLimits([table(h,12)],999999,{entitlement:verified}).ok,true);
   assert.equal(h.blocks.validateEditorLimits([table(h,13)],999999,{entitlement:verified}).limit,12);
@@ -145,11 +143,11 @@ test('a page saved before rollout remains editable if it fits current Free limit
   assert.equal(h.records.richPages[0].blocks[0].data.text.length,60);
 });
 
-test('over-quota legacy page unlocks only with current verified plan and relocks after expiry',async()=>{
+test('over-quota legacy page unlocks with verified Golden and relocks after expiry',async()=>{
   const h=await harness({
     extraModules:{legacy:'lib/saved-page-policy',subs:'lib/editor-subscriptions',policy:'lib/subscription-policy'},
   });
-  const owner=999999, saved=table(h,12,2);
+  const owner=999999, saved=table(h,13,2);
   const page={pageId:'older-plus',ownerId:owner,title:'Older',quotaVersion:1,
     blocks:[saved],buttons:[],buttonsPerRow:1,buttonsAlign:'center',
     revision:1,updatedAt:1234};
@@ -161,10 +159,10 @@ test('over-quota legacy page unlocks only with current verified plan and relocks
   assert.equal(h.policy.resolveEditorEntitlement({plan:'plus'}).plan,'free');
   assert.equal(h.legacy.isLegacySavedPage(page,owner,h.policy.resolveEditorEntitlement({plan:'plus'})),true);
   const now=Math.floor(Date.now()/1000);
-  h.records.editorSubscriptions.push({userId:owner,plan:'plus',status:'active',
+  h.records.editorSubscriptions.push({userId:owner,plan:'golden',status:'active',
     source:'richdonate:verified',startedAt:now-60,expiresAt:now+3600,updatedAt:now});
   const paid=await h.subs.getEditorEntitlement(owner);
-  assert.equal(paid.plan,'plus');
+  assert.equal(paid.plan,'golden');
   assert.equal(h.legacy.isLegacySavedPage(page,owner,paid),false);
   assert.equal(h.legacy.legacyPagePublishOptions(page,owner,paid).technicalOnly,false);
   await h.session.createEditorSession(owner,owner,100);
@@ -177,8 +175,8 @@ test('over-quota legacy page unlocks only with current verified plan and relocks
   h.records.editorSubscriptions[0].expiresAt=now-1;
   assert.equal((await h.subs.getEditorEntitlement(owner)).plan,'free');
   await assert.rejects(
-    h.session.updateEditorSession(owner,{blocks:[table(h,8,3)]}),
-    /LEGACY_PAGE_READ_ONLY/,
+    h.session.updateEditorSession(owner,{blocks:[table(h,13,3)]}),
+    /EDITOR_LIMIT:table_columns:13:12/,
   );
   assert.equal(h.records.richPages[0].blocks[0].data.rows.length,3);
 });
@@ -193,38 +191,33 @@ test('new policy version has a persistent schema default for older pages', async
   assert.match(bridge,/quotaVersion:\s*2,/);
 });
 
-test('final Free message charges generated branding and navigation to the actual plan', async () => {
+test('final Free message charges permanent Plus-equivalent branding and navigation', async () => {
   const h=await harness({extraModules:{policy:'lib/subscription-policy',access:'lib/developer-access'}});
-  const fifty=Array.from({length:50},()=>text(h));
+  const fifty=Array.from({length:200},()=>text(h));
   assert.equal(h.blocks.validateEditorLimits(fifty,999999).ok,true);
-  assert.equal(h.renderer.buildInputRichMessage(fifty,{userId:999999}).blocks.length,50);
+  assert.equal(h.renderer.buildInputRichMessage(fifty,{userId:999999}).blocks.length,200);
   // The inserted footer is a real Rich block, not a free quota exemption.
   assert.throws(()=>h.renderer.buildInputRichMessage(fifty,{
     userId:999999,includeBranding:true,
-  }),/EDITOR_LIMIT:blocks:51:50/);
+  }),/EDITOR_LIMIT:blocks:201:200/);
   assert.throws(()=>h.renderer.buildInputRichMessage(fifty,{
     userId:999999,navigationButtons:[{text:'Open',url:'https://example.com'}],
-  }),/EDITOR_LIMIT:blocks:51:50/);
+  }),/EDITOR_LIMIT:blocks:201:200/);
   const plus=h.policy.resolveEditorEntitlement({plan:'plus',active:true});
-  const branded=h.renderer.buildInputRichMessage(fifty,{
+  assert.throws(()=>h.renderer.buildInputRichMessage(fifty,{
     userId:999999,includeBranding:true,entitlement:plus,
-  });
-  assert.equal(branded.blocks.length,51);
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(branded.blocks.at(-1))),
-    {type:'footer',text:'@RichCustomizebot'},
-  );
+  }),/EDITOR_LIMIT:blocks:201:200/);
   assert.equal(h.renderer.buildInputRichMessage(fifty,{
     userId:h.access.DEVELOPER_IDS[0],includeBranding:true,
-  }).blocks.length,51);
+  }).blocks.length,201);
   assert.equal(h.renderer.buildInputRichMessage(fifty,{
     userId:999999,includeBranding:true,technicalOnly:true,
-  }).blocks.length,51);
+  }).blocks.length,201);
 });
 
-test('final text after branding also respects the 20k Free quota',async()=>{
+test('final text after branding also respects the permanent 25k Plus quota',async()=>{
   const h=await harness();
-  const full=[text(h,20000)];
+  const full=[text(h,25000)];
   assert.equal(h.blocks.validateEditorLimits(full,999999).ok,true);
   assert.doesNotThrow(()=>h.renderer.buildInputRichMessage(full,{userId:999999}));
   assert.throws(()=>h.renderer.buildInputRichMessage(full,{

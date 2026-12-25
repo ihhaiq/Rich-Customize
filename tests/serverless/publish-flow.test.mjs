@@ -5,8 +5,13 @@ import { harness } from './harness.mjs';
 const userId = 6317684;
 const botId = 999999;
 
-async function setupPublish({ count = 8, deniedIndex = 2 } = {}) {
-  const h = await harness({ extraModules: { publish: 'lib/publish' } });
+async function setupPublish({ count = 8, deniedIndex = 2, withCallback = false } = {}) {
+  const h = await harness({
+    extraModules: {
+      publish: 'lib/publish',
+      ...(withCallback ? { callback: 'handlers/callback_query' } : {}),
+    },
+  });
   await h.session.createEditorSession(userId, userId, 100);
   await h.session.updateEditorSession(userId, {
     blocks: [{ type: 'paragraph', text: 'Publish test' }],
@@ -219,10 +224,10 @@ test('next opens post settings with a large confirmation button and separate sel
   let rich = renderedRichMessage(h);
   let buttons = renderedButtons(rich);
   assert.ok(rich.blocks.every((block) => block.type !== 'button'));
-  assert.ok(hasRichBlockButton(rich, 'r:postsend:1'));
-  assert.ok(buttons.some((button) => button.callback_data === 'r:pt:silent:1'));
-  assert.ok(buttons.some((button) => button.callback_data === 'r:pt:protected:1'));
-  assert.ok(buttons.some((button) => button.callback_data === 'r:postschedule:1'));
+  assert.ok(hasRichBlockButton(rich, 'r:postsend:0'));
+  assert.ok(buttons.some((button) => button.callback_data === 'r:pt:silent:0'));
+  assert.ok(buttons.some((button) => button.callback_data === 'r:pt:protected:0'));
+  assert.ok(buttons.some((button) => button.callback_data === 'r:postschedule:0'));
   const optionsTable = rich.blocks.find((block) => block.type === 'table');
   assert.ok(!renderedButtons({ blocks: [optionsTable] })
     .some((button) => String(button.callback_data || '').startsWith('r:postsend')));
@@ -232,5 +237,100 @@ test('next opens post settings with a large confirmation button and separate sel
   await h.publish.handlePublishCallback(h.query('r:postconfirm'));
   rich = renderedRichMessage(h);
   assert.ok(rich.blocks.every((block) => block.type !== 'button'));
-  assert.ok(hasRichBlockButton(rich, 'r:postsend:1'));
+  assert.ok(hasRichBlockButton(rich, 'r:postsend:0'));
+});
+
+test('publish result is compact and links each successful destination post', async () => {
+  const h = await setupPublish({ count: 3, deniedIndex: 1 });
+  await h.session.updateEditorSession(userId, {
+    postSelectedChatIds: [-1000000001, -1000000002, -1000000003],
+  });
+  h.apiState.richSendResult = { message_id: 321 };
+
+  await h.publish.handlePublishCallback(h.query('r:postsend:0'));
+
+  const resultCall = h.calls.filter((call) => call.method === 'editMessageText').at(-1);
+  const rich = resultCall.args.rich_message;
+  const text = rich.blocks.find((block) => block.type === 'paragraph')?.text || '';
+  assert.match(text, /✅ نجح: 2|✅ Succeeded: 2/);
+  assert.match(text, /❌ فشل: 1|❌ Failed: 1/);
+  assert.match(text, /الدعم : @Rlchsupportbot|Support : @Rlchsupportbot/);
+  assert.deepEqual(resultCall.args.reply_markup.inline_keyboard, [[{
+    text: 'Back to editor',
+    callback_data: 'r:back',
+  }]]);
+  const buttons = renderedButtons(rich);
+  assert.equal(buttons.length, 2);
+  assert.equal(buttons[0].text, 'Destination 1');
+  assert.equal(buttons[1].text, 'Destination 3');
+  assert.ok(buttons.every((button) => /^https:\/\/t\.me\/destination\d+\/321$/.test(button.url)));
+  assert.ok(rich.blocks.every((block) => block.type !== 'table'));
+  assert.ok(!rich.blocks.some((block) => block.type === 'buttons'
+    && block.buttons.some((button) => String(button.callback_data || '').startsWith('r:post'))));
+});
+
+test('single destination success uses a large rich Post button', async () => {
+  const h = await setupPublish({ count: 1, deniedIndex: -1 });
+  await h.session.updateEditorSession(userId, { postSelectedChatIds: [-1000000001] });
+  h.apiState.richSendResult = { message_id: 321 };
+  await h.publish.handlePublishCallback(h.query('r:postsend:0', 'ar'));
+  const rich = renderedRichMessage(h);
+  const text = rich.blocks.find((block) => block.type === 'paragraph')?.text || '';
+  assert.match(text, /✅ نجح: 1/);
+  assert.match(text, /❌ فشل: 0/);
+  assert.match(text, /الدعم : @Rlchsupportbot/);
+  const buttons = renderedButtons(rich);
+  assert.equal(buttons.length, 1);
+  assert.equal(buttons[0].text, 'المنشور');
+  assert.equal(buttons[0].url, 'https://t.me/destination1/321');
+  assert.deepEqual(h.calls.filter((call) => call.method === 'editMessageText').at(-1)
+    .args.reply_markup.inline_keyboard, [[{
+      text: 'رجوع للمحرر',
+      callback_data: 'r:back',
+    }]]);
+});
+
+test('all-failure result still offers a localized return to the editor', async () => {
+  const h = await setupPublish({ count: 1, deniedIndex: 0 });
+  await h.session.updateEditorSession(userId, { postSelectedChatIds: [-1000000001] });
+
+  await h.publish.handlePublishCallback(h.query('r:postsend:0', 'ar'));
+
+  const resultCall = h.calls.filter((call) => call.method === 'editMessageText').at(-1);
+  const text = resultCall.args.rich_message.blocks.find((block) => block.type === 'paragraph').text;
+  assert.match(text, /✅ نجح: 0/);
+  assert.match(text, /❌ فشل: 1/);
+  assert.match(text, /الدعم : @Rlchsupportbot/);
+  assert.deepEqual(resultCall.args.reply_markup.inline_keyboard, [[{
+    text: 'رجوع للمحرر',
+    callback_data: 'r:back',
+  }]]);
+});
+
+test('editor publish button reaches the destination picker through callback routing', async () => {
+  const h = await setupPublish({ count: 1, deniedIndex: -1, withCallback: true });
+
+  await h.callback.default(h.query('r:post'), { update: { update_id: 54321 } });
+
+  assert.ok(h.calls.some((call) => call.method === 'editMessageText'
+    && call.args.chat_id === userId
+    && call.args.message_id === 100));
+  assert.ok(h.calls.some((call) => call.method === 'answerCallbackQuery'
+    && call.args.callback_query_id === 'publish-query'));
+});
+
+test('return-to-editor button restores the editor after a publish result', async () => {
+  const h = await setupPublish({ count: 1, deniedIndex: -1, withCallback: true });
+  await h.session.updateEditorSession(userId, { postSelectedChatIds: [-1000000001] });
+  h.apiState.richSendResult = { message_id: 321 };
+
+  await h.callback.default(h.query('r:postsend:0'), { update: { update_id: 54322 } });
+  const result = h.calls.filter((call) => call.method === 'editMessageText').at(-1);
+  assert.equal(result.args.reply_markup.inline_keyboard[0][0].callback_data, 'r:back');
+
+  await h.callback.default(h.query('r:back'), { update: { update_id: 54323 } });
+
+  const editor = h.calls.filter((call) => call.method === 'editMessageText').at(-1);
+  assert.ok(editor.args.reply_markup.inline_keyboard.flat()
+    .some((button) => button.callback_data === 'r:post'));
 });

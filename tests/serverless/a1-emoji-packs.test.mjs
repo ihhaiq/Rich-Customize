@@ -47,31 +47,31 @@ function mockD1(){
   return {DB:db};
 }
 
-test('free quota is two, old primary pack is retained, and a third is rejected',async()=>{
-  assert.equal(REGULAR_CUSTOM_EMOJI_PACK_LIMIT,2);
+test('permanent Free quota is eight, old primary pack is retained, and ninth is rejected',async()=>{
+  assert.equal(REGULAR_CUSTOM_EMOJI_PACK_LIMIT,8);
   const env=mockD1();
   const before=await customEmojiPackAccess(env,123);
   assert.deepEqual(before.packNames,['legacyPack']);
   const after=await claimCustomEmojiPack(env,123,'newPack');
   assert.deepEqual(after.packNames,['legacyPack','newPack']);
+  for(const name of ['third','fourth','fifth','sixth','seventh','eighth']) {
+    await claimCustomEmojiPack(env,123,name);
+  }
   await assert.rejects(
-    ()=>claimCustomEmojiPack(env,123,'thirdPack'),
+    ()=>claimCustomEmojiPack(env,123,'ninthPack'),
     error=>error?.status===403&&error?.message==='custom_emoji_pack_limit'
   );
   const again=await claimCustomEmojiPack(env,123,'legacyPack');
-  assert.equal(again.packCount,2);
+  assert.equal(again.packCount,8);
 });
 
 test('pack quota is safe under simultaneous insert attempts',async()=>{
   const env=mockD1();
-  const outcome=await Promise.allSettled([
-    claimCustomEmojiPack(env,456,'alpha'),
-    claimCustomEmojiPack(env,456,'beta'),
-    claimCustomEmojiPack(env,456,'gamma'),
-  ]);
-  assert.equal(outcome.filter(x=>x.status==='fulfilled').length,2);
-  assert.equal(outcome.filter(x=>x.status==='rejected').length,1);
-  assert.equal((await customEmojiPackAccess(env,456)).packCount,2);
+  const names=['alpha','beta','gamma','delta','epsilon','zeta','eta','theta','iota','kappa'];
+  const outcome=await Promise.allSettled(names.map(name=>claimCustomEmojiPack(env,456,name)));
+  assert.equal(outcome.filter(x=>x.status==='fulfilled').length,8);
+  assert.equal(outcome.filter(x=>x.status==='rejected').length,2);
+  assert.equal((await customEmojiPackAccess(env,456)).packCount,8);
 });
 
 test('unlimited developer contract stays separate from free customer quota',async()=>{

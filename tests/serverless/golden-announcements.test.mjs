@@ -86,15 +86,15 @@ test('old campaign deadline no longer stops a usable gift announcement',async()=
  assert.equal(h.calls.filter(c=>c.method==='sendRichMessage').length,3);
  assert.equal(job.status,'done');
 });
-test('gift branding ends for Free; current Plus and permanent purchased removal survive',async()=>{
+test('gift branding is permanent for Free Plus-equivalent accounts and Golden gifts',async()=>{
  const h=await fixture();
  for(const id of [1,2,3]) await h.gifts.activateGoldenGift(id,h.now);
  h.records.editorSubscriptions.push({userId:2,plan:'plus',status:'active',source:'richdonate:verified',expiresAt:h.now+40*86400});
  h.records.brandingEntitlements.push({userId:3,rightsRemoved:1});
  assert.equal(await h.branding.shouldIncludeBranding(1),false);
  for(const row of h.records.goldenClaims)row.expiresAt=h.now-1;
- assert.equal(await h.branding.shouldIncludeBranding(1),true);
- assert.equal((await h.subscriptions.getEditorEntitlement(2)).plan,'plus');
+ assert.equal(await h.branding.shouldIncludeBranding(1),false);
+ assert.equal((await h.subscriptions.getEditorEntitlement(2)).plan,'free');
  assert.equal(await h.branding.shouldIncludeBranding(2),false);
  assert.equal(await h.branding.shouldIncludeBranding(3),false);
 });

@@ -181,22 +181,6 @@ export default async function (message, ctx = {}) {
       },
     );
     if (resolved.status === 'missing') {
-      await logError(
-        'page_lookup.guest_missing',
-        new Error('PAGE_LOOKUP_MISSING: ' + (
-          pageRequest.preferCode ? 'code' : 'name'
-        ) + ' lookup did not resolve'),
-        {
-          updateId,
-          userId: message?.from?.id,
-          chatId: message?.chat?.id,
-          extra: 'lookup_kind=' + (pageRequest.preferCode ? 'code' : 'name'),
-        },
-      );
-      await api.answerGuestQuery({
-        guest_query_id: message.guest_query_id,
-        result: unavailablePageQueryResult(language),
-      });
       return;
     }
     const result = resolved.status === 'ambiguous'

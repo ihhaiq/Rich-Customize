@@ -94,10 +94,10 @@ test('rowspan occupancy cannot hide a twenty-first column or twenty-seventh row'
   assert.throws(() => renderer.buildSingleBlockRichMessage(mergedWidth, { userId: 999999 }), /EDITOR_LIMIT:table_columns/);
 });
 
-test('verified plan table limits: Free 8, Plus 12, Golden 20', async () => {
+test('permanent Plus-equivalent Free table limits and Golden table limits', async () => {
   const h = await harness({ extraModules: { policy: 'lib/subscription-policy' } });
   const plans = [
-    [h.policy.resolveEditorEntitlement(), 8],
+    [h.policy.resolveEditorEntitlement(), 12],
     [h.policy.resolveEditorEntitlement({ plan: 'plus', active: true }), 12],
     [h.policy.resolveEditorEntitlement({ plan: 'golden', active: true }), 20],
   ];
@@ -116,17 +116,17 @@ test('verified plan table limits: Free 8, Plus 12, Golden 20', async () => {
   }
   const spoofed = h.policy.resolveEditorEntitlement({ plan: 'golden', active: false });
   assert.equal(h.blocks.validateEditorLimits(
-    [h.blocks.makeBlock('table', { rows: [row(9)] })], 999999, { entitlement: spoofed },
-  ).limit, 8);
+    [h.blocks.makeBlock('table', { rows: [row(13)] })], 999999, { entitlement: spoofed },
+  ).limit, 12);
 });
-test('free user cannot bypass the 8-column cap with imported native cells or colspan', async () => {
+test('free user cannot bypass the 12-column cap with imported native cells or colspan', async () => {
   const { blocks } = await harness();
   const imported = blocks.makeBlock('table', {
     native: true,
-    rows: [row(8)],
-    native_data: { type: 'table', cells: [row(9)] },
+    rows: [row(12)],
+    native_data: { type: 'table', cells: [row(13)] },
   });
-  assert.equal(blocks.validateEditorLimits([imported], 999999).limit, 8);
-  const spanned = blocks.makeBlock('table', { rows: [[{ text: 'a', colspan: 9 }]] });
-  assert.equal(blocks.validateEditorLimits([spanned], 999999).limit, 8);
+  assert.equal(blocks.validateEditorLimits([imported], 999999).limit, 12);
+  const spanned = blocks.makeBlock('table', { rows: [[{ text: 'a', colspan: 13 }]] });
+  assert.equal(blocks.validateEditorLimits([spanned], 999999).limit, 12);
 });

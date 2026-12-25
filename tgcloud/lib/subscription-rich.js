@@ -6,8 +6,8 @@ const expiryText = (stamp) => new Date(stamp*1000).toISOString().replace('T',' '
 
 export function subscriptionPlanTitle(plan,locale,gift=false) {
   if(plan==='developer') return tx(locale,'developer');
-  if(plan==='free') return tx(locale,'free');
-  return (plan==='plus'?'Plus':'Golden Ticket')+(gift?' · '+tx(locale,'gift'):'');
+  if(plan==='free'||plan==='plus') return tx(locale,'free');
+  return 'Golden Ticket'+(gift?' · '+tx(locale,'gift'):'');
 }
 export function subscriptionFeatureLines(plan,locale) {
   const policy=PLAN_LIMITS[plan==='developer'?'golden':plan]||PLAN_LIMITS.free;

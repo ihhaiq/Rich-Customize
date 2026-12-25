@@ -55,7 +55,7 @@ function walk(node, fn) {
 
 test('quota offers recognize text, emoji packs and generic limits only', () => {
   const {api} = loadOffers();
-  assert.equal(api.quotaKind({ message:'editor limit exceeded: characters (20001/20000)' }), 'text');
+  assert.equal(api.quotaKind({ message:'editor limit exceeded: characters (25001/25000)' }), 'text');
   assert.equal(api.quotaKind({ code:'EDITOR_LIMIT_CHARACTERS' }), 'text');
   assert.equal(api.quotaKind({ code:'custom_emoji_pack_limit' }), 'emojiPacks');
   assert.equal(api.quotaKind({ code:'PAGE_LIMIT' }), 'other');
@@ -66,7 +66,7 @@ test('quota offers recognize text, emoji packs and generic limits only', () => {
 
 test('text limit opens factual comparison and specific donation-bot deep link', () => {
   const {api,body,links} = loadOffers('ar');
-  assert.equal(api.showForError({message:'editor limit exceeded: characters (20001/20000)'}),true);
+  assert.equal(api.showForError({message:'editor limit exceeded: characters (25001/25000)'}),true);
   const dialog = walk(body,node=>node.attrs['role']==='dialog');
   assert.ok(dialog);
   assert.equal(dialog.attrs['aria-modal'],'true');
@@ -77,8 +77,8 @@ test('text limit opens factual comparison and specific donation-bot deep link', 
   const text=planContent.join(' ');
   assert.match(text,/Plus/);
   assert.match(text,/Golden Ticket/);
-  assert.match(text,/الإصدار التجريبي وغير متاحة للبيع حالياً/);
-  assert.equal((text.match(/الإصدار التجريبي وغير متاحة للبيع حالياً/g)||[]).length,1);
+  assert.match(text,/مميزات Plus أصبحت مجانية للجميع/);
+  assert.equal((text.match(/مميزات Plus أصبحت مجانية للجميع/g)||[]).length,1);
   // All owner-approved plan benefits are shown, but not sold before billing.
   assert.match(text,/الصفحات المحفوظة/);
   assert.match(text,/البلوكات/);
@@ -93,7 +93,7 @@ test('text limit opens factual comparison and specific donation-bot deep link', 
   assert.match(text,/كل ٣٠ يوم/);
   assert.equal(dialog.children.filter(node=>node?.tag==='p' && node?.className==='rich-subscription-notice').length,1);
   const cards = dialog.children.flatMap(child=>child?.className==='rich-subscription-plans' ? child.children : []);
-  assert.equal(cards.length,3);
+  assert.equal(cards.length,2);
   for(const card of cards){
     assert.ok(card.children.some(child=>child?.className==='rich-subscription-plan-head'));
     assert.ok(card.children.some(child=>child?.className==='rich-subscription-perks'));
