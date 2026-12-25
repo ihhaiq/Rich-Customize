@@ -54,7 +54,7 @@ test('Christmas gift copy uses the requested Arabic/new-year and localized Chris
  }
  const english=h.birthday.christmasAnnouncement('en',{campaign:'christmas-2026-12'});
  assert.equal(english.blocks[5].text.type,'button');
- assert.equal(english.blocks[5].text.button.text,'Translate');
+ assert.equal(english.blocks[5].text.button.text,'translate A文');
  assert.equal(english.blocks[5].text.button.callback_data,'christmas:translate:christmas-2026-12');
 });
 test('Christmas previews use a public callback and do not require developer access',async()=>{

@@ -138,7 +138,7 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
     blocks.push({
       type:'paragraph',
       text:{type:'button',button:{
-        text:'Translate',
+        text:'translate A文',
         callback_data:campaign?'christmas:translate:'+campaign:'christmas:translate',
       }},
     });
