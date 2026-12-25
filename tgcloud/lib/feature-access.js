@@ -560,7 +560,7 @@ function positiveUserId(value) {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-async function currentFeatureRegistry() {
+export async function currentFeatureRegistry() {
   const registry = [];
   for (const feature of FEATURE_REGISTRY) {
     const row = await db.select({ payload: legacyStates.payload })
@@ -576,6 +576,29 @@ async function currentFeatureRegistry() {
     });
   }
   return registry;
+}
+
+export async function sendFeatureControl(status) {
+  if (!['active', 'inactive'].includes(status)) {
+    throw new Error('A valid feature control status is required.');
+  }
+  await api.sendMessage({
+    chat_id: -1003993506865,
+    text: '/rcb_feature_control@Richminiappsbot\n'
+      + JSON.stringify({
+        protocol: 'RCB1',
+        kind: 'feature_control',
+        tag: '#ميزات',
+        status,
+        version: Date.now(),
+      }),
+    disable_notification: true,
+  });
+}
+
+export async function syncFeatureControl() {
+  const registry = await currentFeatureRegistry();
+  await sendFeatureControl(registry.some((feature) => feature.status === 'released') ? 'active' : 'inactive');
 }
 
 async function featureByKey(key) {
@@ -679,15 +702,16 @@ export async function setFeatureReleaseStatus(featureKey, status, actorId) {
         eq(legacyStates.updatedAt, Number(existing.updatedAt || 0)),
       )).returning({ namespace: legacyStates.namespace }).run();
     if (!updated?.length) throw new Error('Feature release state changed concurrently; reopen the panel and retry.');
-    return;
+  } else {
+    const inserted = await db.insert(legacyStates).values({
+      namespace,
+      payload,
+      updatedAt,
+    }).onConflictDoNothing({ target: legacyStates.namespace })
+      .returning({ namespace: legacyStates.namespace }).run();
+    if (!inserted?.length) throw new Error('Feature release state was created concurrently; reopen the panel and retry.');
   }
-  const inserted = await db.insert(legacyStates).values({
-    namespace,
-    payload,
-    updatedAt,
-  }).onConflictDoNothing({ target: legacyStates.namespace })
-    .returning({ namespace: legacyStates.namespace }).run();
-  if (!inserted?.length) throw new Error('Feature release state was created concurrently; reopen the panel and retry.');
+  await syncFeatureControl();
 }
 
 export async function listBetaUsers() {

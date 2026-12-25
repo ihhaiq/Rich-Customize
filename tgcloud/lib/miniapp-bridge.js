@@ -1,6 +1,6 @@
 import { runSubscriptionReminderTick, receiveSubscriptionReminderSchedule } from 'lib/subscription-reminders';
 import { runDeveloperBroadcastTick } from 'lib/developer';
-import { runFeatureReleaseTick } from 'lib/feature-access';
+import { runFeatureReleaseTick, syncFeatureControl } from 'lib/feature-access';
 import { receiveBirthdayReminder } from 'lib/golden-announcements';
 import { goldenGiftStatus, receiveGiftReminder } from 'lib/golden-gifts';
 import { assertReservedPageIdentity, assertUniquePageTitle, acquireOwnerPageLock as acquireCreateLock, releaseOwnerPageLock as releaseCreateLock } from 'lib/page-names';
@@ -1356,6 +1356,7 @@ export async function handleMiniAppBridgeMessage(message, context = {}) {
       if (data?.protocol !== 'RCB1' || data.kind !== 'feature_release'
           || !Number.isSafeInteger(data.minute) || Math.abs(data.minute - minute) > 5) return true;
       await runFeatureReleaseTick();
+      await syncFeatureControl();
     } finally {
       await deleteBridgeTickMessage(message, 'feature_release');
     }

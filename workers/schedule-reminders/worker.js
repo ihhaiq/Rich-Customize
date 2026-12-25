@@ -16,6 +16,13 @@ export async function broadcastTickEnabled(db) {
   return Number(row?.active) === 1;
 }
 
+export async function featureTickState(db) {
+  const row = await db.prepare(
+    'SELECT active FROM feature_tick_control WHERE id = 1',
+  ).first();
+  return Number(row?.active || 0);
+}
+
 export default {
   async scheduled(event, env, ctx) {
     if (!env.DB || !env.B2B_BOT_TOKEN) throw new Error('Missing DB or B2B_BOT_TOKEN binding');
@@ -52,15 +59,38 @@ export default {
     if (event.cron === MINUTE_CRON) {
       const outcome = await dispatchDueReminders(env.DB, dispatch, Math.floor(Date.now() / 1000), 10);
       console.log('Schedule reminders', outcome.claimed, outcome.delivered);
-      try {
-        await dispatch('/rcb_feature_tick@RichCustomizebot\n' + JSON.stringify({
-          protocol: 'RCB1',
-          kind: 'feature_release',
-          tag: '#ميزات',
-          minute: Math.floor(Date.now() / 60000),
-        }));
-      } catch (error) {
-        console.warn('Feature release Cron relay failure', String(error?.message || error).slice(0, 120));
+      const featureState = await featureTickState(env.DB);
+      const minute = Math.floor(Date.now() / 60000);
+      if (featureState === 0) {
+        await env.DB.prepare(
+          'INSERT INTO feature_tick_control(id, active, version, updated_at) '
+          + 'VALUES(1, 2, 0, ?) '
+          + 'ON CONFLICT(id) DO NOTHING'
+        ).bind(Math.floor(Date.now() / 1000)).run();
+        const probeState = await featureTickState(env.DB);
+        if (probeState === 2) {
+          try {
+            await dispatch('/rcb_feature_tick@RichCustomizebot\n' + JSON.stringify({
+              protocol: 'RCB1',
+              kind: 'feature_release',
+              tag: '#ميزات',
+              minute,
+            }));
+          } catch (error) {
+            console.warn('Feature release initial probe relay failure', String(error?.message || error).slice(0, 120));
+          }
+        }
+      } else if (featureState === 1 && minute % 19 === 0) {
+        try {
+          await dispatch('/rcb_feature_tick@RichCustomizebot\n' + JSON.stringify({
+            protocol: 'RCB1',
+            kind: 'feature_release',
+            tag: '#ميزات',
+            minute,
+          }));
+        } catch (error) {
+          console.warn('Feature release Cron relay failure', String(error?.message || error).slice(0, 120));
+        }
       }
       if (!await broadcastTickEnabled(env.DB)) return;
       try {

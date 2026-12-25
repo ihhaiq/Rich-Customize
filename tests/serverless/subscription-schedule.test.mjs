@@ -13,6 +13,7 @@ const wrangler=readFileSync('workers/schedule-reminders/wrangler.toml','utf8');
 function fakeWorker(sent,stats) {
   const source=workerSource.replace(/^import\s+[^\n]+;?$/gm,'')
     .replace('export async function broadcastTickEnabled','async function broadcastTickEnabled')
+    .replace('export async function featureTickState','async function featureTickState')
     .replace('export default {','return {');
   const build=new Function('dispatchDueReminders','reserveBridgeSlot','fetch',
     'console','Response',source);
@@ -35,6 +36,8 @@ function fakeWorker(sent,stats) {
 test('Cloudflare Cron: scheduled posts, feature release, broadcast and subscription scans use separate ticks',async()=>{
   const sent=[],stats={minute:0,reserved:0};
   const worker=fakeWorker(sent,stats);
+  const realNow=Date.now;
+  Date.now=()=>19*60*1000;
   const env={
     DB:{
       prepare(){return{async first(){return{active:1};}};},
@@ -72,14 +75,24 @@ test('Cloudflare Cron: scheduled posts, feature release, broadcast and subscript
   assert.equal(body.tag,'#اشتراكات');
   assert.equal(typeof body.minute,'number');
   await assert.rejects(worker.scheduled({cron:'0 3 * * *'},env,{}),/Unknown schedule trigger/);
+  Date.now=realNow;
 });
 
 test('Cloudflare Cron omits broadcast ticks unless D1 has an active campaign',async()=>{
   const sent=[],stats={minute:0,reserved:0};
   const worker=fakeWorker(sent,stats);
+  let featureProbeActive=null;
   const env={
     DB:{
-      prepare(){return{async first(){return null;}};},
+      prepare(query){
+        if (/FROM feature_tick_control/.test(query)) {
+          return {async first(){return featureProbeActive == null ? null : {active:featureProbeActive};}};
+        }
+        if (/INSERT INTO feature_tick_control/.test(query)) {
+          return {bind(){return{async run(){featureProbeActive=2;}};}};
+        }
+        return {async first(){return null;}};
+      },
     },
     B2B_BOT_TOKEN:'test-only-token',
   };

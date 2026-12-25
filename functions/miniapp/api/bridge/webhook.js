@@ -17,6 +17,7 @@ import {
 import { handleScheduleBridgeEvent, parseScheduleBridgeEvent } from '../../../_lib/scheduling-reminders.js';
 import { sendScheduleBridgeAck } from '../../../_lib/b2b-bridge.js';
 import { parseBroadcastControl, persistBroadcastControl } from '../../../_lib/broadcast-control.js';
+import { parseFeatureControl, persistFeatureControl } from '../../../_lib/feature-control.js';
 import {
   applyFullPageSnapshot,
   applyPageMirrorSync,
@@ -93,6 +94,28 @@ export async function onRequestPost(context) {
 
   const source = responseText(message);
   const parsed = fields(source);
+  if (/^\/rcb_feature_control@richminiappsbot\b/i.test(source)) {
+    if (
+      message.forward_origin || message.forward_from || message.forward_from_chat
+      || message.forward_sender_name || message.forward_date || message.via_bot
+      || message.sender_chat || message.external_reply
+    ) return json({ ok: true, ignored: 'forwarded_feature_control' });
+    const control = parseFeatureControl(source);
+    if (!control) return json({ ok: true, ignored: 'invalid_feature_control' });
+    try {
+      const state = await persistFeatureControl(db, control);
+      await deleteBridgeControlMessage(context.env, message)
+        .catch(error => console.warn('Feature control message cleanup failed', String(error?.message || error).slice(0, 120)));
+      return json({
+        ok: true,
+        feature_control: Number(state?.active) === control.active
+          && Number(state?.version) === control.version,
+      });
+    } catch (error) {
+      console.error('Feature control webhook error', String(error?.message || error).slice(0, 120));
+      return text('Feature control store unavailable', 503);
+    }
+  }
   if (/^\/rcb_broadcast_control@richminiappsbot\b/i.test(source)) {
     if (
       message.forward_origin || message.forward_from || message.forward_from_chat

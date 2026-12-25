@@ -1,5 +1,24 @@
 ## 2026-12-22 - إصلاح أزرار RichText داخل التذييل الحواري
 
+## 2026-12-25 — ضبط تذكير ميزات جسر Cloudflare
+
+- **التغيير:** أضيفت حالة D1 وتحكم RCB1 لجدولة تذكير الميزات: إجراء فحص أولي
+  واحد، إيقاف الجدولة إذا لا توجد ميزة متاحة للجميع، وتشغيل الـtick كل 19 دقيقة
+  فقط عندما تكون ميزة متاحة.
+- **السبب:** كان جسر Cloudflare يرسل tick الميزات كل دقيقة حتى عند عدم وجود
+  ميزات، والبوت لم يكن يرسل حالة تنسيق الجدولة إلى الجسر.
+- **الملفات:** `functions/_lib/feature-control.js`,
+  `functions/miniapp/api/bridge/webhook.js`, `functions/_lib/b2b-bridge.js`,
+  `cloudflare/d1/schema.sql`, `cloudflare/d1/migrations/0004-feature-tick-control.sql`,
+  `workers/schedule-reminders/worker.js`, `tgcloud/lib/feature-access.js`,
+  `tgcloud/lib/miniapp-bridge.js`,
+  `tests/serverless/feature-control.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح
+  `node --experimental-vm-modules --test tests/serverless/feature-control.test.mjs tests/serverless/feature-access.test.mjs tests/serverless/subscription-schedule.test.mjs`
+  (14/14). يلزم التحقق من migrations والـCron والـwebhook في بيئة النشر.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram
+  Serverless/Cloudflare ما لم يأذن المالك ويسند النشر والمراجعة المطلوبة.
+
 - **التغيير:** يمنع كيان URL جزئيًا من تقسيم علامة الزر المضمن قبل تحويل
   نص التذييل إلى RichText؛ تبقى كيانات التنسيق المحيطة محفوظة. أضيف اختبار
   لمسار إدخال التذييل عبر المحرر حتى حمولة المعاينة.
