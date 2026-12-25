@@ -4,6 +4,8 @@ import { eq } from 'sdk/db';
 import { goldenCampaigns, goldenClaims, usageUsers } from 'schema';
 import { isDeveloper } from 'lib/developer-access';
 import { resolveLanguage } from 'lib/i18n';
+import { logError } from 'lib/error-log';
+import { withSupportContact } from 'lib/i18n';
 
 export const GIFT_DURATION = 30 * 86400;
 // claimUntil=0 means no activation deadline; old deadlines are no longer enforced.
@@ -65,9 +67,12 @@ export async function goldenGiftStatus(userId, now=stamp(), targetMonth=null) {
   const expiresAt=Math.max(0,...claims.map(r=>Number(r.expiresAt)));
   for(const row of claims) if(row.expiresAt>now) await register(row,row.expiresAt);
   const user=await db.select().from(usageUsers).where(eq(usageUsers.userId,id)).get();
-  const campaigns=user?(await db.select().from(goldenCampaigns).all())
-    .filter(row=>user.firstSeen<=row.issuedAt)
-    .sort((a,b)=>a.issuedAt-b.issuedAt||a.month.localeCompare(b.month)):[];
+  const allCampaigns=await db.select().from(goldenCampaigns).all();
+  const campaigns=allCampaigns
+    .filter(row=>String(row.month).startsWith('christmas-')
+      ? (!targetMonth || targetMonth===row.month || targetMonth==='legacy')
+      : user && user.firstSeen<=row.issuedAt)
+    .sort((a,b)=>a.issuedAt-b.issuedAt||a.month.localeCompare(b.month));
   // Every campaign issued while a gift was still unclaimed represents a
   // reminder of that pending gift, not another stackable month. Activation
   // consumes all offers issued up to that instant without rewriting old claims.
@@ -146,6 +151,52 @@ export async function handleGoldenGiftCallback(query) {
   const match=String(query?.data||'').match(/^gift:(show|activate)(?::([0-9A-Za-z_-]+))?$/);
   if(!match)return false;
   const target=match[2]||'legacy';
+  if (String(target).startsWith('christmas-') && String(query?.message?.chat?.type||'') !== 'private') {
+    await api.answerCallbackQuery({callback_query_id:query.id});
+    const locale=resolveLanguage(query.from?.language_code);
+    const ar=locale==='ar';
+    const copy={
+      ar:['فعل البوت واحصل على هديتك الآن!','افتح البوت وتفعيل الهدية'],
+      en:['Activate the bot and get your gift now!','Open bot and activate gift'],
+      es:['Activa el bot y recibe tu regalo ahora','Abrir el bot y activar el regalo'],
+      de:['Aktiviere den Bot und hole dir jetzt dein Geschenk','Bot öffnen und Geschenk aktivieren'],
+      it:['Attiva il bot e ricevi subito il regalo','Apri il bot e attiva il regalo'],
+      pt:['Ative o bot e receba seu presente agora','Abrir o bot e ativar o presente'],
+      nl:['Activeer de bot en ontvang nu je cadeau','Bot openen en cadeau activeren'],
+      pl:['Aktywuj bota i odbierz prezent teraz','Otwórz bota i aktywuj prezent'],
+      uk:['Активуйте бота й отримайте подарунок зараз','Відкрити бота й активувати подарунок'],
+      ru:['Активируйте бота и получите подарок сейчас','Открыть бота и активировать подарок'],
+      tr:['Botu etkinleştir ve hediyeni şimdi al','Botu aç ve hediyeyi etkinleştir'],
+      ur:['ابھی بوت فعال کریں اور اپنا تحفہ حاصل کریں','بوت کھولیں اور تحفہ فعال کریں'],
+      hi:['बॉट सक्रिय करें और अपना तोहफा अभी पाएँ','बॉट खोलें और तोहफा सक्रिय करें'],
+      id:['Aktifkan bot dan dapatkan hadiahmu sekarang','Buka bot dan aktifkan hadiah'],
+      ja:['ボットを有効化して今すぐギフトを受け取る','ボットを開いてギフトを有効化'],
+      ko:['봇을 활성화하고 지금 선물을 받으세요','봇을 열고 선물 활성화'],
+      vi:['Kích hoạt bot và nhận quà ngay','Mở bot và kích hoạt quà'],
+      th:['เปิดใช้งานบอตและรับของขวัญทันที','เปิดบอตและเปิดใช้งานของขวัญ'],
+      'zh-hans':['现在激活机器人并领取礼物！','打开机器人并激活礼物'],
+      'zh-hant':['現在啟用機器人並領取禮物！','開啟機器人並啟用禮物'],
+    }[locale]||['Activate the bot and get your gift now!','Open bot and activate gift'];
+    try {
+      await api.sendRichMessage({
+        rich_message:{...(ar?{is_rtl:true}:{}),blocks:[
+          {type:'heading',size:1,text:copy[0]},
+          {type:'paragraph',text:{
+            type:'button',
+            button:{text:copy[1],
+              url:'https://t.me/RichCustomizebot?start=cgift_'+target,style:'primary'},
+          }},
+        ]},
+        ephemeral_message_parameters:{callback_query_id:query.id,replace_callback_query_message:true},
+      });
+    } catch(error) {
+      await logError('christmas.gift.channel',error,{userId:query?.from?.id,chatId:query?.message?.chat?.id,callbackData:query?.data});
+      await api.answerCallbackQuery({callback_query_id:query.id,text:withSupportContact(ar
+        ? 'تعذر عرض هدية الكريسماس. حاول مجدداً أو تواصل مع الدعم.'
+        : 'Could not show the Christmas gift. Try again or contact support.'),show_alert:true});
+    }
+    return true;
+  }
   const state=match[1]==='activate'?await activateGoldenGift(query.from.id,stamp(),target):await goldenGiftStatus(query.from.id,stamp(),target);
   await api.answerCallbackQuery({callback_query_id:query.id});
   if (String(target).startsWith('christmas-') || String(state.campaign||target).startsWith('christmas-')) {
@@ -183,4 +234,74 @@ export async function handleGoldenGiftCallback(query) {
       : (arabic?'لا توجد قسيمة متاحة للتفعيل حالياً.':'No gift is available to activate right now.');
   await api.sendMessage({chat_id:query.from.id,text,...(state.available?{reply_markup:{inline_keyboard:[[{text:arabic?'🎟 تفعيل القسيمة الذهبية':'🎟 Activate Golden Ticket',callback_data:'gift:activate:'+state.campaign}]]}}:{})});
   return true;
+}
+
+export async function handleChristmasGiftStart(message, source) {
+  const match=String(source||'').match(/^cgift_(.+)$/);
+  if(!match) return false;
+  const campaign=match[1];
+  if(!/^christmas-[0-9]{4}-[0-9]{2}$/.test(campaign)) {
+    await api.sendMessage({chat_id:message.chat.id,text:withSupportContact('رابط الهدية غير صالح. حاول الرابط من القناة من جديد.')});
+    return true;
+  }
+  try {
+    await activateGoldenGift(message.from.id,stamp(),campaign);
+    const locale=resolveLanguage(message.from?.language_code);
+    const copy={
+      ar:['🎄 مبروك! تم تفعيل هدية رأس السنة اشتراك Golden Ticket لمدة 90 يوماً.','فتح محرر Rich Customize'],
+      en:['🎄 Congratulations! Your Christmas gift activated Golden Ticket for 90 days.','Open Rich Customize editor'],
+      es:['🎄 ¡Enhorabuena! Tu regalo activó Golden Ticket por 90 días.','Abrir el editor Rich Customize'],
+      de:['🎄 Glückwunsch! Dein Weihnachtsgeschenk hat Golden Ticket für 90 Tage aktiviert.','Rich Customize-Editor öffnen'],
+      it:['🎄 Congratulazioni! Il tuo regalo ha attivato Golden Ticket per 90 giorni.','Apri Rich Customize'],
+      pt:['🎄 Parabéns! Seu presente ativou Golden Ticket por 90 dias.','Abrir o editor Rich Customize'],
+      nl:['🎄 Gefeliciteerd! Je cadeau heeft Golden Ticket voor 90 dagen geactiveerd.','Rich Customize-editor openen'],
+      pl:['🎄 Gratulacje! Prezent aktywował Golden Ticket na 90 dni.','Otwórz edytor Rich Customize'],
+      uk:['🎄 Вітаємо! Подарунок активував Golden Ticket на 90 днів.','Відкрити редактор Rich Customize'],
+      ru:['🎄 Поздравляем! Подарок активировал Golden Ticket на 90 дней.','Открыть редактор Rich Customize'],
+      tr:['🎄 Tebrikler! Hediyen 90 gün için Golden Ticket aboneliğini etkinleştirdi.','Rich Customize düzenleyicisini aç'],
+      ur:['🎄 مبارک ہو! آپ کے تحفے نے 90 دن کیلئے Golden Ticket فعال کر دیا۔','Rich Customize ایڈیٹر کھولیں'],
+      hi:['🎄 बधाई! आपके तोहफे ने 90 दिनों के लिए Golden Ticket सक्रिय किया।','Rich Customize संपादक खोलें'],
+      id:['🎄 Selamat! Hadiah Anda mengaktifkan Golden Ticket selama 90 hari.','Buka editor Rich Customize'],
+      ja:['🎄 おめでとうございます！クリスマスギフトでGolden Ticketが90日間有効になりました。','Rich Customizeエディターを開く'],
+      ko:['🎄 축하합니다! 크리스마스 선물로 Golden Ticket 90일이 활성화되었습니다.','Rich Customize 편집기 열기'],
+      vi:['🎄 Xin chúc mừng! Quà Giáng sinh đã kích hoạt Golden Ticket trong 90 ngày.','Mở trình chỉnh sửa Rich Customize'],
+      th:['🎄 ยินดีด้วย! ของขวัญได้เปิดใช้งาน Golden Ticket 90 วัน','เปิดตัวแก้ไข Rich Customize'],
+      'zh-hans':['🎄 恭喜！圣诞礼物已激活 90 天的 Golden Ticket。','打开 Rich Customize 编辑器'],
+      'zh-hant':['🎄 恭喜！聖誕禮物已啟用 90 天的 Golden Ticket。','開啟 Rich Customize 編輯器'],
+    }[locale]||['🎄 Congratulations! Your Christmas gift activated Golden Ticket for 90 days.','Open Rich Customize editor'];
+    await api.sendMessage({
+      chat_id:message.chat.id,
+      text:copy[0],
+      reply_markup:{inline_keyboard:[[{text:copy[1],
+        url:'https://t.me/RichCustomizebot?start=tool'}]]},
+    });
+    return true;
+  } catch(error) {
+    await logError('christmas.gift.start',error,{userId:message?.from?.id,chatId:message?.chat?.id});
+    const locale=resolveLanguage(message.from?.language_code);
+    const text={
+      ar:'تعذر تفعيل هدية الكريسماس حالياً. حاول مجدداً أو تواصل مع الدعم.',
+      en:'Could not activate the Christmas gift. Try again or contact support.',
+      es:'No se pudo activar el regalo. Inténtalo de nuevo o contacta con soporte.',
+      de:'Das Geschenk konnte nicht aktiviert werden. Versuche es erneut oder kontaktiere den Support.',
+      it:'Impossibile attivare il regalo. Riprova o contatta il supporto.',
+      pt:'Não foi possível ativar o presente. Tente novamente ou contacte o suporte.',
+      nl:'Het cadeau kon niet worden geactiveerd. Probeer opnieuw of neem contact op.',
+      pl:'Nie udało się aktywować prezentu. Spróbuj ponownie lub skontaktuj się z pomocą.',
+      uk:'Не вдалося активувати подарунок. Спробуйте ще раз або зверніться до підтримки.',
+      ru:'Не удалось активировать подарок. Повторите попытку или обратитесь в поддержку.',
+      tr:'Hediye etkinleştirilemedi. Tekrar deneyin veya destekle iletişime geçin.',
+      ur:'تحفہ فعال نہیں ہو سکا۔ دوبارہ کوشش کریں یا سپورٹ سے رابطہ کریں۔',
+      hi:'तोहफा सक्रिय नहीं हो सका। फिर कोशिश करें या सहायता से संपर्क करें।',
+      id:'Hadiah tidak dapat diaktifkan. Coba lagi atau hubungi dukungan.',
+      ja:'ギフトを有効化できませんでした。もう一度お試しいただくか、サポートにお問い合わせください。',
+      ko:'선물을 활성화할 수 없습니다. 다시 시도하거나 지원팀에 문의하세요.',
+      vi:'Không thể kích hoạt quà. Hãy thử lại hoặc liên hệ hỗ trợ.',
+      th:'ไม่สามารถเปิดใช้งานของขวัญได้ กรุณาลองอีกครั้งหรือติดต่อฝ่ายสนับสนุน',
+      'zh-hans':'无法激活圣诞礼物。请重试或联系支持。',
+      'zh-hant':'無法啟用聖誕禮物。請重試或聯絡支援。',
+    }[locale]||'Could not activate the Christmas gift. Try again or contact support.';
+    await api.sendMessage({chat_id:message.chat.id,text:withSupportContact(text)});
+    return true;
+  }
 }

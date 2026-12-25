@@ -82,26 +82,26 @@ export function birthdayAnnouncement(languageCode, { preview=false, campaign=nul
 }
 
 const CHRISTMAS_COPY = {
-  ar:['هدية رأس السنة ❄️🥳','تفعيل الهدية'],
-  en:['Christmas gift ❄️🥳','Activate gift'],
-  es:['Regalo de Navidad ❄️🥳','Activar regalo'],
-  de:['Weihnachtsgeschenk ❄️🥳','Geschenk aktivieren'],
-  it:['Regalo di Natale ❄️🥳','Attiva regalo'],
-  pt:['Presente de Natal ❄️🥳','Ativar presente'],
-  nl:['Kerstcadeau ❄️🥳','Cadeau activeren'],
-  pl:['Prezent świąteczny ❄️🥳','Aktywuj prezent'],
-  uk:['Різдвяний подарунок ❄️🥳','Активувати подарунок'],
-  ru:['Рождественский подарок ❄️🥳','Активировать подарок'],
-  tr:['Noel hediyesi ❄️🥳','Hediye etkinleştir'],
-  ur:['کرسمس کا تحفہ ❄️🥳','تحفہ فعال کریں'],
-  hi:['क्रिसमस का तोहफा ❄️🥳','तोहफा सक्रिय करें'],
-  id:['Hadiah Natal ❄️🥳','Aktifkan hadiah'],
-  ja:['クリスマスプレゼント ❄️🥳','プレゼントを有効化'],
-  ko:['크리스마스 선물 ❄️🥳','선물 활성화'],
-  vi:['Quà Giáng sinh ❄️🥳','Kích hoạt quà'],
-  th:['ของขวัญคริสต์มาส ❄️🥳','เปิดใช้งานของขวัญ'],
-  'zh-hans':['圣诞礼物 ❄️🥳','激活礼物'],
-  'zh-hant':['聖誕禮物 ❄️🥳','啟用禮物'],
+  ar:['هدية رأس السنة ❄️🥳','تفعيل الهدية','٣ أشهر من اشتراك التذكرة الذهبية بشكل مجاني','ستحصل على ..','حتى 32٬768 حرفاً للرسالة الواحدة\nحتى 500 بلوكاً و16 مستوى تداخل\nحتى 50 مرفقاً و20 عموداً في الجدول\n150 صفحة محفوظة و50 حزمة إيموجي\nإزالة العلامة التجارية وأهلية الوصول المبكر لـGolden'],
+  en:['Christmas gift ❄️🥳','Activate gift','3 months of Golden Ticket subscription free','You will get...','Up to 32,768 characters per message\nUp to 500 blocks and 16 nesting levels\nUp to 50 media attachments and 20 table columns\n150 saved pages and 50 emoji packs\nBranding removal and Golden early-access eligibility'],
+  es:['Regalo de Navidad ❄️🥳','Activar regalo','3 meses de suscripción Golden Ticket gratis','Obtendrás...','Hasta 32 768 caracteres por mensaje\nHasta 500 bloques y 16 niveles de anidación\nHasta 50 archivos multimedia y 20 columnas de tabla\n150 páginas guardadas y 50 paquetes de emojis\nSin marca y acceso anticipado de Golden'],
+  de:['Weihnachtsgeschenk ❄️🥳','Geschenk aktivieren','3 Monate Golden-Ticket-Abonnement kostenlos','Du erhältst...','Bis zu 32.768 Zeichen pro Nachricht\nBis zu 500 Blöcke und 16 Verschachtelungsebenen\nBis zu 50 Medien und 20 Tabellenspalten\n150 gespeicherte Seiten und 50 Emoji-Pakete\nKeine Markenkennzeichnung und Golden-Frühzugang'],
+  it:['Regalo di Natale ❄️🥳','Attiva regalo','3 mesi di abbonamento Golden Ticket gratis','Riceverai...','Fino a 32.768 caratteri per messaggio\nFino a 500 blocchi e 16 livelli di annidamento\nFino a 50 allegati multimediali e 20 colonne\n150 pagine salvate e 50 pacchetti emoji\nRimozione marchio e accesso anticipato Golden'],
+  pt:['Presente de Natal ❄️🥳','Ativar presente','3 meses de assinatura Golden Ticket grátis','Você receberá...','Até 32.768 caracteres por mensagem\nAté 500 blocos e 16 níveis de aninhamento\nAté 50 anexos de mídia e 20 colunas\n150 páginas salvas e 50 pacotes de emojis\nRemoção da marca e acesso antecipado Golden'],
+  nl:['Kerstcadeau ❄️🥳','Cadeau activeren','3 maanden Golden Ticket gratis','Je krijgt...','Tot 32.768 tekens per bericht\nTot 500 blokken en 16 nestingniveaus\nTot 50 media en 20 tabelkolommen\n150 opgeslagen pagina’s en 50 emoticonpakketten\nGeen branding en vroege toegang voor Golden'],
+  pl:['Prezent świąteczny ❄️🥳','Aktywuj prezent','3 miesiące subskrypcji Golden Ticket za darmo','Otrzymasz...','Do 32 768 znaków na wiadomość\nDo 500 bloków i 16 poziomów zagnieżdżenia\nDo 50 multimedia i 20 kolumn tabeli\n150 zapisanych stron i 50 pakietów emoji\nUsunięcie znakowania i wcześniejszy dostęp Golden'],
+  uk:['Різдвяний подарунок ❄️🥳','Активувати подарунок','3 місяці підписки Golden Ticket безкоштовно','Ви отримаєте...','До 32 768 символів на повідомлення\nДо 500 блоків і 16 рівнів вкладеності\nДо 50 медіавкладень і 20 колонок таблиці\n150 збережених сторінок і 50 наборів emoji\nПриховане брендування та ранній доступ Golden'],
+  ru:['Рождественский подарок ❄️🥳','Активировать подарок','3 месяца подписки Golden Ticket бесплатно','Вы получите...','До 32 768 символов на сообщение\nДо 500 блоков и 16 уровней вложенности\nДо 50 медиа и 20 колонок таблицы\n150 сохранённых страниц и 50 наборов emoji\nСкрытие брендинга и ранний доступ Golden'],
+  tr:['Noel hediyesi ❄️🥳','Hediye etkinleştir','3 ay Golden Ticket aboneliği ücretsiz','Şunları elde edeceksiniz...','Mesaj başına 32.768 karaktere kadar\n500 blok ve 16 iç içe düzeye kadar\n50 medya eki ve 20 tablo sütununa kadar\n150 kayıtlı sayfa ve 50 emoji paketi\nMarkalaşma kaldırma ve Golden erken erişim'],
+  ur:['کرسمس کا تحفہ ❄️🥳','تحفہ فعال کریں','3 ماہ Golden Ticket سبسکرپشن مفت','آپ کو ملے گا...','ہر پیغام میں 32٬768 حروف تک\n500 بلاکس اور 16 nesting levels تک\n50 میڈیا اور 20 جدول کالم تک\n150 محفوظ صفحات اور 50 emoji پیک\nبرانڈنگ ہٹانا اور Golden ابتدائی رسائی'],
+  hi:['क्रिसमस का तोहफा ❄️🥳','तोहफा सक्रिय करें','3 महीने Golden Ticket सब्सक्रिप्शन मुफ़्त','आपको मिलेगा...','हर संदेश में 32,768 अक्षरों तक\n500 ब्लॉक और 16 नेस्टिंग स्तर तक\n50 मीडिया और 20 टेबल कॉलम तक\n150 सहेजे पृष्ठ और 50 emoji पैक\nब्रांडिंग हटाना और Golden प्रारंभिक पहुंच'],
+  id:['Hadiah Natal ❄️🥳','Aktifkan hadiah','3 bulan langganan Golden Ticket gratis','Anda akan mendapatkan...','Hingga 32.768 karakter per pesan\nHingga 500 blok dan 16 tingkat bersarang\nHingga 50 media dan 20 kolom tabel\n150 halaman tersimpan dan 50 paket emoji\nPenghapusan merek dan akses awal Golden'],
+  ja:['クリスマスプレゼント ❄️🥳','プレゼントを有効化','Golden Ticket 3か月分無料','受けられる特典...','メッセージあたり最大32,768文字\n最大500ブロック、ネスト16階層\nメディア50件、表20列まで\n保存ページ150件と絵文字パック50件\nブランド表示の削除とGolden先行アクセス'],
+  ko:['크리스마스 선물 ❄️🥳','선물 활성화','Golden Ticket 3개월 무료','받게 되는 혜택...','메시지당 최대 32,768자\n최대 500개 블록 및 16단계 중첩\n미디어 50개 및 표 20열까지\n저장 페이지 150개와 이모지 팩 50개\n브랜딩 제거 및 Golden 얼리 액세스'],
+  vi:['Quà Giáng sinh ❄️🥳','Kích hoạt quà','3 tháng đăng ký Golden Ticket miễn phí','Bạn sẽ nhận được...','Tối đa 32.768 ký tự mỗi tin nhắn\nTối đa 500 khối và 16 cấp lồng nhau\nTối đa 50 tệp đa phương tiện và 20 cột bảng\n150 trang đã lưu và 50 gói emoji\nXóa thương hiệu và quyền truy cập sớm Golden'],
+  th:['ของขวัญคริสต์มาส ❄️🥳','เปิดใช้งานของขวัญ','ฟรี 3 เดือนสำหรับสมาชิก Golden Ticket','คุณจะได้รับ...','สูงสุด 32,768 ตัวอักษรต่อข้อความ\nสูงสุด 500 บล็อกและ 16 ระดับซ้อน\nสูงสุด 50 ไฟล์สื่อและ 20 คอลัมน์ตาราง\nหน้าเก็บไว้ 150 หน้าและชุดอีโมจิ 50 ชุด\nซ่อนแบรนด์และสิทธิ์เข้าถึง Golden ก่อนใคร'],
+  'zh-hans':['圣诞礼物 ❄️🥳','激活礼物','免费获得 3 个月 Golden Ticket','您将获得...','每条消息最多 32,768 个字符\n最多 500 个块和 16 层嵌套\n最多 50 个媒体附件和 20 列表格\n150 个保存页面和 50 个表情包\n移除品牌标识和 Golden 早期访问资格'],
+  'zh-hant':['聖誕禮物 ❄️🥳','啟用禮物','免費獲得 3 個月 Golden Ticket','您將獲得...','每則訊息最多 32,768 個字元\n最多 500 個區塊和 16 層巢狀\n最多 50 個媒體附件和 20 列表格\n150 個儲存頁面和 50 個表情包\n移除品牌標識與 Golden 搶先體驗資格'],
 };
 export function christmasAnnouncement(languageCode, { preview=false, campaign=null }={}) {
   const code=resolveLanguage(languageCode);
@@ -124,14 +124,8 @@ export function christmasAnnouncement(languageCode, { preview=false, campaign=nu
   const blocks=[
     {type:'heading',size:1,text:copy[0]},
     {type:'divider'},
-    {type:'paragraph',text:'3 months of Golden Ticket subscription free'},
-    {type:'details',summary:'You will get...',blocks:[
-      {type:'paragraph',text:'Up to 32,768 characters per message'},
-      {type:'paragraph',text:'Up to 500 blocks and 16 nesting levels'},
-      {type:'paragraph',text:'Up to 50 media attachments and 20 table columns'},
-      {type:'paragraph',text:'150 saved pages and 50 emoji packs'},
-      {type:'paragraph',text:'Branding removal and Golden early-access eligibility'},
-    ]},
+    {type:'paragraph',text:copy[2]},
+    {type:'details',summary:copy[3],blocks:copy[4].split('\n').map(text=>({type:'paragraph',text}))},
     {type:'buttons',buttons:[{text:copy[1],callback_data:preview?'christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
   ];
   if (code==='en') {

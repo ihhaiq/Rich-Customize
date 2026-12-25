@@ -30,6 +30,7 @@ import {
   openDeveloperPanel,
 } from 'lib/developer';
 import { handleMiniAppShortcut } from 'lib/miniapp';
+import { handleChristmasGiftStart } from 'lib/golden-gifts';
 import { sendPrivacyMessage, sendSupportMessage } from 'lib/legal';
 import { handleShowcaseMessage } from 'lib/showcase';
 import {
@@ -306,6 +307,13 @@ export default async function (message, ctx = {}) {
       && message?.chat?.type === 'private'
     ) {
       await recordStartAttribution(message?.from?.id, marketingSource);
+    }
+    if (
+      matchesCommand(command, 'start')
+      && message?.chat?.type === 'private'
+      && await handleChristmasGiftStart(message, marketingSource)
+    ) {
+      return;
     }
 
     if (infoArgument !== null) {

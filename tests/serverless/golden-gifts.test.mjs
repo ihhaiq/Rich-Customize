@@ -50,6 +50,19 @@ test('channel and private Christmas callbacks share one campaign claim',async()=
   assert.equal(h.records.goldenClaims[0].key,campaign+':101');
   assert.equal(h.records.goldenClaims[0].expiresAt-h.records.goldenClaims[0].activatedAt,90*86400);
 });
+test('Christmas private start link activates a new user and remains one claim per campaign',async()=>{
+  const h=await fixture();
+  const issued=await h.gifts.issueChristmasGift(developer,h.now);
+  const source='cgift_'+issued.campaign.month;
+  await h.gifts.handleChristmasGiftStart({
+    chat:{id:555,type:'private'},from:{id:555,language_code:'en'},
+  },source);
+  await h.gifts.handleChristmasGiftStart({
+    chat:{id:555,type:'private'},from:{id:555,language_code:'en'},
+  },source);
+  assert.equal(h.records.goldenClaims.length,1);
+  assert.equal(h.records.goldenClaims[0].key,issued.campaign.month+':555');
+});
 test('Christmas public preview sends Ephemeral rich content without activation',async()=>{
   const h=await fixture();
   await h.gifts.handleGoldenGiftCallback({
