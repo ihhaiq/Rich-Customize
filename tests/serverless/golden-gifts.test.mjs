@@ -95,6 +95,20 @@ test('Christmas translate callback sends a localized Ephemeral campaign',async()
     replace_callback_query_message:true,
   });
 });
+test('Christmas translate callback degrades safely when bot is not a channel participant',async()=>{
+  const h=await fixture();
+  h.apiState.richSendError='BOT_NOT_PARTICIPANT';
+  await h.gifts.handleGoldenGiftCallback({
+    id:'translate-participant-query',
+    data:'christmas:translate:christmas-2026-12',
+    from:{id:101,language_code:'en'},
+    message:{chat:{id:-1004359602104,type:'channel'},message_id:78},
+  });
+  assert.ok(h.calls.some(call=>call.method==='sendMessage'&&call.args.chat_id===101));
+  assert.ok(h.calls.some(call=>call.method==='answerCallbackQuery'
+    &&call.args.callback_query_id==='translate-participant-query'
+    &&call.args.show_alert===true));
+});
 test('manual claims are idempotent, expire individually, and do not overwrite paid subscriptions',async()=>{
   const h=await fixture(); await h.gifts.issueGoldenGift(developer,h.now);
   h.records.editorSubscriptions.push({userId:101,plan:'plus',status:'active',source:'richdonate:verified',expiresAt:h.now+40*86400});

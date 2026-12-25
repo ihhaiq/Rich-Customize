@@ -122,13 +122,50 @@ export async function handleGoldenGiftCallback(query) {
     await api.answerCallbackQuery({callback_query_id:query.id});
     const locale=resolveLanguage(query.from?.language_code);
     const campaign=translateMatch[1]||null;
-    await api.sendRichMessage({
-      rich_message: {
-        ...christmasAnnouncement(locale,{campaign}),
-        ...(locale==='ar'?{is_rtl:true}:{}),
-      },
-      ephemeral_message_parameters:{callback_query_id:query.id,replace_callback_query_message:true},
-    });
+    const richMessage={
+      ...christmasAnnouncement(locale,{campaign}),
+      ...(locale==='ar'?{is_rtl:true}:{}),
+    };
+    try {
+      await api.sendRichMessage({
+        rich_message:richMessage,
+        ephemeral_message_parameters:{callback_query_id:query.id,replace_callback_query_message:true},
+      });
+    } catch(error) {
+      const description=String(error?.description||error?.message||error);
+      if (!/BOT_NOT_PARTICIPANT|bot.*not.*participant/i.test(description)) throw error;
+      await logError('christmas.gift.translate_participant',error,{
+        userId:query?.from?.id,
+        chatId:query?.message?.chat?.id,
+        callbackData:query?.data,
+      });
+      const localized={
+        ar:'تعذر عرض النسخة المؤقتة لأن البوت غير مشترك في هذه المحادثة. افتح البوت في الخاص وحاول مجدداً.',
+        en:'The temporary message could not be shown because the bot is not a participant in this chat. Open the bot in private chat and try again.',
+        es:'No se pudo mostrar el mensaje temporal porque el bot no participa en este chat. Abre el bot en privado y vuelve a intentarlo.',
+        de:'Die temporäre Nachricht konnte nicht angezeigt werden, weil der Bot kein Teilnehmer dieses Chats ist. Öffne den Bot im Privat-Chat und versuche es erneut.',
+        'zh-hans':'机器人不是此聊天的成员，无法显示临时消息。请在私聊中打开机器人并重试。',
+        'zh-hant':'機器人不是此聊天的成員，無法顯示暫時訊息。請在私人對話中開啟機器人並重試。',
+      }[locale]||'The temporary message could not be shown because the bot is not a participant in this chat.';
+      try {
+        await api.sendMessage({
+          chat_id:query.from.id,
+          text:withSupportContact(localized),
+          reply_markup:{inline_keyboard:[[{text:'Open Rich Customize',url:'https://t.me/RichCustomizebot'}]]},
+        });
+      } catch(privateError) {
+        await logError('christmas.gift.translate_private_fallback',privateError,{
+          userId:query?.from?.id,
+          chatId:query?.message?.chat?.id,
+          callbackData:query?.data,
+        });
+      }
+      await api.answerCallbackQuery({
+        callback_query_id:query.id,
+        text:localized,
+        show_alert:true,
+      });
+    }
     return true;
   }
   if (String(query?.data||'')==='christmas:preview') {
