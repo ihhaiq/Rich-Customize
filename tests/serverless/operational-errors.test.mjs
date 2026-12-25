@@ -18,6 +18,14 @@ test('editor quota rejections are recognized as expected preview failures', () =
   assert.equal(isEditorLimitFailure(new Error('RICH_MESSAGE_TABLE_COLS_TOO_MANY')), false);
 });
 
+test('BOT_NOT_PARTICIPANT is classified for Ephemeral Christmas callbacks', () => {
+  const result=explainOperationalError(
+    new Error('BotApiError [400]: Bad Request: BOT_NOT_PARTICIPANT'),
+  );
+  assert.equal(result.code,'BOT_NOT_PARTICIPANT');
+  assert.equal(result.expected,true);
+});
+
 test('expired callbacks and unchanged edits are harmless, not internal errors', () => {
   for (const [message, code] of [
     ['Bad Request: query is too old and response timeout expired', 'CALLBACK_EXPIRED'],

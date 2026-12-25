@@ -165,6 +165,12 @@ export function explainOperationalError(error, context = {}) {
       'This user’s membership in the official channel could not be verified. The message was not sent to them, and the broadcast continued.',
       'رفض Telegram معرّف المشارك أثناء فحص العضوية؛ لم تثبت حالة اشتراك هذا المستخدم.',
       'لا ترسل لهذا المستخدم ما دامت العضوية غير مؤكدة؛ سجل الحالة وتابع بقية المستلمين.');
+  if (/BOT_NOT_PARTICIPANT/i.test(value))
+    return guide('BOT_NOT_PARTICIPANT','expected',
+      'البوت ليس مشاركاً في هذه المحادثة، لذلك تعذر عرض الرسالة المؤقتة. أضف البوت إلى المحادثة أو افتح المحادثة من الخاص.',
+      'The bot is not a participant in this chat, so the temporary message could not be shown. Add the bot to the chat or open the bot in private chat.',
+      'Telegram رفض عرض Ephemeral لأن Bot API لا يرى البوت مشاركاً في المحادثة/القناة المستهدفة.',
+      'تحقق من عضوية البوت ونوع المحادثة، ولا تعاود الإرسال الأعمى؛ استخدم fallback خاص أو قناة قابلة للاستخدام.');
   if (/STICKERSET_INVALID|STICKERSET_NOT_FOUND|STICKER_SET_INVALID|sticker set not found/i.test(value))
     return guide('EMOJI_PACK_UNAVAILABLE','expected','رابط حزمة الإيموجي غير صالح أو انحذفت الحزمة.','The emoji pack link is invalid or the pack was removed.',
       'حزمة الملصقات غير موجودة أو لم يعد الوصول إليها متاحاً.','اطلب رابطاً صالحاً وتأكد من اسم مجموعة الملصقات.');
