@@ -2,6 +2,22 @@
 
 ## 2026-12-25 — ضبط تذكير ميزات جسر Cloudflare
 
+- **التغيير:** أضيفت في مصدر لوحة المطور مسار هدية الكريسماس بمعاينة أعلى 5 لغات،
+  تأكيد إلغاء قبل الإنشاء والإرسال، ومعاينة القناة @richtests ونشرها إلى هذه القناة
+  مع متابعة خاصة مؤهلة لاستحقاق
+  Golden Ticket لمدة 90 يوماً تبدأ عند التفعيل.
+- **السبب:** تنفيذ طلب حملة هدية بمراجعة ومعاينة وتفعيل محدد المدة دون ربط
+  منفذ الدفع بـ richDonate.
+- **الملفات:** `tgcloud/lib/developer.js`,
+  `tgcloud/lib/golden-gifts.js`, `tgcloud/lib/golden-announcements.js`,
+  `tests/serverless/golden-gifts.test.mjs`,
+  `tests/serverless/developer-panel.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح
+  `node --experimental-vm-modules --test tests/serverless/golden-announcements.test.mjs tests/serverless/golden-gifts.test.mjs tests/serverless/developer-panel.test.mjs`
+  (61/61). نجح فحص imports منفصل، ويبلغ تعداد وحدات tgcloud 100 بالتحقق الحالي،
+  أي حد منصة 100 غير متجاوز. يلزم تحقق Telegram Ephemeral حي وdeployment منفصل.
+- **GitHub/النشر:** تغيير محلي؛ لم يتم commit أو GitHub push أو نشر Telegram.
+
 - **التغيير:** أضيفت حالة D1 وتحكم RCB1 لجدولة تذكير الميزات: إجراء فحص أولي
   واحد، إيقاف الجدولة إذا لا توجد ميزة متاحة للجميع، وتشغيل الـtick كل 19 دقيقة
   فقط عندما تكون ميزة متاحة.

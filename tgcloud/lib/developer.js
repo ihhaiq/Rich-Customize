@@ -34,6 +34,8 @@ import {
 import { usageSummary, usageUsersPage } from 'lib/usage-stats';
 import { syncBotProfiles } from 'lib/bot-profile';
 import { isPremiumEmojiEnabled, setPremiumEmojiEnabled } from 'lib/editor-premium-emoji';
+import { issueChristmasGift } from 'lib/golden-gifts';
+import { christmasAnnouncement } from 'lib/golden-announcements';
 import { withSupportContact } from 'lib/i18n';
 import {
   configureErrorLogChannel,
@@ -53,6 +55,7 @@ const BROADCAST_ACTIVE_NAMESPACE = 'developer_broadcast:v1:active';
 const BROADCAST_MEMBERSHIP_CHANNEL = '@RichCustomize';
 const BROADCAST_CONTROL_CHAT_ID = -1003993506865;
 const BROADCAST_CONTROL_RELAY_BOT = 'Richminiappsbot';
+const CHRISTMAS_CHANNEL = '@richtests';
 const CONTRIBUTOR_STATE_NAMESPACE = 'about:contributors:v1';
 const CONTRIBUTOR_LIMIT = 50;
 const BETA_PAGE_SIZE = 10;
@@ -523,8 +526,47 @@ async function showBroadcastMenu(query, chatId) {
   await sendPanel(chatId, '📢 الإذاعة\nافحص الإذاعة الحالية أو ابدأ إعداد رسالة جديدة.', [
     { text: '📊 فحص الحالة', callback_data: 'dev:broadcast:check', style: 'primary' },
     { text: '✉️ بدء إذاعة', callback_data: 'dev:broadcast', style: 'success' },
+    { text: '🎄 هدية الكريسماس', callback_data: 'dev:christmas:menu', style: 'primary' },
     PANEL_HOME_BUTTON,
   ], query.message?.message_id || null);
+}
+
+async function topChristmasLocales(limit = 5) {
+  const rows = await db.all(sql`
+    SELECT COALESCE(NULLIF(language_code, ''), 'en') AS language_code, COUNT(*) AS total
+    FROM usage_users
+    WHERE user_id > 0
+    GROUP BY COALESCE(NULLIF(language_code, ''), 'en')
+    ORDER BY COUNT(*) DESC, language_code ASC
+    LIMIT ${limit}
+  `);
+  return rows.map((row) => ({locale:String(row.language_code || 'en'),total:Number(row.total || 0)}));
+}
+
+async function showChristmasMenu(query, chatId) {
+  await api.answerCallbackQuery({callback_query_id:query.id});
+  await sendPanel(chatId,
+    '🎄 هدية الكريسماس\nتبدأ مدة Golden Ticket 90 يوماً عند تفعيل المستخدم للهدية.\nستُعرض إحصاءات أعلى 5 لغات قبل الإرسال.',
+    [
+      {text:'👀 معاينة أعلى 5 لغات',callback_data:'dev:christmas:preview',style:'primary'},
+      {text:'ارسال هدية الكريسماس',callback_data:'dev:christmas:confirm-request',style:'danger'},
+      {text:'رجوع',callback_data:'dev:broadcast:menu'},
+    ],
+    query.message?.message_id || null,
+  );
+}
+
+async function previewChristmasLocales(chatId) {
+  const locales=await topChristmasLocales(5);
+  await api.sendMessage({chat_id:CHRISTMAS_CHANNEL,text:'معاينة أعلى 5 لغات حسب الاستخدام:\n'
+    +(locales.map((item,index)=>`${index+1}. ${item.locale} — ${item.total}`).join('\n')||'لا توجد إحصاءات لغات كافية.')});
+  for (const item of locales) {
+    await api.sendRichMessage({
+      chat_id:CHRISTMAS_CHANNEL,
+      rich_message:christmasAnnouncement(item.locale,{preview:true}),
+    });
+  }
+  await api.sendMessage({chat_id:chatId,text:'تم إرسال معاينة أعلى 5 لغات إلى قناة '+CHRISTMAS_CHANNEL+'.'});
 }
 
 async function showBackupMenu(query, chatId) {
@@ -3085,6 +3127,46 @@ export async function handleDeveloperCallback(query) {
   }
   if (data === 'dev:broadcast:menu') {
     await showBroadcastMenu(query, chatId);
+    return true;
+  }
+  if (data === 'dev:christmas:menu') {
+    await showChristmasMenu(query, chatId);
+    return true;
+  }
+  if (data === 'dev:christmas:preview') {
+    await api.answerCallbackQuery({callback_query_id:query.id});
+    await previewChristmasLocales(chatId);
+    await showChristmasMenu(query, chatId);
+    return true;
+  }
+  if (data === 'dev:christmas:confirm-request') {
+    await api.answerCallbackQuery({callback_query_id:query.id});
+    await sendPanel(chatId,
+      'تأكيد إرسال هدية الكريسماس؟\nسيُنشأ استحقاق Golden Ticket لمدة 90 يوماً عند الضغط، ويبدأ العد عند التفعيل.',
+      [
+        {text:'تأكيد الإرسال',callback_data:'dev:christmas:confirm',style:'danger'},
+        {text:'إلغاء',callback_data:'dev:christmas:menu'},
+      ],
+      query.message?.message_id || null,
+    );
+    return true;
+  }
+  if (data === 'dev:christmas:confirm') {
+    await api.answerCallbackQuery({callback_query_id:query.id,text:'بدأت عملية الإرسال.'});
+    const result=await issueChristmasGift(query.from.id);
+    if (result.campaign) {
+      await api.sendRichMessage({
+        chat_id:CHRISTMAS_CHANNEL,
+        rich_message:christmasAnnouncement('ar',{campaign:result.campaign.month}),
+      });
+    }
+    await sendPanel(chatId,
+      result.created
+        ? 'تم إنشاء حملة هدية الكريسماس وتسجيل طلب الإرسال للقناة والمستخدمين المؤهلين.'
+        : 'الحملة موجودة مسبقاً؛ تم طلب استئناف/إعادة تذكير غير المفعّلين.',
+      [{text:'رجوع',callback_data:'dev:christmas:menu'}],
+      query.message?.message_id || null,
+    );
     return true;
   }
   if (data === 'dev:backup:menu') {

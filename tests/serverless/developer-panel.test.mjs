@@ -835,7 +835,7 @@ test('developer broadcast status reports live progress privately with a refresh 
   const broadcastButtons = broadcastMenu.args.reply_markup.inline_keyboard;
   assert.deepEqual(broadcastButtons.map(row => row.map(button => button.callback_data)), [
     ['dev:broadcast:check', 'dev:broadcast'],
-    ['dev:home'],
+    ['dev:christmas:menu', 'dev:home'],
   ]);
   assert.equal(broadcastButtons[0][1].style, 'success');
   assert.doesNotMatch(JSON.stringify(broadcastMenu.args.rich_message), /callback_data|type":"button/);

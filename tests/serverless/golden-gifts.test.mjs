@@ -22,6 +22,16 @@ test('developer-only issue is one atomic campaign per Baghdad calendar month',as
   h.records.usageUsers.push({userId:999,firstSeen:h.now+1});
   assert.equal((await h.gifts.goldenGiftStatus(999,h.now+1)).available,false);
 });
+test('Christmas campaign is developer-only and grants exactly 90 days from activation',async()=>{
+  const h=await fixture();
+  await assert.rejects(h.gifts.issueChristmasGift(101,h.now),/Developer/);
+  const issued=await h.gifts.issueChristmasGift(developer,h.now);
+  assert.equal(issued.created,true);
+  assert.equal(issued.campaign.duration,90*86400);
+  await h.gifts.activateGoldenGift(101,h.now,'christmas-'+issued.campaign.month.slice('christmas-'.length));
+  const claim=h.records.goldenClaims[0];
+  assert.equal(claim.expiresAt-claim.activatedAt,90*86400);
+});
 test('manual claims are idempotent, expire individually, and do not overwrite paid subscriptions',async()=>{
   const h=await fixture(); await h.gifts.issueGoldenGift(developer,h.now);
   h.records.editorSubscriptions.push({userId:101,plan:'plus',status:'active',source:'richdonate:verified',expiresAt:h.now+40*86400});

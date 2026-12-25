@@ -79,6 +79,46 @@ export function birthdayAnnouncement(languageCode, { preview=false, campaign=nul
     {type:'footer',text:["Here's a gold ticket as a gift from me. ",activate,' it and wish me a happy new year.']},
   ]};
 }
+
+const CHRISTMAS_COPY = {
+  ar:['هدية رأس السنة ❄️🥳','تفعيل الهدية'],
+  en:['Christmas gift ❄️🥳','Activate gift'],
+  es:['Regalo de Navidad ❄️🥳','Activar regalo'],
+  de:['Weihnachtsgeschenk ❄️🥳','Geschenk aktivieren'],
+  it:['Regalo di Natale ❄️🥳','Attiva regalo'],
+  pt:['Presente de Natal ❄️🥳','Ativar presente'],
+  nl:['Kerstcadeau ❄️🥳','Cadeau activeren'],
+  pl:['Prezent świąteczny ❄️🥳','Aktywuj prezent'],
+  uk:['Різдвяний подарунок ❄️🥳','Активувати подарунок'],
+  ru:['Рождественский подарок ❄️🥳','Активировать подарок'],
+  tr:['Noel hediyesi ❄️🥳','Hediye etkinleştir'],
+  ur:['کرسمس کا تحفہ ❄️🥳','تحفہ فعال کریں'],
+  hi:['क्रिसमस का तोहफा ❄️🥳','तोहफा सक्रिय करें'],
+  id:['Hadiah Natal ❄️🥳','Aktifkan hadiah'],
+  ja:['クリスマスプレゼント ❄️🥳','プレゼントを有効化'],
+  ko:['크리스마스 선물 ❄️🥳','선물 활성화'],
+  vi:['Quà Giáng sinh ❄️🥳','Kích hoạt quà'],
+  th:['ของขวัญคริสต์มาส ❄️🥳','เปิดใช้งานของขวัญ'],
+  'zh-hans':['圣诞礼物 ❄️🥳','激活礼物'],
+  'zh-hant':['聖誕禮物 ❄️🥳','啟用禮物'],
+};
+export function christmasAnnouncement(languageCode, { preview=false, campaign=null }={}) {
+  const normalized=String(languageCode||'en').toLowerCase().replace(/_/g,'-');
+  const code=CHRISTMAS_COPY[normalized]?normalized:normalized.split('-')[0];
+  const copy=CHRISTMAS_COPY[code]||CHRISTMAS_COPY.en;
+  if (/^ar(?:[-_]|$)/i.test(String(languageCode||''))) {
+    return {is_rtl:true,blocks:[
+      {type:'heading',size:1,text:'هدية رأس السنة ❄️🥳'},
+      {type:'divider'},
+      {type:'buttons',buttons:[{text:'تفعيل الهدية',callback_data:preview?'dev:christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
+    ]};
+  }
+  return {blocks:[
+    {type:'heading',size:1,text:copy[0]},
+    {type:'divider'},
+    {type:'buttons',buttons:[{text:copy[1],callback_data:preview?'dev:christmas:preview':campaign?'gift:activate:'+campaign:'gift:activate',style:'primary'}],align:'center'},
+  ]};
+}
 // Developer-only, single-recipient preview. Never creates a campaign, claim,
 // broadcast, scheduler job or recipient list; callback is deliberately inert.
 export async function sendBirthdayAnnouncementTest(userId, languageCode) {
@@ -94,15 +134,20 @@ export async function sendBirthdayAnnouncementTest(userId, languageCode) {
 // already delivered the rich message and must never cause a duplicate send.
 async function deliverAnnouncement(user, campaign) {
   try {
-    return await api.sendRichMessage({chat_id:user.userId,rich_message:birthdayAnnouncement(user.languageCode,{campaign})});
+    const richMessage=String(campaign||'').startsWith('christmas-')
+      ? christmasAnnouncement(user.languageCode,{campaign})
+      : birthdayAnnouncement(user.languageCode,{campaign});
+    return await api.sendRichMessage({chat_id:user.userId,rich_message:richMessage});
   } catch(error) {
     const failure=normalizePublishError(error);
     if(!['PUBLISH_CONTENT_INVALID','PUBLISH_BUTTON_INVALID','PUBLISH_CONTENT_TOO_LARGE'].includes(failure.code)
       || !isDefinitePublishRejection(error))throw error;
     const ar=/^ar(?:[-_]|$)/i.test(String(user.languageCode||''));
+    const christmas=String(campaign||'').startsWith('christmas-');
     return api.sendMessage({chat_id:user.userId,
-      text:ar?'عيد ميلادي اليوم 🎂!\nوصلت الك باقة Golden Ticket هدية، اضغط لتفعيلها.':"It's my BIRTHDAY 🎂!\nHere's a Golden Ticket as a gift. Activate it below.",
-      reply_markup:{inline_keyboard:[[{text:ar?'فعلها':'Activate',callback_data:'gift:activate:'+campaign}]]},
+      text:christmas?(ar?'هدية رأس السنة ❄️🥳\nاضغط لتفعيل هديتك.':'Christmas gift ❄️🥳\nActivate your gift below.')
+        :(ar?'عيد ميلادي اليوم 🎂!\nوصلت الك باقة Golden Ticket هدية، اضغط لتفعيلها.':"It's my BIRTHDAY 🎂!\nHere's a Golden Ticket as a gift. Activate it below."),
+      reply_markup:{inline_keyboard:[[{text:ar?(christmas?'تفعيل الهدية':'فعلها'):'Activate',callback_data:'gift:activate:'+campaign}]]},
     });
   }
 }

@@ -40,6 +40,19 @@ export async function issueGoldenGift(actor, now=stamp()) {
   catch { announcementQueued=false; console.warn('Birthday announcement queue registration pending',campaign.month); }
   return {created:Boolean(rows?.length),campaign,announcementQueued};
 }
+export async function issueChristmasGift(actor, now=stamp()) {
+  if(!isDeveloper(actor)) throw new Error('Developer access required');
+  const month='christmas-'+giftMonth(now);
+  const rows=await db.insert(goldenCampaigns).values({month,jobId:newId(),issuedAt:now,
+    claimUntil:0,duration:90*86400,reminderReady:0})
+    .onConflictDoNothing({target:goldenCampaigns.month}).returning().run();
+  const campaign=await db.select().from(goldenCampaigns).where(eq(goldenCampaigns.month,month)).get();
+
+  let announcementQueued=true;
+  try { await ensureBirthdayBroadcast(campaign,actor); }
+  catch { announcementQueued=false; console.warn('Christmas gift announcement queue registration pending',campaign.month); }
+  return {created:Boolean(rows?.length),campaign,announcementQueued};
+}
 export async function activeGoldenGift(userId, now=stamp()) {
   const rows=await db.select().from(goldenClaims).where(eq(goldenClaims.userId,Number(userId))).all();
   return rows.some(row=>Number(row.expiresAt)>now);
@@ -94,11 +107,37 @@ export async function receiveGiftReminder(source) {
   return true;
 }
 export async function handleGoldenGiftCallback(query) {
-  const match=String(query?.data||'').match(/^gift:(show|activate)(?::(\d{4}-\d{2}))?$/);
+  const match=String(query?.data||'').match(/^gift:(show|activate)(?::([0-9A-Za-z_-]+))?$/);
   if(!match)return false;
   const target=match[2]||'legacy';
   const state=match[1]==='activate'?await activateGoldenGift(query.from.id,stamp(),target):await goldenGiftStatus(query.from.id,stamp(),target);
   await api.answerCallbackQuery({callback_query_id:query.id});
+  if (String(target).startsWith('christmas-') || String(state.campaign||target).startsWith('christmas-')) {
+    const arabic=/^ar(?:[-_]|$)/i.test(String(query.from?.language_code||''));
+    const title=arabic?'🎄 مبروك! تم تفعيل هدية رأس السنة':'🎄 Congratulations! Your Christmas gift is active';
+    const period=arabic?'اشتراك Golden Ticket نشط لمدة 90 يوماً من التفعيل.':'Golden Ticket is active for 90 days from activation.';
+    const open=arabic?'فتح محرر Rich Customize':'Open Rich Customize editor';
+    const chatType=String(query?.message?.chat?.type||'');
+    if (chatType && chatType !== 'private') {
+      await api.sendRichMessage({
+        rich_message:{...(arabic?{is_rtl:true}:{}),blocks:[
+          {type:'heading',size:1,text:title},
+          {type:'paragraph',text:period},
+          {type:'buttons',buttons:[{text:open,url:'https://t.me/RichCustomizebot?start=tool',style:'primary'}],align:'center'},
+        ]},
+        ephemeral_message_parameters:{callback_query_id:query.id,replace_callback_query_message:true},
+      });
+      return true;
+    }
+    const message={chat_id:query?.message?.chat?.id||query.from.id,text:title+'\n'+period,
+      reply_markup:{inline_keyboard:[[{text:open,url:'https://t.me/RichCustomizebot?start=tool'}]]}};
+    if (query?.message?.chat?.id && query?.message?.message_id) {
+      await api.editMessageText({...message,message_id:query.message.message_id});
+    } else {
+      await api.sendMessage(message);
+    }
+    return true;
+  }
   const arabic=/^ar(?:[-_]|$)/i.test(String(query.from?.language_code||''));
   const date=value=>new Date(value*1000).toISOString().replace('T',' ')+' (UTC)';
   const text=state.Golden_ticket

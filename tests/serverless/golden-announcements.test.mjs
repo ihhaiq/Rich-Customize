@@ -32,6 +32,25 @@ test('all languages use H1 birthday heading and footer with native cake and inli
   if(arabic) assert.equal(rich.is_rtl,true);
  }
 });
+test('Christmas gift copy uses the requested Arabic/new-year and localized Christmas headings',async()=>{
+ const h=await fixture();
+ const arabic=h.birthday.christmasAnnouncement('ar',{campaign:'christmas-2026-12'});
+ assert.equal(arabic.is_rtl,true);
+ assert.deepEqual(Array.from(arabic.blocks,block=>block.type),['heading','divider','buttons']);
+ assert.equal(arabic.blocks[0].text,'هدية رأس السنة ❄️🥳');
+ assert.equal(arabic.blocks[2].buttons[0].text,'تفعيل الهدية');
+ assert.match(arabic.blocks[2].buttons[0].callback_data,/^gift:activate:christmas-/);
+
+ for(const [lang,heading] of [
+  ['en','Christmas gift ❄️🥳'],
+  ['es','Regalo de Navidad ❄️🥳'],
+  ['de','Weihnachtsgeschenk ❄️🥳'],
+ ]) {
+  const rich=h.birthday.christmasAnnouncement(lang,{campaign:'christmas-2026-12'});
+  assert.equal(rich.blocks[0].text,heading);
+  assert.equal(rich.blocks[2].buttons[0].style,'primary');
+ }
+});
 test('one announcement per eligible user, concurrent reminders do not duplicate, no auto activation',async()=>{
  const h=await fixture();
  h.records.usageUsers.push({userId:99,firstSeen:h.now+100});
