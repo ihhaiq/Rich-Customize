@@ -1,3 +1,17 @@
+## 2026-12-29 — إضافة روابط سياقية لأخطاء منشورات القنوات
+
+- **التغيير:** تمرير معرّف المنشور وهوية المرسل البشرية إلى سجل أخطاء القناة؛ يحاول
+  السجل تحديد مالك القناة، ويعرض أزرار فتح المالك والمستخدم المتأثر ورابط المنشور
+  الدقيق. في fallback النصي تبقى هذه المعلومات أزراراً ولا تظهر معرّفاتها كنص خام.
+- **السبب:** تسهيل تشخيص `MESSAGE_ID_INVALID` والوصول إلى القناة والأشخاص المعنيين
+  من إشعار واحد دون الاعتماد على Chat ID وحده.
+- **الملفات:** `tgcloud/handlers/channel_post.js`,
+  `tgcloud/handlers/edited_channel_post.js`, `tgcloud/lib/error-log.js`,
+  `tests/serverless/error-log.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجحت اختبارات `error-log`, `developer-panel` و`operational-errors`
+  (56/56)، بما فيها المسار الكامل وروابط القناة الخاصة وfallback. لم يُجر اختبار حي لحالة الخطأ.
+- **GitHub/النشر:** دفع إلى GitHub على `serverless-cleanup`؛ Telegram Serverless revision 353؛ لا ترحيل مخطط.
+
 ## 2026-12-22 - إصلاح أزرار RichText داخل التذييل الحواري
 
 ## 2026-12-25 — ضبط تذكير ميزات جسر Cloudflare

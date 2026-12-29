@@ -21,6 +21,10 @@ export default async function (message, ctx = {}) {
     await logError('channel_post', error, {
       updateId,
       chatId: message?.chat?.id,
+      chatType: message?.chat?.type,
+      chatUsername: message?.chat?.username,
+      messageId: message?.message_id,
+      userId: message?.from?.is_bot ? null : message?.from?.id,
     });
     await releaseUpdate(updateId);
     throw error;

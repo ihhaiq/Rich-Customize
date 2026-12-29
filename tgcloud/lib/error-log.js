@@ -36,6 +36,34 @@ function safeId(value) {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
+function safeUserId(value) {
+  const id = safeId(value);
+  return id != null && id > 0 ? id : null;
+}
+
+function statusValue(member) {
+  return String(member?.status?.value || member?.status || '');
+}
+
+async function channelErrorContext(scope, context) {
+  if (!['channel_post', 'edited_channel_post'].includes(scope)) return context;
+  const enriched = { ...context, userId: safeUserId(context?.userId) };
+  if (context?.chatType !== 'channel' || safeId(context?.chatId) == null) return enriched;
+
+  try {
+    const administrators = await api.getChatAdministrators({
+      chat_id: safeId(context.chatId),
+    });
+    if (Array.isArray(administrators)) {
+      const owner = administrators.find(member => statusValue(member) === 'creator');
+      enriched.channelOwnerId = safeUserId(owner?.user?.id);
+    }
+  } catch (error) {
+    console.warn('Could not resolve channel owner for error log', error);
+  }
+  return enriched;
+}
+
 async function readConfig() {
   try {
     const row = await db.select({ payload: legacyStates.payload })
@@ -240,7 +268,9 @@ function detailRows(scope, error, context) {
   const updateId = safeId(context?.updateId);
   const chatId = safeId(context?.chatId);
   if (updateId != null) rows.push(['Update ID', updateId]);
-  if (chatId != null) rows.push(['Chat ID', chatId]);
+  if (chatId != null && !['channel_post', 'edited_channel_post'].includes(scope)) {
+    rows.push(['Chat ID', chatId]);
+  }
   const threadId = safeId(context?.threadId);
   if (threadId != null) rows.push(['Topic ID', threadId]);
   if (context?.callbackData) rows.push(['Callback', sanitize(context.callbackData).slice(0, 220)]);
@@ -248,24 +278,56 @@ function detailRows(scope, error, context) {
   return rows;
 }
 
-function userAccountButton(userId) {
-  const id = safeId(userId);
+function userAccountButton(userId, label = '👤 فتح حساب المستخدم') {
+  const id = safeUserId(userId);
   if (id == null) return null;
   return {
-    text: '👤 فتح حساب المستخدم · ' + id,
+    text: label,
     url: 'tg://user?id=' + id,
     style: 'primary',
   };
 }
 
-function userAccountReplyMarkup(userId) {
-  const button = userAccountButton(userId);
-  if (!button) return undefined;
+function channelPostButton(context) {
+  const chatId = safeId(context?.chatId);
+  const messageId = safeUserId(context?.messageId);
+  if (messageId == null) return null;
+  const username = String(context?.chatUsername || '').replace(/^@+/, '');
+  if (/^[A-Za-z0-9_]{5,}$/.test(username)) {
+    return {
+      text: '🔗 فتح المنشور',
+      url: 'https://t.me/' + username + '/' + messageId,
+    };
+  }
+  const numericChatId = chatId == null ? '' : String(Math.abs(chatId));
+  if (!numericChatId.startsWith('100') || numericChatId.length <= 3) return null;
   return {
-    inline_keyboard: [[{
-      text: button.text,
-      url: button.url,
-    }]],
+    text: '🔗 فتح المنشور',
+    url: 'https://t.me/c/' + numericChatId.slice(3) + '/' + messageId,
+  };
+}
+
+function errorActionButtons(scope, context) {
+  const buttons = [];
+  if (['channel_post', 'edited_channel_post'].includes(scope)) {
+    const ownerButton = userAccountButton(context?.channelOwnerId, '👑 فتح مالك القناة');
+    const userButton = userAccountButton(context?.userId, '👤 فتح المستخدم المتأثر');
+    const postButton = channelPostButton(context);
+    if (ownerButton) buttons.push(ownerButton);
+    if (userButton) buttons.push(userButton);
+    if (postButton) buttons.push(postButton);
+  } else {
+    const userButton = userAccountButton(context?.userId);
+    if (userButton) buttons.push(userButton);
+  }
+  return buttons;
+}
+
+function errorActionReplyMarkup(scope, context) {
+  const buttons = errorActionButtons(scope, context);
+  if (!buttons.length) return undefined;
+  return {
+    inline_keyboard: buttons.map(button => [{ text: button.text, url: button.url }]),
   };
 }
 
@@ -280,11 +342,11 @@ function buildErrorRichMessage(scope, error, context, isoTime) {
     { type: 'table', cells, is_bordered: true, is_compact: false },
   ];
 
-  const accountButton = userAccountButton(context?.userId);
-  if (accountButton) {
+  const actionButtons = errorActionButtons(scope, context);
+  if (actionButtons.length) {
     blocks.push({
       type: 'buttons',
-      buttons: [accountButton],
+      buttons: actionButtons,
       align: 'center',
     });
   }
@@ -336,8 +398,6 @@ function plainErrorFallback(scope, error, context, isoTime) {
     '',
     ...detailRows(scope, error, context).map(([label, value]) => label + ': ' + value),
   ];
-  const userId = safeId(context?.userId);
-  if (userId != null) lines.push('User ID: ' + userId);
   lines.push('الوقت: ' + isoTime);
   return lines.join('\n').slice(0, MAX_ERROR_TEXT);
 }
@@ -349,12 +409,14 @@ export async function logError(scope, error, context = {}) {
     if (!config.enabled || config.chatId == null) return false;
 
     const scopeText = sanitize(scope || 'unknown');
+    context = await channelErrorContext(scopeText, context);
     const summary = errorSummary(error);
     const stamp = now();
     // Avoid conflating identical errors raised by different users or destinations.
     const fingerprint = [
       scopeText, summary, safeId(context?.chatId) ?? '',
       safeId(context?.userId) ?? '', safeId(context?.threadId) ?? '',
+      safeId(context?.messageId) ?? '',
       sanitize(context?.callbackData || '').slice(0, 80),
     ].join('|').slice(0, 1200);
     if (
@@ -374,7 +436,7 @@ export async function logError(scope, error, context = {}) {
     } catch (richError) {
       console.warn('Could not send rich error log; using text fallback', richError);
       const fallbackText = plainErrorFallback(scopeText, error, context, isoTime);
-      const fallbackMarkup = userAccountReplyMarkup(context?.userId);
+      const fallbackMarkup = errorActionReplyMarkup(scopeText, context);
 
       try {
         await api.sendMessage({
@@ -385,7 +447,7 @@ export async function logError(scope, error, context = {}) {
         });
       } catch (buttonFallbackError) {
         console.warn(
-          'Could not send error-log user button; retrying with plain User ID only',
+          'Could not send error-log action buttons; retrying without buttons',
           buttonFallbackError,
         );
         await api.sendMessage({
