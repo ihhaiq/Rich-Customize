@@ -4,7 +4,7 @@
 - **السبب:** كان المحرر يرفض رسالة غنية تحتوي Details ويعيد طلب المحتوى، رغم دعم بلوكات التفاصيل المتداخلة.
 - **الملفات:** `tgcloud/lib/auto-complete.js`, `tests/serverless/auto-complete.test.mjs`, `md_files/log.md`.
 - **التحقق:** نجح `node --experimental-vm-modules --test tests/serverless/auto-complete.test.mjs` (26/26)، و`git diff --check`.
-- **GitHub/النشر:** الهدف GitHub branch `serverless-cleanup`؛ لم يكتمل Telegram push لأن `cloud.telegram.org:443` غير قابل للوصول. آخر حالة محلية: revision 353؛ لا migration.
+- **GitHub/النشر:** دُفع commit `46c2bcd7` إلى GitHub branch `serverless-cleanup`. فشل Telegram push لتعذّر الوصول إلى `cloud.telegram.org:443`؛ آخر حالة محلية revision 353، ولم يُنفّذ migration.
 
 ## 2026-12-29 — إضافة روابط سياقية لأخطاء منشورات القنوات
 
