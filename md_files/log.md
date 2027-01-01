@@ -4,7 +4,7 @@
 - **السبب:** كان المحرر يرفض رسالة غنية تحتوي Details ويعيد طلب المحتوى، رغم دعم بلوكات التفاصيل المتداخلة.
 - **الملفات:** `tgcloud/lib/auto-complete.js`, `tests/serverless/auto-complete.test.mjs`, `md_files/log.md`.
 - **التحقق:** نجح `node --experimental-vm-modules --test tests/serverless/auto-complete.test.mjs` (26/26)، و`git diff --check`.
-- **GitHub/النشر:** دُفع commit `46c2bcd7` إلى GitHub branch `serverless-cleanup`. فشل Telegram push لتعذّر الوصول إلى `cloud.telegram.org:443`؛ آخر حالة محلية revision 353، ولم يُنفّذ migration.
+- **GitHub/النشر:** دُفع commit `46c2bcd7` إلى GitHub branch `serverless-cleanup`؛ Telegram Serverless app `app8416656269` revision 354. لم يُنفّذ migration.
 
 ## 2026-12-29 — إضافة روابط سياقية لأخطاء منشورات القنوات
 
@@ -19,6 +19,17 @@
 - **التحقق:** نجحت اختبارات `error-log`, `developer-panel` و`operational-errors`
   (56/56)، بما فيها المسار الكامل وروابط القناة الخاصة وfallback. لم يُجر اختبار حي لحالة الخطأ.
 - **GitHub/النشر:** دفع إلى GitHub على `serverless-cleanup`؛ Telegram Serverless revision 353؛ لا ترحيل مخطط.
+
+## 2026-12-28 — إضافة شجرة تفاعلية للمشروع
+
+- **التغيير:** إضافة صفحة HTML مستقلة تعرض بنية المستودع كشجرة قابلة للفتح،
+  وتُظهر وظيفة الفرع ومسار العمل المتحرك عند الاختيار.
+- **السبب:** تسهيل استكشاف مكونات المشروع وحدود المسؤولية وتدفق البيانات بصرياً.
+- **الملفات:** `docs/project-tree.html`, `docs/README.md`, `md_files/log.md`.
+- **التحقق:** نجح فحص صياغة JavaScript المضمن، ووجود جميع روابط المصدر (8 فروع و40 ورقة)،
+  وفحص `git diff --check`. جُرّب التفاعل واختيار ورقة على المتصفح بعرض 360px،
+  ولم يظهر تجاوز أفقي للصفحة؛ روجعت لقطة شاشة للواجهة على سطح المكتب.
+- **GitHub/النشر:** تغيير محلي؛ لا commit أو GitHub push أو نشر Telegram/Cloudflare.
 
 ## 2026-12-22 - إصلاح أزرار RichText داخل التذييل الحواري
 
