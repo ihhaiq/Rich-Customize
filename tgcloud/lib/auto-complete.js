@@ -1295,8 +1295,7 @@ async function handleParallelEditorMessage(message, config) {
     });
   } else if (pending.stage === 'details_content') {
     const children = messageToBlocks(message)
-      .filter((item) => FINAL_RICH_BLOCK_TYPES.includes(String(item?.type || ''))
-        && item.type !== 'details');
+      .filter((item) => FINAL_RICH_BLOCK_TYPES.includes(String(item?.type || '')));
     if (children.length) block = makeBlock('details', {
       ...(pending.addPayload || {}),
       children,

@@ -1,3 +1,11 @@
+## 2027-01-01 — قبول التفاصيل المتداخلة في محتوى بلوكة التفاصيل
+
+- **التغيير:** قبول بلوكات Details المستوردة من رسالة غنية كمحتوى متداخل لبلوك التفاصيل في محرر الإكمال التلقائي.
+- **السبب:** كان المحرر يرفض رسالة غنية تحتوي Details ويعيد طلب المحتوى، رغم دعم بلوكات التفاصيل المتداخلة.
+- **الملفات:** `tgcloud/lib/auto-complete.js`, `tests/serverless/auto-complete.test.mjs`, `md_files/log.md`.
+- **التحقق:** نجح `node --experimental-vm-modules --test tests/serverless/auto-complete.test.mjs` (26/26)، و`git diff --check`.
+- **GitHub/النشر:** الهدف GitHub branch `serverless-cleanup`؛ لم يكتمل Telegram push لأن `cloud.telegram.org:443` غير قابل للوصول. آخر حالة محلية: revision 353؛ لا migration.
+
 ## 2026-12-29 — إضافة روابط سياقية لأخطاء منشورات القنوات
 
 - **التغيير:** تمرير معرّف المنشور وهوية المرسل البشرية إلى سجل أخطاء القناة؛ يحاول

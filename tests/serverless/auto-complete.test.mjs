@@ -1134,6 +1134,66 @@ test('parallel auto-completion editor offers rich blocks without changing the ma
   assert.equal(JSON.stringify(h.records.editorSessions[0]), unchangedMainSession);
 });
 
+test('parallel Details content accepts nested Details from a rich message', async () => {
+  const h = await autoHarness();
+  h.records.autoCompletionConfigs.push({
+    chatId: channelId,
+    ownerId: userId,
+    groups: [{
+      id: 'group01',
+      name: 'Group',
+      enabled: true,
+      header: { pageId: null, blocks: [] },
+      signature: { pageId: null, blocks: [] },
+      media: { pageId: null, blocks: [] },
+      buttons: { pageId: null, items: [], perRow: 1 },
+      stickerFileId: null,
+      reactions: [],
+      filters: { triggerWords: [], blockWords: [], triggerCommand: '', mediaTypes: ['text'] },
+    }],
+    pendingInput: {
+      userId,
+      kind: 'parallelEditor',
+      groupId: 'group01',
+      additionKind: 'signature',
+      stage: 'details_content',
+      selectedType: 'details',
+      addPayload: { summary_text: 'Outer details' },
+      blocks: [],
+      menuMessageId: 50,
+      promptMessageId: 900,
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    },
+    enabled: 1,
+    updatedAt: 1,
+  });
+
+  assert.equal(await h.auto.handleAutoCompletionMessage({
+    chat: { id: userId, type: 'private' },
+    from: { id: userId, language_code: 'ar' },
+    reply_to_message: { message_id: 900 },
+    rich_message: {
+      blocks: [{
+        type: 'details',
+        summary: 'Nested details',
+        blocks: [{ type: 'paragraph', text: [{ type: 'plain', text: 'Nested content' }] }],
+      }],
+    },
+  }), true);
+
+  const config = h.records.autoCompletionConfigs[0];
+  assert.equal(config.pendingInput, null);
+  const savedDetails = config.groups[0].signature.blocks[0];
+  assert.equal(savedDetails.type, 'details');
+  assert.equal(savedDetails.data.summary_text, 'Outer details');
+  assert.equal(savedDetails.data.children[0].type, 'details');
+  assert.equal(savedDetails.data.children[0].data.children[0].type, 'text');
+  assert.ok(h.calls.some(call => call.method === 'sendMessage'
+    && /تم حفظ البلوك وإغلاق المحرر/.test(call.args.text)));
+  assert.equal(h.calls.some(call => call.method === 'sendMessage'
+    && /المدخل لا يطابق نوع البلوك المحدد/.test(call.args.text)), false);
+});
+
 test('parallel editor recovers an input stage left without a prompt message ID', async () => {
   const h = await autoHarness();
   h.records.autoCompletionConfigs.push({
