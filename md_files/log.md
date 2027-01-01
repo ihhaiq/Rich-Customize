@@ -4,7 +4,7 @@
 - **السبب:** منع تحويل المنشور مباشرة إلى محرر يستبدل مسودة التفاصيل دون سؤال المستخدم.
 - **الملفات:** `tgcloud/lib/editor-core.js`, `tgcloud/lib/editor-block-flow.js`, `tests/serverless/editor-details-forward.test.mjs`, `md_files/log.md`.
 - **التحقق:** نجحت اختبارات المحرر والتحويل ذات الصلة (74/74)، ونجح `git diff --check`.
-- **GitHub/النشر:** بانتظار الدفع إلى GitHub `serverless-cleanup` ونشر Telegram Serverless؛ لا migration.
+- **GitHub/النشر:** دُفع commit `e31f6ec1` إلى GitHub branch `serverless-cleanup` ونُشر إلى Telegram Serverless app `app8416656269` revision 355. لم يُنفّذ migration.
 
 ## 2027-01-01 — قبول التفاصيل المتداخلة في محتوى بلوكة التفاصيل
 
