@@ -80,6 +80,7 @@ import { isPremiumEmojiEnabled } from 'lib/editor-premium-emoji';
 import { openEditor } from 'lib/editor-home';
 import { isEditorLimitFailure, userOperationalError } from 'lib/operational-errors';
 import { requestEditorLimitConfirmation } from 'lib/editor-limit-confirmation';
+import { handleEditorCoreMessage } from 'lib/editor-core';
 
 function languageCode(source) {
   return source?.from?.language_code || 'en';
@@ -1177,6 +1178,8 @@ export async function handleEditorBlockCallback(query) {
   }
   const data = String(query?.data || '');
   const relevant = isExtraBlockCallback(data)
+    || data === 'r:details:forward:add'
+    || data === 'r:details:forward:open'
     || data === 'r:addmenu'
     || data === 'r:back'
     || data === 'r:no'
@@ -1218,6 +1221,50 @@ export async function handleEditorBlockCallback(query) {
   const chatId = query.message?.chat?.id;
   const messageId = query.message?.message_id;
   if (!chatId || !messageId) {
+    await api.answerCallbackQuery({ callback_query_id: query.id });
+    return true;
+  }
+
+  if (data === 'r:details:forward:add' || data === 'r:details:forward:open') {
+    const pending = session.pendingUserState;
+    if (
+      pending?.kind !== 'details_forward_choice'
+      || session.state !== 'adding_block'
+      || session.pendingAddType !== 'details'
+      || session.addStep !== 'details_content'
+      || Number(session.addPromptChatId) !== Number(chatId)
+      || Number(session.addPromptMessageId) !== Number(messageId)
+      || Number(pending.sourceMessage?.from?.id) !== Number(query.from.id)
+    ) {
+      await answerExpired(query);
+      return true;
+    }
+
+    if (data === 'r:details:forward:open') {
+      if (!pending.sourceMessage?.rich_message) {
+        await answerExpired(query);
+        return true;
+      }
+      const handled = await handleEditorCoreMessage(pending.sourceMessage, {
+        autoOpen: true,
+        confirmReplace: true,
+      });
+      if (!handled) throw new Error('The forwarded rich post could not be opened in the editor.');
+      await api.answerCallbackQuery({ callback_query_id: query.id });
+      return true;
+    }
+
+    if (!pending.sourceMessage?.rich_message) {
+      await answerExpired(query);
+      return true;
+    }
+    await updateEditorSession(query.from.id, {
+      pendingUserState: pending.previousPendingUserState ?? null,
+    });
+    const latest = await loadEditorSession(query.from.id, { touch: false });
+    if (!latest || !await handleExtraBlockMessage(pending.sourceMessage, latest)) {
+      throw new Error('The forwarded rich post could not be added to the Details block.');
+    }
     await api.answerCallbackQuery({ callback_query_id: query.id });
     return true;
   }

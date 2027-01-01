@@ -8,6 +8,7 @@ import {
 } from 'lib/editor-blocks';
 import {
   buildEditorKeyboard,
+  editorCopy,
   editorDashboardRichMessage,
 } from 'lib/editor-block-ui';
 import {
@@ -164,6 +165,32 @@ function importWarningKeyboard(code) {
       { text:copy.confirm, callback_data:'r:import:confirm', style:'danger' },
       { text:copy.cancel, callback_data:'r:import:cancel' },
     ]],
+  };
+}
+
+function detailsForwardChoice(code) {
+  const locale = resolveLanguage(code);
+  return {
+    text: locale === 'ar'
+      ? 'وصلني منشور غني محوّل. اختر كيف تريد استخدامه:'
+      : tr(locale, 'A forwarded rich post was received. Choose how to use it:'),
+    replyMarkup: {
+      inline_keyboard: [
+        [{
+          text: locale === 'ar' ? 'أضفها إلى محتوى التفاصيل' : tr(locale, 'Add to Details content'),
+          callback_data: 'r:details:forward:add',
+          style: 'primary',
+        }],
+        [{
+          text: locale === 'ar' ? 'فتح محرر' : tr(locale, 'Open editor'),
+          callback_data: 'r:details:forward:open',
+        }],
+        [{
+          text: locale === 'ar' ? 'إلغاء' : editorCopy(locale).cancel,
+          callback_data: 'r:details:cancel',
+        }],
+      ],
+    },
   };
 }
 
@@ -834,6 +861,42 @@ export async function handleEditorCoreMessage(
     session = await loadEditorSession(userId);
   }
   if (!session) return false;
+
+  if (
+    confirmReplace
+    && isForwardedRichMessage(message)
+    && session.state === 'adding_block'
+    && session.pendingAddType === 'details'
+    && session.addStep === 'details_content'
+    && session.pendingUserState?.kind !== 'details_forward_choice'
+  ) {
+    const choice = detailsForwardChoice(code);
+    const sent = await api.sendMessage({
+      chat_id: message.chat.id,
+      text: choice.text,
+      reply_markup: choice.replyMarkup,
+    });
+    const promptMessageId = Number(sent?.message_id);
+    if (!Number.isSafeInteger(promptMessageId) || promptMessageId <= 0) {
+      throw new Error('Telegram did not return the forwarded Details choice message ID.');
+    }
+    await updateEditorSession(userId, {
+      pendingUserState: {
+        kind: 'details_forward_choice',
+        sourceMessage: message,
+        previousPendingUserState: session.pendingUserState ?? null,
+      },
+      addPromptChatId: Number(sent?.chat?.id || message.chat.id),
+      addPromptMessageId: promptMessageId,
+    });
+    if (
+      session.addPromptMessageId
+      && Number(session.addPromptMessageId) !== promptMessageId
+    ) {
+      await deleteQuietly(session.addPromptChatId || message.chat.id, session.addPromptMessageId);
+    }
+    return true;
+  }
 
   const forwardedPost = confirmReplace ? forwardedChannelPost(message) : null;
   if (
